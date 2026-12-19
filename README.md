@@ -6,10 +6,10 @@ Ekranının altında dolaşan, Türkçe sesli konuşan masaüstü maskotu. Yapay
 
 ## Kurulum
 
-Fedora, Ubuntu veya Debian (64 bit). `tini-kur.sh` dosyasını indir ve çalıştır:
+Fedora, Ubuntu veya Debian (64 bit). Terminale şunu yaz:
 
 ```bash
-bash tini-kur.sh
+curl -fLO https://raw.githubusercontent.com/Denizstyy/tini-ai/main/tini-kur.sh && bash tini-kur.sh
 ```
 
 Başına `sudo` yazma, gerekince şifreni kendisi sorar. Yaklaşık 6 GB indirir, 12 GB boş yer ister. Yarıda kalırsa aynı komutu tekrar çalıştır.
