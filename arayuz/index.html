@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tını AI</title>
+<link rel="icon" href="/simge.svg">
+<style>
+:root{--zemin:#fbe3c4;--sahne:#ffbf73;--kagit:#fff8ec;--yazi:#2c1748;--soluk:#6a4f7d;--vurgu:#6b3fa6;--koyu:#5a2f94;--dikkat:#b3261e;--cizgi:#dcb58c}
+@media(prefers-color-scheme:dark){:root{--zemin:#2a1a40;--sahne:#472a6b;--kagit:#38234f;--yazi:#fdeeda;--soluk:#cbb5d8;--vurgu:#ffb35c;--koyu:#ffc98a;--dikkat:#ff9c8c;--cizgi:#654a82}}
+@media(prefers-color-scheme:dark){#gonder{color:#2c1748!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template-columns:minmax(260px,36vw) 1fr;background:var(--zemin);color:var(--yazi);font:17px/1.55 "Ubuntu Sans",Ubuntu,"Noto Sans",sans-serif}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--dikkat);outline-offset:2px}
+#sahne{position:relative;overflow:hidden;background:var(--sahne);display:flex;flex-direction:column;min-height:0}
+#maskot{flex:1;min-height:0;display:flex;justify-content:center;padding:24px 12px 0;border:0;background:none}
+#maskot svg{height:100%;max-height:560px;align-self:end;max-width:100%}
+/* Nota şeridi: cevaptaki her parça bir nota olur. */
+#notalar{display:block;width:100%;height:120px;background:var(--kagit);border-top:4px solid var(--vurgu)}
+#sohbet{display:flex;flex-direction:column;min-width:0;min-height:0}
+header{display:flex;align-items:center;gap:8px;padding:16px 28px}
+h1{font-size:25px;font-weight:800;margin:0;letter-spacing:-.02em}
+#durum{color:var(--soluk);font-size:15px;margin:0 auto 0 8px}
+header button{background:none;border:0;border-radius:8px;padding:8px 11px;color:var(--koyu);font-weight:600;font-size:15px}
+header button:hover{background:var(--sahne)}
+#akis{flex:1;overflow-y:auto;padding:12px 28px 24px}
+.mesaj{max-width:68ch;margin:0 0 22px;overflow-wrap:anywhere}
+.mesaj p{margin:0 0 .65em;white-space:pre-wrap}.mesaj p:last-child{margin:0}
+.sen{margin-left:auto;width:fit-content;max-width:min(52ch,85%);background:var(--kagit);padding:10px 16px;border-radius:16px 16px 3px 16px}
+.hata{color:var(--dikkat);font-weight:600}
+pre{background:#2c1748;color:#fdeeda;padding:14px;border-radius:8px;overflow-x:auto;font:14px/1.5 "Ubuntu Mono",monospace}
+code{font-family:"Ubuntu Mono",monospace}
+#bos{max-width:34ch;margin-top:12vh}
+#bos h2{font-size:38px;line-height:1.12;letter-spacing:-.03em;margin:0 0 18px}
+#bos button{display:block;text-align:left;background:none;border:0;border-bottom:2px solid var(--cizgi);padding:11px 0;width:100%}
+#bos button:hover{border-color:var(--dikkat)}
+form{display:flex;gap:10px;align-items:flex-end;padding:0 28px 24px}
+textarea{flex:1;min-width:0;resize:none;max-height:180px;padding:13px 16px;border:2px solid var(--cizgi);border-radius:14px;background:var(--kagit)}
+textarea:focus{outline:0;border-color:var(--vurgu)}
+#gonder{border:0;border-radius:14px;padding:15px 20px;background:var(--vurgu);color:#fff8ec;font-weight:700}
+#gonder:disabled{opacity:.5;cursor:default}
+#sol-kulak{transform-origin:11px 29px;animation:salla 3.5s steps(3) infinite alternate}
+#sag-kulak{transform-origin:37px 29px;animation:salla 3.5s steps(3) infinite alternate-reverse}
+#diyapazon{transform-origin:24px 19px}
+.konusuyor #diyapazon{animation:titre .12s linear infinite alternate}
+#bas{transform-origin:24px 39px;transition:transform .5s}
+#gozler{transform-origin:24px 27px;animation:kirp 5s infinite}
+@keyframes salla{from{transform:translateY(0)}to{transform:translateY(1px)}}
+@keyframes titre{from{transform:translateX(-.25px)}to{transform:translateX(.25px)}}
+@keyframes kirp{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.06)}}
+@keyframes konus{0%,100%{opacity:0}50%{opacity:1}}
+@keyframes konusk{0%,100%{opacity:1}50%{opacity:0}}
+.dusunuyor #bas{transform:translate(-1px,1px)}
+.konusuyor #agiz-acik{animation:konus .32s steps(2) infinite}
+.konusuyor #agiz-kapali{animation:konusk .32s steps(2) infinite}
+.mutlu #gozler{opacity:0}.mutlu #mutlu-gozler,.mutlu #agiz-acik{opacity:1}.mutlu #agiz-kapali{opacity:0}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:30vh 1fr}#notalar{height:44px}#maskot{padding-top:8px}header,#akis,form{padding-left:16px;padding-right:16px}#bos{margin-top:2vh}#bos h2{font-size:28px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<section id="sahne" aria-label="Tını">
+  <button id="maskot" type="button" aria-label="Tını'ya dokun"></button>
+  <canvas id="notalar" aria-hidden="true"></canvas>
+</section>
+<main id="sohbet">
+  <header>
+    <h1>Tını AI</h1><p id="durum" role="status">Uyanıyor…</p>
+    <button id="ses" type="button" aria-pressed="false" hidden>Sesli oku</button>
+    <button id="yeni" type="button">Yeni sohbet</button>
+    <button id="kapat" type="button">Kapat</button>
+  </header>
+  <div id="akis"></div>
+  <form id="form">
+    <textarea id="metin" rows="1" placeholder="Tını'ya yaz" aria-label="Mesajın"></textarea>
+    <button id="gonder" disabled>Gönder</button>
+  </form>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const akis = $('akis'), metin = $('metin'), gonder = $('gonder'), sahne = $('sahne');
+let gecmis = [], hazir = false, kesici = null, sesli = false, trSes = null, kapandi = false;
+try { gecmis = JSON.parse(localStorage.getItem('tini-sohbet')) || []; } catch {}
+const kaydet = () => localStorage.setItem('tini-sohbet', JSON.stringify(gecmis.slice(-200)));
+const hal = h => sahne.className = h || '';
+
+fetch('/maskot.svg').then(r => r.text()).then(t => {
+  $('maskot').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true));
+});
+$('maskot').onclick = () => { if (!kesici) { hal('mutlu'); setTimeout(() => { if (!kesici) hal(); }, 1400); } };
+
+// Nota şeridi
+const tuval = $('notalar'), ctx = tuval.getContext('2d');
+let notalar = [], ciziyor = false;
+function ciz() {
+  const en = tuval.clientWidth, boy = tuval.clientHeight, k = devicePixelRatio || 1, r = getComputedStyle(document.documentElement);
+  if (tuval.width !== Math.round(en * k) || tuval.height !== Math.round(boy * k)) { tuval.width = Math.round(en * k); tuval.height = Math.round(boy * k); }
+  ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, en, boy);
+  ctx.fillStyle = r.getPropertyValue('--cizgi');
+  const s = boy / 8;
+  for (let i = 1; i < 8; i++) ctx.fillRect(0, i * s, en, 1);
+  notalar.forEach((n, i) => { ctx.fillStyle = i === notalar.length - 1 && kesici ? '#e8673a' : r.getPropertyValue('--vurgu'); ctx.fillRect(n.x, n.y * s + 2, n.g, s - 3); });
+}
+function notaEkle(parca) {
+  const g = Math.min(54, 9 + parca.length * 5), son = notalar.at(-1);
+  let x = son ? son.x + son.g + 3 : 10;
+  const tasma = x + g + 10 - tuval.clientWidth;
+  if (tasma > 0) { notalar.forEach(n => n.x -= tasma); x -= tasma; notalar = notalar.filter(n => n.x + n.g > 0); }
+  notalar.push({ x, g, y: [...parca].reduce((t, c) => t + c.codePointAt(0), 0) % 8 });
+  if (!ciziyor) { ciziyor = true; requestAnimationFrame(() => { ciziyor = false; ciz(); }); }
+}
+addEventListener('resize', ciz); ciz();
+
+// Güvenli, basit biçimlendirme: HTML hiç yorumlanmaz.
+function satirici(el, t) {
+  for (const p of t.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/)) {
+    const tur = p.startsWith('**') && p.length > 4 ? 'strong' : p.startsWith('`') && p.length > 2 ? 'code' : null;
+    if (!tur) { el.append(p); continue; }
+    const c = document.createElement(tur); c.textContent = tur === 'strong' ? p.slice(2, -2) : p.slice(1, -1); el.append(c);
+  }
+}
+function yaz(el, t) {
+  el.replaceChildren();
+  t.split('```').forEach((b, i) => {
+    if (i % 2) { const p = document.createElement('pre'); p.textContent = b.replace(/^[\w+#-]*\n/, '').trimEnd(); el.append(p); return; }
+    for (const par of b.split(/\n{2,}/)) if (par.trim()) {
+      const p = document.createElement('p');
+      satirici(p, par.trim().replace(/^#{1,6}\s+(.+)$/gm, '**$1**').replace(/^\s*[*-]\s+/gm, '• ')); el.append(p);
+    }
+  });
+}
+function balon(rol, t) {
+  const d = document.createElement('div'); d.className = 'mesaj ' + (rol === 'user' ? 'sen' : 'tinidan');
+  if (rol === 'user') { const p = document.createElement('p'); p.textContent = t; d.append(p); } else yaz(d, t);
+  akis.append(d); return d;
+}
+function goster() {
+  akis.replaceChildren();
+  if (!gecmis.length) {
+    const d = document.createElement('div'); d.id = 'bos';
+    const h = document.createElement('h2'); h.textContent = 'Selam @ISIM@, bugün ne yapıyoruz?'; d.append(h);
+    for (const o of ['Yarın hava nasıl olacak?', 'Discord’u aç', 'Bilgisayarımda ne kadar boş yer var?']) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.onclick = () => yolla(o); d.append(b);
+    }
+    akis.append(d);
+  } else gecmis.forEach(m => balon(m.role, m.content));
+  akis.scrollTop = akis.scrollHeight;
+}
+function dugme() { gonder.textContent = kesici ? 'Durdur' : 'Gönder'; gonder.disabled = !kesici && (!hazir || !metin.value.trim()); }
+function boyla() { metin.style.height = 'auto'; metin.style.height = metin.scrollHeight + 4 + 'px'; }
+
+async function yolla(t) {
+  t = t.trim(); if (!t || kesici || !hazir) return;
+  if (!gecmis.length) akis.replaceChildren();
+  window.speechSynthesis?.cancel();
+  gecmis.push({ role: 'user', content: t }); kaydet(); balon('user', t);
+  metin.value = ''; boyla();
+  const benim = kesici = new AbortController(); notalar = []; ciz(); hal('dusunuyor'); dugme();
+  const el = balon('assistant', ''); el.textContent = 'Düşünüyor…'; akis.scrollTop = akis.scrollHeight;
+  let cevap = '', hata = '';
+  try {
+    const r = await fetch('/api/sohbet', { method: 'POST', signal: benim.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mesajlar: gecmis.slice(-60) }) });
+    if (!r.ok) throw new Error((await r.json()).hata);
+    const oku = r.body.pipeThrough(new TextDecoderStream()).getReader(); let kalan = '';
+    for (;;) {
+      const { done, value } = await oku.read(); if (done) break;
+      const satirlar = (kalan + value).split('\n'); kalan = satirlar.pop();
+      for (const s of satirlar) if (s.trim()) {
+        const v = JSON.parse(s); if (v.error) throw new Error(v.error);
+        if (v.olay === 'arac' && !cevap) el.textContent = v.metin + '…';
+        if (v.olay === 'onay') fetch('/api/onay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ no: v.no, evet: confirm(v.metin) }) });
+        const p = v.message?.content; if (!p) continue;
+        if (!cevap) hal('konusuyor');
+        cevap += p; notaEkle(p);
+        const altta = akis.scrollHeight - akis.scrollTop - akis.clientHeight < 90;
+        yaz(el, cevap); if (altta) akis.scrollTop = akis.scrollHeight;
+      }
+    }
+    if (!cevap) hata = 'Boş cevap geldi. Mesajı tekrar gönder.';
+  } catch (e) { if (e.name !== 'AbortError') hata = 'Cevap alınamadı: ' + e.message; }
+  if (cevap) { gecmis.push({ role: 'assistant', content: cevap }); kaydet(); } else el.remove();
+  if (hata) { const d = balon('assistant', hata); d.classList.add('hata'); }
+  kesici = null; hal(cevap && !hata ? 'mutlu' : ''); setTimeout(() => { if (!kesici) hal(); }, 1400);
+  ciz(); dugme(); metin.focus(); durumBak();
+  if (sesli && cevap) { const s = new SpeechSynthesisUtterance(cevap.replace(/[*`#♪]/g, '')); s.voice = trSes; s.lang = 'tr-TR'; s.pitch = 1.4; speechSynthesis.speak(s); }
+}
+
+async function durumBak() {
+  if (kapandi) return;
+  try {
+    const d = await (await fetch('/api/durum')).json(); hazir = d.hazir;
+    $('durum').textContent = !hazir ? 'Uyanıyor…' : d.gpu === null ? 'Hazır' : d.gpu >= 100 ? 'Ekran kartında çalışıyor' : d.gpu > 0 ? `%${d.gpu} ekran kartı, kalanı işlemci` : 'İşlemcide çalışıyor';
+  } catch { hazir = false; $('durum').textContent = 'Bağlantı yok. Tını AI’yi uygulama menüsünden yeniden aç.'; }
+  dugme();
+}
+$('form').onsubmit = e => { e.preventDefault(); kesici ? kesici.abort() : yolla(metin.value); };
+metin.oninput = () => { boyla(); dugme(); };
+metin.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); yolla(metin.value); } };
+$('yeni').onclick = () => { if (kesici || (gecmis.length && !confirm('Bu sohbet silinsin mi?'))) return; gecmis = []; kaydet(); notalar = []; ciz(); goster(); metin.focus(); };
+$('kapat').onclick = async () => {
+  kesici?.abort(); kapandi = true; hazir = false;
+  await fetch('/api/kapat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+  $('durum').textContent = 'Tını kapandı. Bu pencereyi kapatabilirsin.'; dugme(); window.close();
+};
+// Yalnızca bilgisayardaki seslerle okur; internet sesi kullanmaz.
+function sesBak() { trSes = speechSynthesis.getVoices().find(v => v.localService && v.lang.toLowerCase().startsWith('tr')); $('ses').hidden = !trSes; }
+if (window.speechSynthesis) { sesBak(); speechSynthesis.onvoiceschanged = sesBak; }
+$('ses').onclick = () => { sesli = !sesli; $('ses').setAttribute('aria-pressed', sesli); $('ses').textContent = sesli ? 'Sesi kapat' : 'Sesli oku'; if (!sesli) speechSynthesis.cancel(); };
+goster(); durumBak(); setInterval(durumBak, 4000); metin.focus();
+</script>
+</body>
+</html>

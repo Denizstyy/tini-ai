@@ -1,0 +1,8 @@
+__pycache__/
+*.log
+.maskot.kilit
+modeller/
+ollama/
+ortam/
+ses/
+indirilen/

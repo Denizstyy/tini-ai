@@ -1,0 +1,424 @@
+#!/usr/bin/env python3
+"""Tını: ekranın altında dolaşan, tıklayınca sesli konuşan masaüstü maskotu."""
+import os
+os.environ["GDK_BACKEND"] = "x11"  # Wayland pencerelerin kendini taşımasına izin vermez.
+import fcntl
+import json
+import queue
+import random
+import re
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import cairo
+import gi
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
+
+KOK = Path(__file__).resolve().parent
+ADRES = f"http://127.0.0.1:{os.environ.get('TINI_PORT', '3939')}"
+AYAR = json.loads((KOK / "ayarlar.json").read_text(encoding="utf-8"))
+B = AYAR["maskot_boyu"]
+EN, BOY, UST = 48, 56, 4  # UST: zıplama payı
+
+
+def katmanlari_oku():
+    """SVG'deki her grubu (x, y, genişlik, renk) kutularına çevirir."""
+    sonuc = []
+
+    def gez(dugum, ad):
+        for c in dugum:
+            if c.tag.endswith("}g"):
+                gez(c, c.get("id"))
+            elif c.tag.endswith("}path"):
+                x, y, w = map(int, re.match(r"M(\d+) (\d+)h(\d+)", c.get("d")).groups())
+                r = Gdk.RGBA()
+                r.parse(c.get("fill"))
+                if not sonuc or sonuc[-1][0] != ad:
+                    sonuc.append((ad, []))
+                sonuc[-1][1].append((x, y, w, (r.red, r.green, r.blue)))
+    gez(ET.parse(KOK / "arayuz/maskot.svg").getroot(), None)
+    return sonuc
+
+
+def saydam_pencere():
+    p = Gtk.Window(type=Gtk.WindowType.POPUP)
+    p.set_app_paintable(True)
+    gorsel = p.get_screen().get_rgba_visual()
+    if gorsel:
+        p.set_visual(gorsel)
+    return p
+
+
+class Balon:
+    def __init__(self):
+        self.p = saydam_pencere()
+        self.p.connect("draw", self.ciz)
+        self.metin, self.boyut = "", (1, 1)
+
+    def duzen(self, cr=None):
+        d = PangoCairo.create_layout(cr) if cr else self.p.create_pango_layout("")
+        d.set_font_description(Pango.FontDescription("Ubuntu Sans Semi-Bold 11"))
+        d.set_width(270 * Pango.SCALE)
+        d.set_wrap(Pango.WrapMode.WORD_CHAR)
+        d.set_text(self.metin, -1)
+        return d
+
+    def goster(self, metin):
+        self.metin = metin
+        if not metin:
+            return self.p.hide()
+        w, h = self.duzen().get_pixel_size()
+        self.boyut = (w + 30, h + 34)
+        self.p.resize(*self.boyut)
+        self.p.show()
+        self.p.input_shape_combine_region(cairo.Region())  # Tıklamaları engellemez.
+        self.p.queue_draw()
+
+    def yerlestir(self, orta, alt, alan):
+        w, h = self.boyut
+        x = max(alan.x + 4, min(int(orta - w / 2), alan.x + alan.width - w - 4))
+        self.uc = max(16, min(orta - x, w - 16))
+        self.p.move(x, max(alan.y, int(alt - h)))
+
+    def ciz(self, _, cr):
+        w, h = self.boyut
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        cr.set_antialias(cairo.ANTIALIAS_NONE)
+        uc = int(getattr(self, "uc", w / 2))
+
+        def govde(k):
+            # Basamaklı köşeler: maskotla aynı piksel dili.
+            cr.rectangle(6 + k, k, w - 12 - 2 * k, h - 12 - 2 * k)
+            cr.rectangle(3 + k, 3 + k, w - 6 - 2 * k, h - 18 - 2 * k)
+            cr.rectangle(k, 6 + k, w - 2 * k, h - 24 - 2 * k)
+            for i in range(3):
+                g = 9 - 3 * i
+                cr.rectangle(uc - g + k, h - 15 + 3 * i, 2 * g - 2 * k, 6)
+            cr.fill()
+        cr.set_source_rgb(.14, .07, .24)
+        govde(0)
+        cr.set_source_rgb(1, .97, .93)
+        govde(3)
+        cr.set_source_rgb(.14, .07, .24)
+        cr.move_to(15, 11)
+        PangoCairo.show_layout(cr, self.duzen(cr))
+        return True
+
+
+class Maskot:
+    def __init__(self):
+        self.katmanlar = katmanlari_oku()
+        self.p = saydam_pencere()
+        self.p.set_default_size(EN * B, (BOY + UST) * B)
+        self.p.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK
+                          | Gdk.EventMask.POINTER_MOTION_MASK)
+        self.p.connect("draw", self.ciz)
+        self.p.connect("button-press-event", self.bas)
+        self.p.connect("button-release-event", self.birak)
+        self.p.connect("motion-notify-event", self.surukle)
+        self.balon = Balon()
+        ekran = Gdk.Display.get_default()
+        self.monitor = ekran.get_primary_monitor() or ekran.get_monitor(0)
+        a = self.alan()
+        self.x, self.y = a.x + a.width * .7, float(a.y)  # Yukarıdan düşerek gelir.
+        self.hiz_y, self.yon, self.kare = 0.0, -1, 0
+        self.hal, self.hal_sonu = "dur", 0
+        self.dolas, self.tutulan, self.suruklendi = True, None, False
+        self.konusma = None       # None, hazirlik, dinle, dusun, konus
+        self.mutlu_sonu = 0
+        self.iptal = threading.Event()
+        self.tetik = queue.Queue()
+        self.gecmis = []
+        self.kopuk = 0
+        self.p.show_all()
+        bolge = cairo.Region()
+        for _, kutular in self.katmanlar:
+            for x, y, w, _r in kutular:
+                bolge.union(cairo.RectangleInt(x * B, (y + UST) * B, w * B, B))
+        # Yönü değişince de tutsun diye aynalı halini de ekler.
+        for i in range(bolge.num_rectangles()):
+            r = bolge.get_rectangle(i)
+            bolge.union(cairo.RectangleInt(EN * B - r.x - r.width, r.y, r.width, r.height))
+        self.p.input_shape_combine_region(bolge)
+        GLib.timeout_add(40, self.adim)
+        GLib.timeout_add_seconds(5, self.motor_bak)
+        threading.Thread(target=self.ses_dongusu, daemon=True).start()
+
+    def alan(self):
+        return self.monitor.get_workarea()
+
+    # --- hareket ---
+    def adim(self):
+        self.kare += 1
+        a, simdi = self.alan(), time.time()
+        zemin = a.y + a.height - (BOY + UST) * B + B
+        if self.tutulan is None:
+            if self.y < zemin:
+                self.hiz_y += 1.6
+                self.y = min(zemin, self.y + self.hiz_y)
+            else:
+                self.y, self.hiz_y = zemin, 0.0
+                if self.konusma or not self.dolas:
+                    self.hal = "dur"
+                elif simdi > self.hal_sonu:
+                    self.hal = random.choices(("yuru", "dur", "zipla"), (6, 4, 1))[0]
+                    self.hal_sonu = simdi + random.uniform(3, 9)
+                    self.yon = random.choice((-1, 1))
+                    if self.hal == "zipla":
+                        self.hiz_y, self.hal_sonu = -13.0, simdi + 1.5
+                        self.y -= 1
+                if self.hal == "yuru":
+                    self.x += self.yon * 1.6
+            sol, sag = a.x, a.x + a.width - EN * B
+            if not sol < self.x < sag:
+                self.x = min(max(self.x, sol), sag)
+                self.yon = 1 if self.x <= sol else -1
+        self.p.move(int(self.x), int(self.y))
+        if self.balon.metin:
+            self.balon.yerlestir(self.x + EN * B / 2, self.y + UST * B, a)
+        if self.kare % 2 == 0:
+            self.p.queue_draw()
+        return True
+
+    def ciz(self, _, cr):
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        cr.set_antialias(cairo.ANTIALIAS_NONE)
+        if self.yon > 0:
+            cr.translate(EN * B, 0)
+            cr.scale(-1, 1)
+        cr.scale(B, B)
+        cr.translate(0, UST)
+        k = self.kare
+        yuru = self.hal == "yuru" and self.tutulan is None and self.hiz_y == 0
+        faz = k // 5 % 4
+        kafa = (1 if faz % 2 else 0) if yuru else (1 if k // 22 % 2 else 0)
+        mutlu = time.time() < self.mutlu_sonu or self.tutulan is not None
+        kirp = k % 110 < 4
+        agiz = self.konusma == "konus" and k // 4 % 2
+        for ad, kutular in self.katmanlar:
+            dx = dy = 0
+            if ad == "mutlu-gozler" and not mutlu or ad == "gozler" and (mutlu or kirp):
+                if not (ad == "mutlu-gozler" and kirp):
+                    continue
+            if ad == "agiz-acik" and not (agiz or mutlu) or ad == "agiz-kapali" and (agiz or mutlu):
+                continue
+            if ad == "sol-ayak" and yuru:
+                dy = -2 if faz == 0 else 0
+            elif ad == "sag-ayak" and yuru:
+                dy = -2 if faz == 2 else 0
+            elif ad == "kuyruk":
+                dy = k // 12 % 2
+            elif ad in ("beden", "sol-ayak", "sag-ayak"):
+                pass
+            else:
+                dy = kafa
+                if self.konusma == "dusun":
+                    dx = -1
+                if ad in ("sol-kulak", "sag-kulak") and self.konusma == "dinle":
+                    dy -= 1 + k // 8 % 2   # Dinlerken kulaklarını diker.
+                if ad == "diyapazon" and self.konusma == "konus":
+                    dx = k // 2 % 2
+            for x, y, w, renk in kutular:
+                cr.set_source_rgb(*renk)
+                cr.rectangle(x + dx, y + dy, w, 1)
+                cr.fill()
+        return True
+
+    # --- fare ---
+    def bas(self, _, o):
+        if o.button == 3:
+            self.menu(o)
+        elif o.button == 1 and o.type == Gdk.EventType.BUTTON_PRESS:
+            self.tutulan = (o.x_root - self.x, o.y_root - self.y, o.x_root, o.y_root)
+            self.suruklendi = False
+        return True
+
+    def surukle(self, _, o):
+        if self.tutulan:
+            dx, dy, bx, by = self.tutulan
+            if abs(o.x_root - bx) + abs(o.y_root - by) > 6:
+                self.suruklendi = True
+            if self.suruklendi:
+                self.x, self.y = o.x_root - dx, o.y_root - dy
+        return True
+
+    def birak(self, _, o):
+        if o.button == 1 and self.tutulan:
+            self.tutulan, self.hiz_y = None, 0.0
+            m = Gdk.Display.get_default().get_monitor_at_point(int(o.x_root), int(o.y_root))
+            self.monitor = m or self.monitor
+            if not self.suruklendi:
+                self.konus_ya_da_sus()
+        return True
+
+    def menu(self, o):
+        m = Gtk.Menu()
+        for yazi, is_ in (
+            ("Sus" if self.konusma else "Konuş", self.konus_ya_da_sus),
+            ("Olduğun yerde dur" if self.dolas else "Dolaş", self.dolas_degis),
+            ("Yazılı sohbeti aç", lambda: subprocess.Popen([str(KOK / "tini"), "pencere"])),
+            ("Kapat", self.kapat)):
+            oge = Gtk.MenuItem(label=yazi)
+            oge.connect("activate", lambda _, f=is_: f())
+            m.append(oge)
+        m.show_all()
+        self._menu = m
+        m.popup_at_pointer(o)
+
+    def dolas_degis(self):
+        self.dolas = not self.dolas
+
+    def kapat(self):
+        self.iptal.set()
+        try:
+            urllib.request.urlopen(urllib.request.Request(
+                ADRES + "/api/kapat", b"{}", {"Content-Type": "application/json"}), timeout=3)
+        except OSError:
+            pass
+        Gtk.main_quit()
+
+    def motor_bak(self):
+        def bak():
+            try:
+                urllib.request.urlopen(ADRES + "/api/durum", timeout=10).close()
+                self.kopuk = 0
+            except OSError:
+                self.kopuk += 1
+                if self.kopuk >= 2:   # Yazılı sohbetteki Kapat maskotu da kapatır.
+                    GLib.idle_add(Gtk.main_quit)
+        threading.Thread(target=bak, daemon=True).start()
+        return True
+
+    # --- konuşma ---
+    def konus_ya_da_sus(self):
+        if self.konusma == "hazirlik":
+            return
+        if self.konusma:
+            self.iptal.set()
+        else:
+            self.iptal.clear()
+            self.tetik.put(True)
+
+    def durum(self, hal, metin=""):
+        def uygula():
+            self.konusma = hal
+            self.balon.goster(metin)
+        GLib.idle_add(uygula)
+
+    def ses_dongusu(self):
+        self.durum("hazirlik", "Uyanıyorum…")
+        try:
+            from ses import Ses
+            self.ses = Ses(AYAR)
+        except Exception as h:
+            print("Ses açılamadı:", repr(h), file=sys.stderr, flush=True)
+            return self.durum("hazirlik", "Sesim açılmadı. Sağ tıklayıp yazılı sohbeti açabilirsin.")
+        self.durum(None, "Merhaba @ISIM@! Konuşmak için bana tıkla.")
+        GLib.timeout_add_seconds(7, lambda: (not self.konusma and self.balon.goster("")) and False)
+        while True:
+            self.tetik.get()
+            try:
+                self.sohbet_et()
+                self.durum(None)
+            except Exception as h:
+                print("Sohbet hatası:", repr(h), file=sys.stderr, flush=True)
+                self.durum(None, str(h) if "Mikrofon" in str(h) else "Cevap alamadım. Tekrar tıklayıp dene.")
+            while not self.tetik.empty():
+                self.tetik.get_nowait()
+
+    def sohbet_et(self):
+        """Sen susana kadar karşılıklı konuşur; sessizlikte mikrofonu kapatır."""
+        while not self.iptal.is_set():
+            self.durum("dinle", "Dinliyorum…")
+            dizi = self.ses.dinle(self.iptal)
+            if dizi is None:
+                return
+            self.durum("dusun", "Düşünüyorum…")
+            soz = self.ses.yaziya_cevir(dizi)
+            if not soz:
+                continue
+            self.durum("dusun", "“" + soz + "”")
+            self.cevapla(soz)
+
+    def onay_sor(self, istek):
+        p = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text="Tını izin istiyor",
+                              secondary_text=istek["metin"])
+        p.add_buttons("Hayır", Gtk.ResponseType.NO, "Evet", Gtk.ResponseType.YES)
+        p.set_default_response(Gtk.ResponseType.NO)
+        p.set_keep_above(True)
+        p.set_position(Gtk.WindowPosition.CENTER)
+
+        def cevap(_, secim):
+            p.destroy()
+            veri = json.dumps({"no": istek["no"], "evet": secim == Gtk.ResponseType.YES}).encode()
+            threading.Thread(target=lambda: urllib.request.urlopen(urllib.request.Request(
+                ADRES + "/api/onay", veri, {"Content-Type": "application/json"}), timeout=5).close(),
+                daemon=True).start()
+        p.connect("response", cevap)
+        GLib.timeout_add_seconds(88, lambda: p.destroy() and False)
+        p.show()
+        p.present()
+
+    def cevapla(self, soz):
+        from ses import cumleler, okunur
+        mesajlar = self.gecmis[-12:] + [{"role": "user", "content": soz}]
+        kuyruk, hata = queue.Queue(), []
+
+        def uret():
+            try:
+                for c in cumleler(ADRES, mesajlar, self.iptal):
+                    if isinstance(c, dict):
+                        kuyruk.put(c)
+                    elif temiz := okunur(c):
+                        kuyruk.put((c, self.ses.seslendir(temiz)))
+            except Exception as h:
+                hata.append(h)
+            kuyruk.put(None)
+        threading.Thread(target=uret, daemon=True).start()
+        denilen = []
+        while (parca := kuyruk.get()) is not None:
+            if self.iptal.is_set():
+                continue
+            if isinstance(parca, dict):
+                if parca["olay"] == "arac":
+                    self.durum("dusun", parca["metin"] + "…")
+                elif parca["olay"] == "onay":
+                    self.durum("dusun", "Bunun için iznin lazım.")
+                    GLib.idle_add(self.onay_sor, parca)
+                continue
+            denilen.append(parca[0])
+            self.durum("konus", parca[0])
+            self.ses.cal(parca[1], self.iptal)
+        if denilen:
+            self.gecmis = mesajlar + [{"role": "assistant", "content": " ".join(denilen)}]
+            self.mutlu_sonu = time.time() + 1
+        if hata:
+            raise hata[0]
+
+
+def main():
+    kilit = open(KOK / ".maskot.kilit", "w")
+    try:
+        fcntl.flock(kilit, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return  # Tını zaten ekranda.
+    Maskot()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

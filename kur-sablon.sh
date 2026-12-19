@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Tını AI kurulumu (Fedora, Ubuntu, Debian).  Kullanım: bash tini-kur.sh
+set -euo pipefail
+[ "$(id -u)" != 0 ] || { echo "Bunu sudo olmadan çalıştır. Gerekirse şifreni kendisi sorar."; exit 1; }
+[ "$(uname -m)" = x86_64 ] || { echo "Tını yalnızca 64 bit Intel/AMD işlemcide çalışır."; exit 1; }
+KOK="$HOME/tini-ai"
+MODEL="@MODEL@"
+SURUM=v0.40.24
+trap 'echo; echo "Kurulum yarıda kaldı. Aynı komutu tekrar çalıştırırsan kaldığı yerden devam eder." >&2' ERR
+adim() { printf '\n== %s\n' "$*"; }
+
+isim="${TINI_ISIM:-}"
+if [ -z "$isim" ]; then read -rp "Tını sana nasıl seslensin? " isim </dev/tty; fi
+[[ "$isim" =~ ^[[:alpha:]][[:alpha:]\ ]{0,29}$ ]] || { echo "İsim yalnızca harflerden oluşsun."; exit 1; }
+mkdir -p "$KOK"
+bos=$(df -Pk "$KOK" | awk 'NR==2{print int($4/1048576)}')
+[ "$bos" -ge 12 ] || { echo "En az 12 GB boş yer gerekiyor, sende $bos GB var."; exit 1; }
+
+adim "1/5 Sistem parçaları (şifreni sorabilir)"
+if [ -n "${TINI_PAKETSIZ:-}" ]; then echo "atlandı"
+elif command -v dnf >/dev/null; then
+  sudo dnf install -y python3 python3-pip python3-gobject python3-cairo gtk3 alsa-utils pipewire-alsa zstd tar curl xdg-utils
+elif command -v apt-get >/dev/null; then
+  sudo apt-get update
+  sudo apt-get install -y python3 python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 alsa-utils pipewire-alsa zstd tar curl xdg-utils
+else echo "Bu kurulum Fedora, Ubuntu ve Debian içindir."; exit 1; fi
+
+adim "2/5 Tını"
+sed '1,/^__DOSYALAR__$/d' "$0" | base64 -d | tar -xzf - -C "$KOK"
+python3 - "$KOK" "$isim" <<'PY'
+import sys
+from pathlib import Path
+for ad in ("ayarlar.json", "maskot.py", "ses.py", "arayuz/index.html"):
+    p = Path(sys.argv[1]) / ad
+    p.write_text(p.read_text(encoding="utf-8").replace("@ISIM@", sys.argv[2]), encoding="utf-8")
+PY
+
+adim "3/5 Yapay zekâ motoru (yaklaşık 1,7 GB)"
+motor_indir() {  # dosya adı, sha256
+  mkdir -p "$KOK/indirilen"
+  curl -fL --retry 5 -C - -# -o "$KOK/indirilen/$1" "https://github.com/ollama/ollama/releases/download/$SURUM/$1"
+  echo "$2  $KOK/indirilen/$1" | sha256sum -c --quiet - || { rm -f "$KOK/indirilen/$1"; echo "İndirilen dosya bozuk."; false; }
+  mkdir -p "$KOK/ollama"
+  tar --zstd -xf "$KOK/indirilen/$1" -C "$KOK/ollama"
+  rm -f "$KOK/indirilen/$1"
+  touch "$KOK/ollama/.$1"
+}
+A=ollama-linux-amd64.tar.zst
+[ -e "$KOK/ollama/.$A" ] || motor_indir $A 0c19ca9dd31b1c942442ddbe2eb901a9961ee55d127e3d0828f34cb4beef2245
+kart_var() { grep -qsix "$1" /sys/bus/pci/devices/*/vendor && grep -lsix "$1" /sys/bus/pci/devices/*/vendor | while read -r v; do grep -qs '^0x03' "${v%vendor}class" && echo var; done | grep -q var; }
+amd_bellek=$(cat /sys/class/drm/card*/device/mem_info_vram_total 2>/dev/null | sort -n | tail -1 || true)
+if command -v nvidia-smi >/dev/null && nvidia-smi >/dev/null 2>&1; then echo "NVIDIA ekran kartı bulundu."
+elif kart_var 0x10de; then
+  echo "NVIDIA kartın var ama sürücüsü çalışmıyor. Tını şimdilik işlemcide, yavaş çalışacak."
+  echo "Fedora'da sürücü için: https://rpmfusion.org/Howto/NVIDIA  (sonra Tını'yı kapatıp açman yeter)"
+elif [ "${amd_bellek:-0}" -gt 3500000000 ] && ! grep -qE 'Radeon (610M|Graphics)' /proc/cpuinfo; then
+  echo "AMD ekran kartı bulundu, ek destek iniyor."
+  A=ollama-linux-amd64-rocm.tar.zst
+  [ -e "$KOK/ollama/.$A" ] || motor_indir $A bf9e8b80f536ad40a653a9bb02179c094f804831aa5f364e1dd6817028d17a46
+else echo "Uygun bir ekran kartı bulunamadı (610M gibi tümleşik kartlar buna yetmez). Tını işlemcide, daha yavaş çalışacak."; fi
+
+adim "4/5 Ses"
+[ -x "$KOK/ortam/bin/pip" ] || python3 -m venv --system-site-packages "$KOK/ortam"
+"$KOK/ortam/bin/pip" install -q faster-whisper==1.2.1 supertonic==1.3.1 python-xlib
+mkdir -p "$KOK/ses"
+"$KOK/ortam/bin/python" -W ignore -c 'import sys; from supertonic import TTS; TTS(model_dir=sys.argv[1])' "$KOK/ses/supertonic"
+[ -s "$KOK/ses/whisper-small/model.bin" ] || "$KOK/ortam/bin/python" -W ignore -c \
+  'import sys; from faster_whisper import download_model; download_model("small", output_dir=sys.argv[1])' "$KOK/ses/whisper-small"
+
+adim "5/5 Dil modeli: $MODEL (birkaç GB, en uzun adım)"
+export OLLAMA_HOST=127.0.0.1:11441 OLLAMA_MODELS="$KOK/modeller" OLLAMA_NOPRUNE=1 OLLAMA_NO_CLOUD=1
+"$KOK/ollama/bin/ollama" serve >"$KOK/kurulum.log" 2>&1 & motor=$!
+trap 'kill $motor 2>/dev/null || true' EXIT
+for _ in $(seq 50); do curl -fsS "http://$OLLAMA_HOST/api/version" >/dev/null 2>&1 && break; sleep 0.3; done
+for d in 1 2 3 4 5; do "$KOK/ollama/bin/ollama" pull "$MODEL" && break; [ "$d" -lt 5 ] || false; sleep 5; done
+
+uyg="${XDG_DATA_HOME:-$HOME/.local/share}"
+mkdir -p "$uyg/applications" "$uyg/icons/hicolor/scalable/apps"
+cp "$KOK/simge.svg" "$uyg/icons/hicolor/scalable/apps/tini-ai.svg"
+cat >"$uyg/applications/tini-ai.desktop" <<MENU
+[Desktop Entry]
+Type=Application
+Name=Tını AI
+Comment=Bilgisayarında çalışan yapay zekâ arkadaşın
+Exec="$KOK/tini"
+Icon=tini-ai
+Terminal=false
+Categories=Utility;
+Actions=sohbet;
+
+[Desktop Action sohbet]
+Name=Yazılı sohbeti aç
+Exec="$KOK/tini" pencere
+MENU
+trap - ERR
+printf '\nTını hazır, %s! Uygulama menüsünden "Tını AI" yazıp açabilirsin.\n' "$isim"
+exit 0
+__DOSYALAR__

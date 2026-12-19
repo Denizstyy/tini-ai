@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# tini: maskotu başlatır.  tini pencere: yazılı sohbeti açar.
+set -euo pipefail
+unset GDK_BACKEND
+kok="$(dirname "$(readlink -f "$0")")"
+adres="http://127.0.0.1:${TINI_PORT:-3939}/"
+acik() { curl -fsS -o /dev/null "${adres}api/durum" 2>/dev/null; }
+if ! acik; then
+  setsid "$kok/ortam/bin/python" "$kok/sunucu.py" >>"$kok/sunucu.log" 2>&1 </dev/null &
+  for _ in $(seq 50); do acik && break; sleep 0.2; done
+fi
+if [ "${1:-}" = pencere ]; then
+  if command -v google-chrome >/dev/null; then
+    setsid google-chrome --app="$adres" >/dev/null 2>&1 </dev/null &
+  else
+    xdg-open "$adres"
+  fi
+else
+  setsid "$kok/ortam/bin/python" "$kok/maskot.py" >>"$kok/maskot.log" 2>&1 </dev/null &
+fi

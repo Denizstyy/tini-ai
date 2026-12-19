@@ -1,0 +1,44 @@
+<img src="simge.svg" width="120" alt="Tını">
+
+# Tını AI
+
+Ekranının altında dolaşan, Türkçe sesli konuşan masaüstü maskotu. Yapay zekâ modeli, ses tanıma ve konuşma sesi kendi bilgisayarında çalışır.
+
+## Kurulum
+
+Fedora, Ubuntu veya Debian (64 bit). `tini-kur.sh` dosyasını indir ve çalıştır:
+
+```bash
+bash tini-kur.sh
+```
+
+Başına `sudo` yazma, gerekince şifreni kendisi sorar. Yaklaşık 6 GB indirir, 12 GB boş yer ister. Yarıda kalırsa aynı komutu tekrar çalıştır.
+
+En az 6 GB bellekli bir NVIDIA ekran kartı ve çalışan sürücüsü önerilir. Uygun kart yoksa işlemcide, daha yavaş çalışır.
+
+Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
+
+## Kullanım
+
+- Üstüne tıkla ve konuş. Fareyle tutup taşı. Sağ tıkla: yazılı sohbet, durdur, kapat.
+- Uygulama, site ve YouTube açar, sesi ve müziği yönetir, dosya bulur, internette arar, hava durumunu söyler.
+- Komut çalıştırmadan, dosya yazmadan ve Discord'da birini aramadan önce ekranda izin ister. Komutu okumadan Evet deme.
+- Discord araması deneyseldir.
+
+Küçük bir model kullandığı için yanlış bilgi verebilir.
+
+## Gizlilik
+
+Konuşmaların bilgisayarında kalır. İnternet araması DuckDuckGo'ya, hava durumu sorgusu Open-Meteo'ya gider.
+
+## Ayarlar
+
+`~/tini-ai/ayarlar.json`: kişilik, ses (`F1`-`F5`, `M1`-`M5`), konuşma hızı, maskot boyu.
+
+## Geliştirme
+
+Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üretilir. Kaynaktaki `@ISIM@` yerine kurulumda kullanıcının adı yazılır.
+
+## Kullanılanlar
+
+[Ollama](https://ollama.com), [Qwen 3.5](https://ollama.com/library/qwen3.5), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Supertonic](https://github.com/supertone-inc/supertonic), [Open-Meteo](https://open-meteo.com). Bunlar kurulumda kendi kaynaklarından iner ve kendi lisanslarına bağlıdır.
