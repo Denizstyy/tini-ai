@@ -132,7 +132,7 @@ class Tepsi:
     def __init__(self, maskot):
         self.m = maskot
         self.g = AppIndicator.Indicator.new(
-            "tini-ai", str(KOK / "simge.svg"), AppIndicator.IndicatorCategory.APPLICATION_STATUS)
+            "tini-ai", str(KOK / "tepsi-simge.svg"), AppIndicator.IndicatorCategory.APPLICATION_STATUS)
         self.g.set_title("Tını AI")
         menu = Gtk.Menu()
         self.konus = self.oge(menu, self.konus_tikla)
