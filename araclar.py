@@ -19,6 +19,8 @@ import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio
 
+import izinler
+
 EV = Path.home()
 TARAYICI = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
             "Accept-Language": "tr,en;q=0.6"}
@@ -389,8 +391,13 @@ def calistir(ad, girdi, onay_iste):
         girdi = {k: str(girdi[k]) for k in gerekli}
     except (KeyError, TypeError):
         return "Eksik bilgi: " + ", ".join(gerekli)
-    if ad in ONAY and not onay_iste(ONAY[ad](girdi)):
-        return "Kullanıcı izin vermedi. Yapma ve başka yoldan da deneme."
+    if ad in ONAY and not izinler.izinli_mi(ad, girdi):
+        hep = izinler.kural(ad, girdi)
+        cevap = onay_iste(ONAY[ad](girdi), hep and hep["metin"])
+        if cevap == "hep" and hep:
+            izinler.ekle(hep)
+        elif cevap != "evet":
+            return "Kullanıcı izin vermedi. Yapma ve başka yoldan da deneme."
     try:
         return ISLEV[ad](**girdi)
     except Exception as h:

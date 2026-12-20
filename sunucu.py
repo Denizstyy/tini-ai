@@ -175,7 +175,10 @@ class Istek(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/onay":
                 if bekleyen := ONAYLAR.get(str(veri.get("no"))):
-                    bekleyen["evet"] = veri.get("evet") is True
+                    cevap = veri.get("cevap")
+                    if cevap not in ("evet", "hep", "hayir"):
+                        cevap = "evet" if veri.get("evet") is True else "hayir"
+                    bekleyen["cevap"] = cevap
                     bekleyen["geldi"].set()
                 return self.yanitla(200, {"tamam": bool(bekleyen)})
             if self.path != "/api/sohbet":
@@ -189,17 +192,18 @@ class Istek(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(olay, ensure_ascii=False).encode() + b"\n")
         self.wfile.flush()
 
-    def onay_iste(self, metin):
-        """Kullanıcı ekranda Evet'e basana kadar bekler. Cevap gelmezse hayır sayılır."""
+    def onay_iste(self, metin, hep=None):
+        """Kullanıcının cevabını bekler: "evet", "hep" (bir daha sorma) ya da "hayir".
+        Cevap gelmezse hayır sayılır. hep: "bir daha sorma" seçeneğinin neyi kapsadığı."""
         no = secrets.token_urlsafe(16)
-        ONAYLAR[no] = cevap = {"geldi": threading.Event(), "evet": False}
+        ONAYLAR[no] = cevap = {"geldi": threading.Event(), "cevap": "hayir"}
         try:
-            self.yolla({"olay": "onay", "no": no, "metin": metin})
+            self.yolla({"olay": "onay", "no": no, "metin": metin, "hep": hep})
             for _ in range(90):
                 if cevap["geldi"].wait(1):
-                    return cevap["evet"]
+                    return cevap["cevap"]
                 self.yolla({"olay": "bekle"})  # Bağlantı koptuysa burada anlaşılır.
-            return False
+            return "hayir"
         finally:
             del ONAYLAR[no]
 

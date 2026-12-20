@@ -21,10 +21,11 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 ## Kullanım
 
 - Üstüne tıkla ve konuş. Fareyle tutup taşı. Sağ tıkla: yazılı sohbet, durdur, gizle, kapat.
-- Üst çubukta, Discord gibi uygulamaların yanında Tini simgesi durur. Tıkla: konuş, Tini'yi gizle ya da göster, yazılı sohbet, ses seçimi, kapat. Fedora'da simgenin görünmesi için GNOME'un AppIndicator eklentisi açık olmalı.
+- Üst çubukta, Discord gibi uygulamaların yanında Tini simgesi durur. Tıkla: konuş, Tini'yi gizle ya da göster, yazılı sohbet, ses seçimi, izinler, kapat. Fedora'da simgenin görünmesi için GNOME'un AppIndicator eklentisi açık olmalı.
 - Ses menüsünden beş kadın ve beş erkek sesinden birini seç. Tini yeni sesiyle kısa bir cümle söyler, seçimin yeniden kurulumda da kalır.
 - Uygulama, site ve YouTube açar, sesi ve müziği yönetir, dosya bulur, internette arar, hava durumunu söyler.
 - Komut çalıştırmadan, dosya yazmadan ve Discord'da birini aramadan önce ekranda izin ister. Komutu okumadan Evet deme.
+- İzin sorarken Claude Code gibi «Evet, bir daha sorma» seçeneği de sunar. Bu izin işin türüne verilir: aynı komut (örneğin `ls`, `git status`), aynı klasöre dosya yazma ya da Discord'da aynı kişiyi arama. `sudo`, `rm` gibi her işi yapabilen komutlarda ve birden çok komutu birleştiren satırlarda bu seçenek çıkmaz, hep sorulur. Verdiğin izinleri menüdeki İzinler bölümünden tek tek geri alabilirsin.
 - Discord araması deneyseldir.
 
 Küçük bir model kullandığı için yanlış bilgi verebilir.

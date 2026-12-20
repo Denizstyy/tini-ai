@@ -57,6 +57,15 @@ textarea:focus{outline:0;border-color:var(--vurgu)}
 .konusuyor #agiz-acik{animation:konus .32s steps(2) infinite}
 .konusuyor #agiz-kapali{animation:konusk .32s steps(2) infinite}
 .mutlu #gozler{opacity:0}.mutlu #mutlu-gozler,.mutlu #agiz-acik{opacity:1}.mutlu #agiz-kapali{opacity:0}
+#izin{max-width:min(560px,92vw);border:0;border-radius:16px;padding:22px 24px;background:var(--kagit);color:var(--yazi);box-shadow:0 12px 40px #0006}
+#izin::backdrop{background:#2c174866}
+#izin h2{font-size:20px;margin:0 0 10px}
+#izin pre{white-space:pre-wrap;max-height:40vh;overflow:auto;margin:0 0 12px}
+#izin-hep{color:var(--soluk);font-size:15px;margin:0 0 16px}
+#izin-dugmeler{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+#izin-dugmeler button{border:2px solid var(--cizgi);border-radius:12px;padding:9px 16px;background:none;font-weight:600}
+#izin-dugmeler .evet{background:var(--vurgu);border-color:var(--vurgu);color:#fff8ec}
+@media(prefers-color-scheme:dark){#izin-dugmeler .evet{color:#2c1748}}
 @media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:30vh 1fr}#notalar{height:44px}#maskot{padding-top:8px}header,#akis,form{padding-left:16px;padding-right:16px}#bos{margin-top:2vh}#bos h2{font-size:28px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -79,6 +88,17 @@ textarea:focus{outline:0;border-color:var(--vurgu)}
     <button id="gonder" disabled>Gönder</button>
   </form>
 </main>
+<dialog id="izin" aria-labelledby="izin-baslik">
+  <h2 id="izin-baslik">Tini izin istiyor</h2>
+  <p id="izin-soru"></p>
+  <pre id="izin-ayrinti"></pre>
+  <p id="izin-hep" hidden></p>
+  <div id="izin-dugmeler">
+    <button type="button" data-cevap="hayir" autofocus>Hayır</button>
+    <button type="button" data-cevap="hep" hidden>Evet, bir daha sorma</button>
+    <button type="button" data-cevap="evet" class="evet">Evet</button>
+  </div>
+</dialog>
 <script>
 const $ = id => document.getElementById(id);
 const akis = $('akis'), metin = $('metin'), gonder = $('gonder'), sahne = $('sahne');
@@ -171,7 +191,7 @@ async function yolla(t) {
       for (const s of satirlar) if (s.trim()) {
         const v = JSON.parse(s); if (v.error) throw new Error(v.error);
         if (v.olay === 'arac' && !cevap) el.textContent = v.metin + '…';
-        if (v.olay === 'onay') fetch('/api/onay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ no: v.no, evet: confirm(v.metin) }) });
+        if (v.olay === 'onay') izinSor(v).then(cevap => fetch('/api/onay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ no: v.no, cevap }) }));
         const p = v.message?.content; if (!p) continue;
         if (!cevap) hal('konusuyor');
         cevap += p; notaEkle(p);
@@ -186,6 +206,25 @@ async function yolla(t) {
   kesici = null; hal(cevap && !hata ? 'mutlu' : ''); setTimeout(() => { if (!kesici) hal(); }, 1400);
   ciz(); dugme(); metin.focus(); durumBak();
   if (sesli && cevap) { const s = new SpeechSynthesisUtterance(cevap.replace(/[*`#♪]/g, '')); s.voice = trSes; s.lang = 'tr-TR'; s.pitch = 1.4; speechSynthesis.speak(s); }
+}
+
+// Claude Code gibi: Evet, Evet ve bir daha sorma, Hayır. Kapatılırsa hayır sayılır.
+let izinSirasi = Promise.resolve();
+function izinSor(v) {
+  const sor = () => new Promise(coz => {
+    const d = $('izin'), [soru, ...ayrinti] = v.metin.split('\n\n');
+    $('izin-soru').textContent = soru; $('izin-ayrinti').textContent = ayrinti.join('\n\n');
+    $('izin-ayrinti').hidden = !ayrinti.length;
+    $('izin-hep').hidden = !v.hep; $('izin-hep').textContent = v.hep ? `«Evet, bir daha sorma» dersen ${v.hep} için bir daha sormam.` : '';
+    d.querySelector('[data-cevap=hep]').hidden = !v.hep;
+    const bitir = c => { d.onclose = null; if (d.open) d.close(); coz(c); };
+    d.querySelectorAll('button').forEach(b => b.onclick = () => bitir(b.dataset.cevap));
+    d.onclose = () => bitir('hayir');
+    const sure = setTimeout(() => bitir('hayir'), 88000);
+    d.addEventListener('close', () => clearTimeout(sure), { once: true });
+    d.showModal();
+  });
+  return izinSirasi = izinSirasi.then(sor, sor);
 }
 
 async function durumBak() {

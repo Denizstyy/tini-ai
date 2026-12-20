@@ -22,6 +22,8 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
+import izinler
+
 try:  # Üst çubuktaki simge için; yoksa Tini simgesiz çalışır.
     gi.require_version("AyatanaAppIndicator3", "0.1")
     from gi.repository import AyatanaAppIndicator3 as AppIndicator
@@ -149,6 +151,11 @@ class Tepsi:
         ses_menu, self.sesler = maskot.ses_menusu()
         ses.set_submenu(ses_menu)
         menu.append(ses)
+        self.izin = Gtk.MenuItem(label="İzinler")
+        self.izin.set_submenu(maskot.izin_menusu())
+        menu.append(self.izin)
+        self.izin_zamani = self.izin_degisti()
+        GLib.timeout_add_seconds(2, self.izinlere_bak)
         menu.append(Gtk.SeparatorMenuItem())
         self.oge(menu, maskot.kapat, "Kapat")
         menu.show_all()
@@ -156,6 +163,20 @@ class Tepsi:
         self.g.set_secondary_activate_target(self.konus)  # Orta tık: konuş.
         self.g.set_status(AppIndicator.IndicatorStatus.ACTIVE)
         self.yenile()
+
+    @staticmethod
+    def izin_degisti():
+        try:
+            return izinler.DOSYA.stat().st_mtime_ns
+        except OSError:
+            return 0
+
+    def izinlere_bak(self):
+        """İzin yazılı sohbetten de eklenebilir; değişince menüyü yeniler."""
+        if (z := self.izin_degisti()) != self.izin_zamani:
+            self.izin_zamani = z
+            self.izin.set_submenu(self.m.izin_menusu())
+        return True
 
     def konus_tikla(self):
         if not self.m.gorunur:  # Konuşurken ne yaptığı görünsün.
@@ -343,12 +364,13 @@ class Maskot:
             ("Gizle", self.gorunum_degis),
             ("Yazılı sohbeti aç", self.sohbet_ac),
             ("Ses", None),
+            ("İzinler", None),
             ("Kapat", self.kapat)):
             oge = Gtk.MenuItem(label=yazi)
             if is_:
                 oge.connect("activate", lambda _, f=is_: f())
             else:
-                oge.set_submenu(self.ses_menusu()[0])
+                oge.set_submenu(self.ses_menusu()[0] if yazi == "Ses" else self.izin_menusu())
             m.append(oge)
         m.show_all()
         self._menu = m
@@ -368,6 +390,33 @@ class Maskot:
             ogeler[kod] = o
         m.show_all()
         return m, ogeler
+
+    def izin_menusu(self):
+        """"Bir daha sorma" denen işler; birine tıklayınca o izin geri alınır."""
+        m = Gtk.Menu()
+        liste = izinler.oku()
+        bilgi = Gtk.MenuItem(label="Tıkla, izni geri al:" if liste else "Hep izin verilen bir iş yok")
+        bilgi.set_sensitive(False)
+        m.append(bilgi)
+        for k in liste:
+            o = Gtk.MenuItem(label=k["metin"][:1].upper() + k["metin"][1:])
+            o.connect("activate", lambda _, k=k: self.izin_kaldir(k))
+            m.append(o)
+        if len(liste) > 1:
+            m.append(Gtk.SeparatorMenuItem())
+            o = Gtk.MenuItem(label="Hepsini geri al")
+            o.connect("activate", lambda _: self.izin_kaldir(None))
+            m.append(o)
+        m.show_all()
+        return m
+
+    def izin_kaldir(self, k):
+        if k is None:
+            izinler.yaz([])
+        else:
+            izinler.kaldir(k["arac"], k["anahtar"])
+        if self.tepsi:
+            self.tepsi.izinlere_bak()
 
     def ses_sec(self, kod):
         if kod == AYAR["ses"]:
@@ -493,16 +542,22 @@ class Maskot:
             self.cevapla(soz)
 
     def onay_sor(self, istek):
+        hep = istek.get("hep")
+        ek = f"\n\n«Evet, bir daha sorma» dersen {hep} için bir daha sormam." if hep else ""
         p = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text="Tini izin istiyor",
-                              secondary_text=istek["metin"])
-        p.add_buttons("Hayır", Gtk.ResponseType.NO, "Evet", Gtk.ResponseType.YES)
+                              secondary_text=istek["metin"] + ek)
+        p.add_button("Hayır", Gtk.ResponseType.NO)
+        if hep:
+            p.add_button("Evet, bir daha sorma", Gtk.ResponseType.ACCEPT)
+        p.add_button("Evet", Gtk.ResponseType.YES)
         p.set_default_response(Gtk.ResponseType.NO)
         p.set_keep_above(True)
         p.set_position(Gtk.WindowPosition.CENTER)
 
         def cevap(_, secim):
             p.destroy()
-            veri = json.dumps({"no": istek["no"], "evet": secim == Gtk.ResponseType.YES}).encode()
+            cevap = {Gtk.ResponseType.YES: "evet", Gtk.ResponseType.ACCEPT: "hep"}.get(secim, "hayir")
+            veri = json.dumps({"no": istek["no"], "cevap": cevap}).encode()
             threading.Thread(target=lambda: urllib.request.urlopen(urllib.request.Request(
                 ADRES + "/api/onay", veri, {"Content-Type": "application/json"}), timeout=5).close(),
                 daemon=True).start()
