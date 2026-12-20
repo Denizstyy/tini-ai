@@ -90,7 +90,7 @@ Type=Application
 Name=Tini AI
 Comment=Bilgisayarında çalışan yapay zekâ arkadaşın
 Exec="$KOK/tini"
-Icon=tini-ai
+Icon=$KOK/simge.svg
 Terminal=false
 Categories=Utility;
 Actions=sohbet;
@@ -99,6 +99,9 @@ Actions=sohbet;
 Name=Yazılı sohbeti aç
 Exec="$KOK/tini" pencere
 MENU
+# Menü simgeyi hemen görsün diye önbellekleri tazeler (yoksa geçer).
+gtk-update-icon-cache -qtf "$uyg/icons/hicolor" 2>/dev/null || true
+update-desktop-database -q "$uyg/applications" 2>/dev/null || true
 trap - ERR
 printf '\nTini hazır, %s! Uygulama menüsünden "Tini AI" yazıp açabilirsin.\n' "$isim"
 exit 0
