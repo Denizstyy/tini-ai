@@ -79,6 +79,20 @@ def yuzdeleri_yaz(metin):
     return YUZDE.sub(lambda m: f"yüzde {sum(SAYILAR[x.lower()] for x in m.groups() if x)}", metin)
 
 
+SORU = re.compile(r"\b(neden|niye|niçin|kaç\w*|hangi\w*|hesapla\w*|mantık\w*|karşılaştır\w*|açıkla\w*|çöz\w*|"
+                  r"fark\w*|yoksa|sence|gerek\w*|mıyım|miyim|muyum|müyüm|nasıl (?:çalış|yap|ol)\w*)\b|"
+                  r"\bm[ıiuü]\b.*\bm[ıiuü]\b", re.I)
+IS = re.compile(r"\b(aç|açar|açsana|kapat\w*|oynat\w*|durdur\w*|çal|bul|bulsana|ara|arar|arasana|yükselt|kıs|getir|"
+                r"hava|derece|boş yer|fıkra)\b", re.I)
+
+
+def dusunsun_mu(metin):
+    """Gerçek sorularda düşünür, iş isteklerinde ve sohbette hemen cevap verir."""
+    if AYAR["derin_dusunme"] != "otomatik":
+        return bool(AYAR["derin_dusunme"])
+    return bool(SORU.search(metin) or len(re.findall(r"\d+", metin)) > 1) and not IS.search(metin)
+
+
 def mesajlari_temizle(ham):
     """Tarayıcıdan gelen geçmişi doğrular ve son mesajlarla sınırlar."""
     if not isinstance(ham, list):
@@ -193,6 +207,9 @@ class Istek(BaseHTTPRequestHandler):
         sistem = AYAR["kisilik"] + time.strftime("\nBugünün tarihi: %d.%m.%Y, saat %H:%M.")
         if sesli:
             sistem += AYAR["sesli_kural"]
+        dusun = dusunsun_mu(mesajlar[-1]["content"])
+        if dusun:
+            sistem += AYAR["dusunme_kural"]
         mesajlar = [{"role": "system", "content": sistem}, *mesajlar]
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
@@ -201,7 +218,10 @@ class Istek(BaseHTTPRequestHandler):
         try:
             try:
                 for tur in range(7):
-                    if not self.bir_tur(mesajlar, araclar.TANIM if tur < 6 else []):
+                    sonuc = self.bir_tur(mesajlar, araclar.TANIM if tur < 6 else [], dusun and tur == 0)
+                    if sonuc == "boş" and dusun and tur == 0:
+                        continue  # Düşünürken sınıra takıldı; bir de hemen cevaplasın.
+                    if sonuc != "devam":
                         break
             except urllib.error.HTTPError as h:
                 self.yolla({"error": h.read().decode(errors="replace")[:500]})
@@ -210,25 +230,25 @@ class Istek(BaseHTTPRequestHandler):
         except OSError:
             pass  # Kullanıcı durdurdu; bağlantı kapanınca model de durur.
 
-    def bir_tur(self, mesajlar, tanim):
-        """Modelin bir cevabını iletir, istediği araçları çalıştırır. Devam gerekiyorsa True döner."""
+    def bir_tur(self, mesajlar, tanim, dusun):
+        """Modelin bir cevabını iletir, istediği araçları çalıştırır. "devam", "bitti" veya "boş" döner."""
         soz, cagrilar = "", []
         with ollama_iste("/api/chat", {
                 "model": AYAR["model"], "messages": mesajlar, "tools": tanim, "stream": True,
-                "think": AYAR["derin_dusunme"], "keep_alive": AYAR["bellekte_tut"],
-                "options": AYAR["secenekler"]}, sure=300) as akis:
+                "think": dusun, "keep_alive": AYAR["bellekte_tut"],
+                "options": AYAR["secenekler"] | {"num_predict": 2500 if dusun else 1200}}, sure=300) as akis:
             for satir in akis:
                 v = json.loads(satir)
                 if v.get("error"):
                     self.yolla({"error": v["error"]})
-                    return False
+                    return "bitti"
                 m = v.get("message", {})
                 cagrilar += m.get("tool_calls") or []
                 if m.get("content"):
                     soz += m["content"]
                     self.yolla({"message": {"content": m["content"]}})
         if not cagrilar:
-            return False
+            return "bitti" if soz.strip() else "boş"
         mesajlar.append({"role": "assistant", "content": soz, "tool_calls": cagrilar})
         for c in cagrilar[:4]:
             ad, girdi = c["function"]["name"], c["function"].get("arguments") or {}
@@ -237,7 +257,7 @@ class Istek(BaseHTTPRequestHandler):
             print(time.strftime("%H:%M:%S"), ad, json.dumps(girdi, ensure_ascii=False)[:200], "->",
                   sonuc[:80].replace("\n", " "), file=sys.stderr, flush=True)
             mesajlar.append({"role": "tool", "tool_name": ad, "content": sonuc})
-        return True
+        return "devam"
 
 
 def main():

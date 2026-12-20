@@ -33,7 +33,7 @@ Konuşmaların bilgisayarında kalır. İnternet araması DuckDuckGo'ya, hava du
 
 ## Ayarlar
 
-`~/tini-ai/ayarlar.json`: kişilik, ses (`F1`-`F5`, `M1`-`M5`), konuşma hızı, maskot boyu.
+`~/tini-ai/ayarlar.json`: kişilik, ses (`F1`-`F5`, `M1`-`M5`), konuşma hızı, maskot boyu. `derin_dusunme`: `"otomatik"` yalnızca gerçek sorularda düşünür, `false` hep hemen cevap verir.
 
 ## Geliştirme
 

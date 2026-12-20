@@ -1,7 +1,10 @@
 """Tını'nın elleri: bilgisayarda yapabildiği işler ve internet."""
+import ast
+import datetime
 import html
 import ipaddress
 import json
+import operator
 import os
 import re
 import shutil
@@ -214,6 +217,36 @@ def bilgisayar_durumu():
     return "\n".join(satir)
 
 
+# --- hesap ---
+def hesapla(islem):
+    """Yalnızca sayılar ve dört işlem; başka hiçbir kod çalışmaz."""
+    isler = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+             ast.Mod: operator.mod, ast.FloorDiv: operator.floordiv, ast.USub: operator.neg}
+
+    def coz(d):
+        if isinstance(d, ast.Constant) and type(d.value) in (int, float):
+            return d.value
+        if isinstance(d, ast.BinOp) and type(d.op) in isler:
+            return isler[type(d.op)](coz(d.left), coz(d.right))
+        if isinstance(d, ast.UnaryOp) and type(d.op) in isler:
+            return isler[type(d.op)](coz(d.operand))
+        raise ValueError("yalnızca sayılar ve + - * / % kullanılabilir")
+    metin = islem[:200].replace("×", "*").replace("÷", "/").replace(",", ".")
+    return f"{islem} = {round(coz(ast.parse(metin, mode='eval').body), 6):g}"
+
+
+def saat_hesapla(saat, eklenecek_saat):
+    s, d = (re.split(r"[.:]", saat.strip()) + ["0"])[:2]
+    top = (int(s) * 60 + int(d) + round(float(eklenecek_saat.replace(",", ".")) * 60)) % 1440
+    return f"Saat {top // 60:02d}.{top % 60:02d}"
+
+
+def tarih_hesapla(gun_sonra):
+    t = datetime.date.today() + datetime.timedelta(days=int(gun_sonra))
+    gun = ("pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar")[t.weekday()]
+    return f"Bugünden {gun_sonra} gün sonrası {t:%d.%m.%Y}, {gun}"
+
+
 # --- onay isteyenler ---
 def komut_calistir(komut):
     try:
@@ -325,6 +358,9 @@ TANIM = [
     _("youtube_ac", "YouTube'da video veya şarkı araması açar.", arama="Aranacak video veya şarkı"),
     _("internette_ara", "Güncel bilgi, haber, maç sonucu, fiyat veya emin olmadığın şeyler için internette arar ve sonuçları sana verir.", sorgu="Arama sözü"),
     _("hava_durumu", "Bir şehrin şu anki havasını ve dört günlük tahminini verir.", sehir="Şehir adı"),
+    _("hesapla", "Matematik işlemini kesin hesaplar. Her hesapta kullan.", islem="Örnek: 240 * 0.75"),
+    _("saat_hesapla", "Bir saate süre ekler veya çıkarır. Uyku, buluşma, varış saati için kullan.", saat="Örnek: 22.30", eklenecek_saat="Eklenecek saat, örnek: 7 veya -1.5"),
+    _("tarih_hesapla", "Bugünden belli gün sonrasının tarihini ve gününü verir.", gun_sonra="Gün sayısı, geçmiş için eksi"),
     _("bilgisayar_durumu", "Bu bilgisayarın boş disk yerini, RAM'ini, işlemcisini, ekran kartını ve pilini söyler."),
     _("sayfa_oku", "Bir internet sayfasının yazısını sana getirir.", adres="Tam adres"),
     _("ses_ayarla", "Bilgisayarın ses düzeyini ayarlar.", yuzde="0 ile 100 arası"),
