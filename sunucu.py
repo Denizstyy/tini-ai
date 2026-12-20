@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tını AI: yerel sohbet sunucusu. Yalnızca bu bilgisayardan erişilir."""
+"""Tini AI: yerel sohbet sunucusu. Yalnızca bu bilgisayardan erişilir."""
 import json
 import os
 import re

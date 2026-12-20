@@ -1,6 +1,6 @@
-<img src="simge.svg" width="120" alt="Tını">
+<img src="simge.svg" width="120" alt="Tini">
 
-# Tını AI
+# Tini AI
 
 Ekranının altında dolaşan, Türkçe sesli konuşan masaüstü maskotu. Yapay zekâ modeli, ses tanıma ve konuşma sesi kendi bilgisayarında çalışır.
 
@@ -21,7 +21,8 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 ## Kullanım
 
 - Üstüne tıkla ve konuş. Fareyle tutup taşı. Sağ tıkla: yazılı sohbet, durdur, gizle, kapat.
-- Üst çubukta, Discord gibi uygulamaların yanında Tını simgesi durur. Tıkla: konuş, Tını'yı gizle ya da göster, yazılı sohbet, kapat. Fedora'da simgenin görünmesi için GNOME'un AppIndicator eklentisi açık olmalı.
+- Üst çubukta, Discord gibi uygulamaların yanında Tini simgesi durur. Tıkla: konuş, Tini'yi gizle ya da göster, yazılı sohbet, ses seçimi, kapat. Fedora'da simgenin görünmesi için GNOME'un AppIndicator eklentisi açık olmalı.
+- Ses menüsünden beş kadın ve beş erkek sesinden birini seç. Tini yeni sesiyle kısa bir cümle söyler, seçimin yeniden kurulumda da kalır.
 - Uygulama, site ve YouTube açar, sesi ve müziği yönetir, dosya bulur, internette arar, hava durumunu söyler.
 - Komut çalıştırmadan, dosya yazmadan ve Discord'da birini aramadan önce ekranda izin ister. Komutu okumadan Evet deme.
 - Discord araması deneyseldir.
@@ -34,7 +35,7 @@ Konuşmaların bilgisayarında kalır. İnternet araması DuckDuckGo'ya, hava du
 
 ## Ayarlar
 
-`~/tini-ai/ayarlar.json`: kişilik, ses (`F1`-`F5`, `M1`-`M5`), konuşma hızı, maskot boyu. `derin_dusunme`: `"otomatik"` yalnızca gerçek sorularda düşünür, `false` hep hemen cevap verir.
+`~/tini-ai/ayarlar.json`: kişilik, konuşma hızı, maskot boyu. `derin_dusunme`: `"otomatik"` yalnızca gerçek sorularda düşünür, `false` hep hemen cevap verir.
 
 ## Geliştirme
 

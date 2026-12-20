@@ -1,4 +1,4 @@
-"""Tını'nın kulağı ve sesi. Hepsi bu bilgisayarda çalışır."""
+"""Tini'nin kulağı ve sesi. Hepsi bu bilgisayarda çalışır."""
 import ctypes
 import io
 import json
@@ -68,7 +68,7 @@ class Ses:
     def yaziya_cevir(self, dizi):
         parcalar, _ = self.kulak.transcribe(
             dizi, language="tr", beam_size=3, vad_filter=True,
-            condition_on_previous_text=False, initial_prompt="@ISIM@, Tını ile sohbet ediyor.")
+            condition_on_previous_text=False, initial_prompt="@ISIM@, Tini ile sohbet ediyor.")
         return " ".join(p.text.strip() for p in parcalar if p.no_speech_prob < 0.7).strip()
 
     def seslendir(self, metin):

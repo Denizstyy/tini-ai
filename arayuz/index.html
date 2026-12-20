@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tını AI</title>
+<title>Tini AI</title>
 <link rel="icon" href="/simge.svg">
 <style>
 :root{--zemin:#fbe3c4;--sahne:#ffbf73;--kagit:#fff8ec;--yazi:#2c1748;--soluk:#6a4f7d;--vurgu:#6b3fa6;--koyu:#5a2f94;--dikkat:#b3261e;--cizgi:#dcb58c}
@@ -62,20 +62,20 @@ textarea:focus{outline:0;border-color:var(--vurgu)}
 </style>
 </head>
 <body>
-<section id="sahne" aria-label="Tını">
-  <button id="maskot" type="button" aria-label="Tını'ya dokun"></button>
+<section id="sahne" aria-label="Tini">
+  <button id="maskot" type="button" aria-label="Tini'ye dokun"></button>
   <canvas id="notalar" aria-hidden="true"></canvas>
 </section>
 <main id="sohbet">
   <header>
-    <h1>Tını AI</h1><p id="durum" role="status">Uyanıyor…</p>
+    <h1>Tini AI</h1><p id="durum" role="status">Uyanıyor…</p>
     <button id="ses" type="button" aria-pressed="false" hidden>Sesli oku</button>
     <button id="yeni" type="button">Yeni sohbet</button>
     <button id="kapat" type="button">Kapat</button>
   </header>
   <div id="akis"></div>
   <form id="form">
-    <textarea id="metin" rows="1" placeholder="Tını'ya yaz" aria-label="Mesajın"></textarea>
+    <textarea id="metin" rows="1" placeholder="Tini'ye yaz" aria-label="Mesajın"></textarea>
     <button id="gonder" disabled>Gönder</button>
   </form>
 </main>
@@ -193,7 +193,7 @@ async function durumBak() {
   try {
     const d = await (await fetch('/api/durum')).json(); hazir = d.hazir;
     $('durum').textContent = !hazir ? 'Uyanıyor…' : d.gpu === null ? 'Hazır' : d.gpu >= 100 ? 'Ekran kartında çalışıyor' : d.gpu > 0 ? `%${d.gpu} ekran kartı, kalanı işlemci` : 'İşlemcide çalışıyor';
-  } catch { hazir = false; $('durum').textContent = 'Bağlantı yok. Tını AI’yi uygulama menüsünden yeniden aç.'; }
+  } catch { hazir = false; $('durum').textContent = 'Bağlantı yok. Tini AI’yi uygulama menüsünden yeniden aç.'; }
   dugme();
 }
 $('form').onsubmit = e => { e.preventDefault(); kesici ? kesici.abort() : yolla(metin.value); };
@@ -203,7 +203,7 @@ $('yeni').onclick = () => { if (kesici || (gecmis.length && !confirm('Bu sohbet 
 $('kapat').onclick = async () => {
   kesici?.abort(); kapandi = true; hazir = false;
   await fetch('/api/kapat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
-  $('durum').textContent = 'Tını kapandı. Bu pencereyi kapatabilirsin.'; dugme(); window.close();
+  $('durum').textContent = 'Tini kapandı. Bu pencereyi kapatabilirsin.'; dugme(); window.close();
 };
 // Yalnızca bilgisayardaki seslerle okur; internet sesi kullanmaz.
 function sesBak() { trSes = speechSynthesis.getVoices().find(v => v.localService && v.lang.toLowerCase().startsWith('tr')); $('ses').hidden = !trSes; }

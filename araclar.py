@@ -1,4 +1,4 @@
-"""Tını'nın elleri: bilgisayarda yapabildiği işler ve internet."""
+"""Tini'nin elleri: bilgisayarda yapabildiği işler ve internet."""
 import ast
 import datetime
 import html

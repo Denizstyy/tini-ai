@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tını: ekranın altında dolaşan, tıklayınca sesli konuşan masaüstü maskotu."""
+"""Tini: ekranın altında dolaşan, tıklayınca sesli konuşan masaüstü maskotu."""
 import os
 os.environ["GDK_BACKEND"] = "x11"  # Wayland pencerelerin kendini taşımasına izin vermez.
 import fcntl
@@ -22,7 +22,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
-try:  # Üst çubuktaki simge için; yoksa Tını simgesiz çalışır.
+try:  # Üst çubuktaki simge için; yoksa Tini simgesiz çalışır.
     gi.require_version("AyatanaAppIndicator3", "0.1")
     from gi.repository import AyatanaAppIndicator3 as AppIndicator
 except (ValueError, ImportError):
@@ -35,6 +35,12 @@ except (ValueError, ImportError):
 KOK = Path(__file__).resolve().parent
 ADRES = f"http://127.0.0.1:{os.environ.get('TINI_PORT', '3939')}"
 AYAR = json.loads((KOK / "ayarlar.json").read_text(encoding="utf-8"))
+SECIM = KOK / "secimler.json"  # Menüden seçilenler; yeniden kurulumda silinmez.
+try:
+    AYAR.update(json.loads(SECIM.read_text(encoding="utf-8")))
+except (OSError, ValueError):
+    pass
+SESLER = [(f"F{i}", f"Kadın {i}") for i in range(1, 6)] + [(f"M{i}", f"Erkek {i}") for i in range(1, 6)]
 B = AYAR["maskot_boyu"]
 EN, BOY, UST = 48, 56, 4  # UST: zıplama payı
 
@@ -127,18 +133,22 @@ class Balon:
 
 
 class Tepsi:
-    """Üst çubukta (sistem tepsisinde) duran Tını simgesi ve menüsü."""
+    """Üst çubukta (sistem tepsisinde) duran Tini simgesi ve menüsü."""
 
     def __init__(self, maskot):
         self.m = maskot
         self.g = AppIndicator.Indicator.new(
             "tini-ai", str(KOK / "tepsi-simge.svg"), AppIndicator.IndicatorCategory.APPLICATION_STATUS)
-        self.g.set_title("Tını AI")
+        self.g.set_title("Tini AI")
         menu = Gtk.Menu()
         self.konus = self.oge(menu, self.konus_tikla)
         self.goster = self.oge(menu, maskot.gorunum_degis)
         self.dolas = self.oge(menu, maskot.dolas_degis)
         self.oge(menu, maskot.sohbet_ac, "Yazılı sohbeti aç")
+        ses = Gtk.MenuItem(label="Ses")
+        ses_menu, self.sesler = maskot.ses_menusu()
+        ses.set_submenu(ses_menu)
+        menu.append(ses)
         menu.append(Gtk.SeparatorMenuItem())
         self.oge(menu, maskot.kapat, "Kapat")
         menu.show_all()
@@ -163,9 +173,10 @@ class Tepsi:
         m = self.m
         self.konus.set_label("Sus" if m.konusma else "Konuş")
         self.konus.set_sensitive(m.konusma != "hazirlik")
-        self.goster.set_label("Tını'yı gizle" if m.gorunur else "Tını'yı göster")
+        self.goster.set_label("Tini'yi gizle" if m.gorunur else "Tini'yi göster")
         self.dolas.set_label("Olduğun yerde dur" if m.dolas else "Dolaş")
         self.dolas.set_sensitive(m.gorunur)
+        self.sesler[AYAR["ses"]].set_active(True)
 
 
 class Maskot:
@@ -331,13 +342,58 @@ class Maskot:
             ("Olduğun yerde dur" if self.dolas else "Dolaş", self.dolas_degis),
             ("Gizle", self.gorunum_degis),
             ("Yazılı sohbeti aç", self.sohbet_ac),
+            ("Ses", None),
             ("Kapat", self.kapat)):
             oge = Gtk.MenuItem(label=yazi)
-            oge.connect("activate", lambda _, f=is_: f())
+            if is_:
+                oge.connect("activate", lambda _, f=is_: f())
+            else:
+                oge.set_submenu(self.ses_menusu()[0])
             m.append(oge)
         m.show_all()
         self._menu = m
         m.popup_at_pointer(o)
+
+    def ses_menusu(self):
+        """Kadın ve erkek seslerinden birini seçtiren alt menü."""
+        m, ogeler, grup = Gtk.Menu(), {}, None
+        for kod, ad in SESLER:
+            if kod == "M1":
+                m.append(Gtk.SeparatorMenuItem())
+            o = Gtk.RadioMenuItem.new_with_label_from_widget(grup, ad)
+            grup = grup or o
+            o.set_active(kod == AYAR["ses"])
+            o.connect("toggled", lambda o, k=kod: o.get_active() and self.ses_sec(k))
+            m.append(o)
+            ogeler[kod] = o
+        m.show_all()
+        return m, ogeler
+
+    def ses_sec(self, kod):
+        if kod == AYAR["ses"]:
+            return
+        AYAR["ses"] = kod
+        try:
+            secim = json.loads(SECIM.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            secim = {}
+        secim["ses"] = kod
+        SECIM.write_text(json.dumps(secim, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.tepsiyi_yenile()
+        ses = getattr(self, "ses", None)
+        if ses is None:
+            return  # Ses henüz açılmadı; açılınca bu sesi kullanır.
+
+        def dene():
+            ses.tarz = ses.agiz.get_voice_style(kod)
+            if self.konusma is None:  # Sohbetin ortasında örnek okumaz.
+                ornek = "Merhaba @ISIM@, sesim artık böyle."
+                wav = ses.seslendir(ornek)
+                self.iptal.clear()
+                self.durum("konus", ornek)
+                ses.cal(wav, self.iptal)
+                self.durum(None)
+        threading.Thread(target=dene, daemon=True).start()
 
     def tepsiyi_yenile(self):
         if self.tepsi:
@@ -437,7 +493,7 @@ class Maskot:
             self.cevapla(soz)
 
     def onay_sor(self, istek):
-        p = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text="Tını izin istiyor",
+        p = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text="Tini izin istiyor",
                               secondary_text=istek["metin"])
         p.add_buttons("Hayır", Gtk.ResponseType.NO, "Evet", Gtk.ResponseType.YES)
         p.set_default_response(Gtk.ResponseType.NO)
@@ -497,7 +553,7 @@ def main():
     try:
         fcntl.flock(kilit, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        return  # Tını zaten ekranda.
+        return  # Tini zaten ekranda.
     Maskot()
     Gtk.main()
 

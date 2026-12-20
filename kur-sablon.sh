@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Tını AI kurulumu (Fedora, Ubuntu, Debian).  Kullanım: bash tini-kur.sh
+# Tini AI kurulumu (Fedora, Ubuntu, Debian).  Kullanım: bash tini-kur.sh
 set -euo pipefail
 [ "$(id -u)" != 0 ] || { echo "Bunu sudo olmadan çalıştır. Gerekirse şifreni kendisi sorar."; exit 1; }
-[ "$(uname -m)" = x86_64 ] || { echo "Tını yalnızca 64 bit Intel/AMD işlemcide çalışır."; exit 1; }
+[ "$(uname -m)" = x86_64 ] || { echo "Tini yalnızca 64 bit Intel/AMD işlemcide çalışır."; exit 1; }
 KOK="$HOME/tini-ai"
 MODEL="@MODEL@"
 SURUM=v0.40.24
@@ -10,7 +10,7 @@ trap 'echo; echo "Kurulum yarıda kaldı. Aynı komutu tekrar çalıştırırsan
 adim() { printf '\n== %s\n' "$*"; }
 
 isim="${TINI_ISIM:-}"
-if [ -z "$isim" ]; then read -rp "Tını sana nasıl seslensin? " isim </dev/tty; fi
+if [ -z "$isim" ]; then read -rp "Tini sana nasıl seslensin? " isim </dev/tty; fi
 [[ "$isim" =~ ^[[:alpha:]][[:alpha:]\ ]{0,29}$ ]] || { echo "İsim yalnızca harflerden oluşsun."; exit 1; }
 mkdir -p "$KOK"
 bos=$(df -Pk "$KOK" | awk 'NR==2{print int($4/1048576)}')
@@ -25,7 +25,7 @@ elif command -v apt-get >/dev/null; then
   sudo apt-get install -y python3 python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 alsa-utils pipewire-alsa zstd tar curl xdg-utils
 else echo "Bu kurulum Fedora, Ubuntu ve Debian içindir."; exit 1; fi
 
-adim "2/5 Tını"
+adim "2/5 Tini"
 sed '1,/^__DOSYALAR__$/d' "$0" | base64 -d | tar -xzf - -C "$KOK"
 python3 - "$KOK" "$isim" <<'PY'
 import sys
@@ -51,13 +51,13 @@ kart_var() { grep -qsix "$1" /sys/bus/pci/devices/*/vendor && grep -lsix "$1" /s
 amd_bellek=$(cat /sys/class/drm/card*/device/mem_info_vram_total 2>/dev/null | sort -n | tail -1 || true)
 if command -v nvidia-smi >/dev/null && nvidia-smi >/dev/null 2>&1; then echo "NVIDIA ekran kartı bulundu."
 elif kart_var 0x10de; then
-  echo "NVIDIA kartın var ama sürücüsü çalışmıyor. Tını şimdilik işlemcide, yavaş çalışacak."
-  echo "Fedora'da sürücü için: https://rpmfusion.org/Howto/NVIDIA  (sonra Tını'yı kapatıp açman yeter)"
+  echo "NVIDIA kartın var ama sürücüsü çalışmıyor. Tini şimdilik işlemcide, yavaş çalışacak."
+  echo "Fedora'da sürücü için: https://rpmfusion.org/Howto/NVIDIA  (sonra Tini'yi kapatıp açman yeter)"
 elif [ "${amd_bellek:-0}" -gt 3500000000 ] && ! grep -qE 'Radeon (610M|Graphics)' /proc/cpuinfo; then
   echo "AMD ekran kartı bulundu, ek destek iniyor."
   A=ollama-linux-amd64-rocm.tar.zst
   [ -e "$KOK/ollama/.$A" ] || motor_indir $A bf9e8b80f536ad40a653a9bb02179c094f804831aa5f364e1dd6817028d17a46
-else echo "Uygun bir ekran kartı bulunamadı (610M gibi tümleşik kartlar buna yetmez). Tını işlemcide, daha yavaş çalışacak."; fi
+else echo "Uygun bir ekran kartı bulunamadı (610M gibi tümleşik kartlar buna yetmez). Tini işlemcide, daha yavaş çalışacak."; fi
 
 adim "4/5 Ses"
 [ -x "$KOK/ortam/bin/pip" ] || python3 -m venv --system-site-packages "$KOK/ortam"
@@ -80,7 +80,7 @@ cp "$KOK/simge.svg" "$uyg/icons/hicolor/scalable/apps/tini-ai.svg"
 cat >"$uyg/applications/tini-ai.desktop" <<MENU
 [Desktop Entry]
 Type=Application
-Name=Tını AI
+Name=Tini AI
 Comment=Bilgisayarında çalışan yapay zekâ arkadaşın
 Exec="$KOK/tini"
 Icon=tini-ai
@@ -93,6 +93,6 @@ Name=Yazılı sohbeti aç
 Exec="$KOK/tini" pencere
 MENU
 trap - ERR
-printf '\nTını hazır, %s! Uygulama menüsünden "Tını AI" yazıp açabilirsin.\n' "$isim"
+printf '\nTini hazır, %s! Uygulama menüsünden "Tini AI" yazıp açabilirsin.\n' "$isim"
 exit 0
 __DOSYALAR__
