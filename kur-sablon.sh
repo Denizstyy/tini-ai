@@ -19,10 +19,10 @@ bos=$(df -Pk "$KOK" | awk 'NR==2{print int($4/1048576)}')
 adim "1/5 Sistem parçaları (şifreni sorabilir)"
 if [ -n "${TINI_PAKETSIZ:-}" ]; then echo "atlandı"
 elif command -v dnf >/dev/null; then
-  sudo dnf install -y python3 python3-pip python3-gobject python3-cairo gtk3 alsa-utils pipewire-alsa zstd tar curl xdg-utils
+  sudo dnf install -y python3 python3-pip python3-gobject python3-cairo gtk3 libayatana-appindicator-gtk3 alsa-utils pipewire-alsa zstd tar curl xdg-utils
 elif command -v apt-get >/dev/null; then
   sudo apt-get update
-  sudo apt-get install -y python3 python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 alsa-utils pipewire-alsa zstd tar curl xdg-utils
+  sudo apt-get install -y python3 python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 alsa-utils pipewire-alsa zstd tar curl xdg-utils
 else echo "Bu kurulum Fedora, Ubuntu ve Debian içindir."; exit 1; fi
 
 adim "2/5 Tını"

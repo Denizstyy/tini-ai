@@ -22,6 +22,16 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
+try:  # Üst çubuktaki simge için; yoksa Tını simgesiz çalışır.
+    gi.require_version("AyatanaAppIndicator3", "0.1")
+    from gi.repository import AyatanaAppIndicator3 as AppIndicator
+except (ValueError, ImportError):
+    try:
+        gi.require_version("AppIndicator3", "0.1")
+        from gi.repository import AppIndicator3 as AppIndicator
+    except (ValueError, ImportError):
+        AppIndicator = None
+
 KOK = Path(__file__).resolve().parent
 ADRES = f"http://127.0.0.1:{os.environ.get('TINI_PORT', '3939')}"
 AYAR = json.loads((KOK / "ayarlar.json").read_text(encoding="utf-8"))
@@ -116,6 +126,48 @@ class Balon:
         return True
 
 
+class Tepsi:
+    """Üst çubukta (sistem tepsisinde) duran Tını simgesi ve menüsü."""
+
+    def __init__(self, maskot):
+        self.m = maskot
+        self.g = AppIndicator.Indicator.new(
+            "tini-ai", str(KOK / "simge.svg"), AppIndicator.IndicatorCategory.APPLICATION_STATUS)
+        self.g.set_title("Tını AI")
+        menu = Gtk.Menu()
+        self.konus = self.oge(menu, self.konus_tikla)
+        self.goster = self.oge(menu, maskot.gorunum_degis)
+        self.dolas = self.oge(menu, maskot.dolas_degis)
+        self.oge(menu, maskot.sohbet_ac, "Yazılı sohbeti aç")
+        menu.append(Gtk.SeparatorMenuItem())
+        self.oge(menu, maskot.kapat, "Kapat")
+        menu.show_all()
+        self.g.set_menu(menu)
+        self.g.set_secondary_activate_target(self.konus)  # Orta tık: konuş.
+        self.g.set_status(AppIndicator.IndicatorStatus.ACTIVE)
+        self.yenile()
+
+    def konus_tikla(self):
+        if not self.m.gorunur:  # Konuşurken ne yaptığı görünsün.
+            self.m.gorunum_degis()
+        self.m.konus_ya_da_sus()
+
+    @staticmethod
+    def oge(menu, is_, yazi=""):
+        o = Gtk.MenuItem(label=yazi)
+        o.connect("activate", lambda _: is_())
+        menu.append(o)
+        return o
+
+    def yenile(self):
+        m = self.m
+        self.konus.set_label("Sus" if m.konusma else "Konuş")
+        self.konus.set_sensitive(m.konusma != "hazirlik")
+        self.goster.set_label("Tını'yı gizle" if m.gorunur else "Tını'yı göster")
+        self.dolas.set_label("Olduğun yerde dur" if m.dolas else "Dolaş")
+        self.dolas.set_sensitive(m.gorunur)
+
+
 class Maskot:
     def __init__(self):
         self.katmanlar = katmanlari_oku()
@@ -141,6 +193,7 @@ class Maskot:
         self.tetik = queue.Queue()
         self.gecmis = []
         self.kopuk = 0
+        self.gorunur = True
         self.p.show_all()
         bolge = cairo.Region()
         for _, kutular in self.katmanlar:
@@ -151,6 +204,12 @@ class Maskot:
             r = bolge.get_rectangle(i)
             bolge.union(cairo.RectangleInt(EN * B - r.x - r.width, r.y, r.width, r.height))
         self.p.input_shape_combine_region(bolge)
+        self.tepsi = None
+        if AppIndicator:
+            try:
+                self.tepsi = Tepsi(self)
+            except Exception as h:
+                print("Tepsi simgesi açılamadı:", repr(h), file=sys.stderr, flush=True)
         GLib.timeout_add(40, self.adim)
         GLib.timeout_add_seconds(5, self.motor_bak)
         threading.Thread(target=self.ses_dongusu, daemon=True).start()
@@ -270,7 +329,8 @@ class Maskot:
         for yazi, is_ in (
             ("Sus" if self.konusma else "Konuş", self.konus_ya_da_sus),
             ("Olduğun yerde dur" if self.dolas else "Dolaş", self.dolas_degis),
-            ("Yazılı sohbeti aç", lambda: subprocess.Popen([str(KOK / "tini"), "pencere"])),
+            ("Gizle", self.gorunum_degis),
+            ("Yazılı sohbeti aç", self.sohbet_ac),
             ("Kapat", self.kapat)):
             oge = Gtk.MenuItem(label=yazi)
             oge.connect("activate", lambda _, f=is_: f())
@@ -279,8 +339,29 @@ class Maskot:
         self._menu = m
         m.popup_at_pointer(o)
 
+    def tepsiyi_yenile(self):
+        if self.tepsi:
+            self.tepsi.yenile()
+
     def dolas_degis(self):
         self.dolas = not self.dolas
+        self.tepsiyi_yenile()
+
+    def gorunum_degis(self):
+        """Maskotu ekrandan kaldırır ya da geri getirir; tepsi simgesi kalır."""
+        self.gorunur = not self.gorunur
+        if self.gorunur:
+            self.p.show()
+            if self.balon.metin:
+                self.balon.p.show()
+        else:
+            self.p.hide()
+            self.balon.p.hide()
+        self.tepsiyi_yenile()
+
+    @staticmethod
+    def sohbet_ac():
+        subprocess.Popen([str(KOK / "tini"), "pencere"])
 
     def kapat(self):
         self.iptal.set()
@@ -316,7 +397,8 @@ class Maskot:
     def durum(self, hal, metin=""):
         def uygula():
             self.konusma = hal
-            self.balon.goster(metin)
+            self.balon.goster(metin if self.gorunur else "")
+            self.tepsiyi_yenile()
         GLib.idle_add(uygula)
 
     def ses_dongusu(self):

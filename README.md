@@ -20,7 +20,8 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 
 ## Kullanım
 
-- Üstüne tıkla ve konuş. Fareyle tutup taşı. Sağ tıkla: yazılı sohbet, durdur, kapat.
+- Üstüne tıkla ve konuş. Fareyle tutup taşı. Sağ tıkla: yazılı sohbet, durdur, gizle, kapat.
+- Üst çubukta, Discord gibi uygulamaların yanında Tını simgesi durur. Tıkla: konuş, Tını'yı gizle ya da göster, yazılı sohbet, kapat. Fedora'da simgenin görünmesi için GNOME'un AppIndicator eklentisi açık olmalı.
 - Uygulama, site ve YouTube açar, sesi ve müziği yönetir, dosya bulur, internette arar, hava durumunu söyler.
 - Komut çalıştırmadan, dosya yazmadan ve Discord'da birini aramadan önce ekranda izin ister. Komutu okumadan Evet deme.
 - Discord araması deneyseldir.
