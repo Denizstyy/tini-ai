@@ -37,12 +37,19 @@ PY
 
 adim "3/5 Yapay zekâ motoru (yaklaşık 1,7 GB)"
 motor_indir() {  # dosya adı, sha256
+  local dosya="$KOK/indirilen/$SURUM-$1" deneme
   mkdir -p "$KOK/indirilen"
-  curl -fL --retry 5 -C - -# -o "$KOK/indirilen/$1" "https://github.com/ollama/ollama/releases/download/$SURUM/$1"
-  echo "$2  $KOK/indirilen/$1" | sha256sum -c --quiet - || { rm -f "$KOK/indirilen/$1"; echo "İndirilen dosya bozuk."; false; }
+  for deneme in 1 2 3; do
+    curl -fL --retry 5 --retry-all-errors -C - -# -o "$dosya" "https://github.com/ollama/ollama/releases/download/$SURUM/$1" || true
+    echo "$2  $dosya" | sha256sum -c --quiet - >/dev/null 2>&1 && break
+    echo "İndirilen dosya bozuk ($(du -h "$dosya" 2>/dev/null | cut -f1 || echo 0)). Silip baştan indiriyorum ($deneme/3)."
+    rm -f "$dosya"
+    [ "$deneme" -lt 3 ] || { echo "3 denemede de olmadı. İnternet bağlantını ve boş yerini kontrol edip aynı komutu tekrar çalıştır."; return 1; }
+    sleep 3
+  done
   mkdir -p "$KOK/ollama"
-  tar --zstd -xf "$KOK/indirilen/$1" -C "$KOK/ollama"
-  rm -f "$KOK/indirilen/$1"
+  tar --zstd -xf "$dosya" -C "$KOK/ollama" || return 1
+  rm -f "$dosya"
   touch "$KOK/ollama/.$1"
 }
 A=ollama-linux-amd64.tar.zst
