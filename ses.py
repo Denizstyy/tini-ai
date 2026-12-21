@@ -18,8 +18,21 @@ KOK = Path(__file__).resolve().parent
 HIZ = 16000
 
 
+def kart_bellegi():
+    """NVIDIA kartın toplam belleği (MB); kart yoksa 0."""
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=5)
+        return max(int(s) for s in r.stdout.split())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0
+
+
 def kulak_ac(yol):
-    """Ekran kartını dener; yer yoksa veya olmazsa işlemciye geçer."""
+    """Kartta yer bolsa orada çalışır. 8 GB'tan küçük kartı dil modeline bırakır:
+    model kartın tamamına sığınca cevaplar çok daha hızlı gelir."""
+    if kart_bellegi() < 8000:
+        return WhisperModel(yol, device="cpu", compute_type="int8", cpu_threads=4)
     try:
         for ad in ("libcublasLt.so.12", "libcublas.so.12"):
             ctypes.CDLL(str(KOK / "ollama/lib/ollama/cuda_v12" / ad), mode=ctypes.RTLD_GLOBAL)

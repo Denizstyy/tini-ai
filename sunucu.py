@@ -34,6 +34,7 @@ def ollama_baslat():
         OLLAMA_NUM_PARALLEL="1",
         OLLAMA_MAX_LOADED_MODELS="1",
         OLLAMA_FLASH_ATTENTION="1",
+        OLLAMA_KV_CACHE_TYPE="q8_0",  # Yarı bellek: küçük kartta modelin daha çoğu karta sığar.
         OLLAMA_NO_CLOUD="1",
         OLLAMA_NOPRUNE="1",
     )
