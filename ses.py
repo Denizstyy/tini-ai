@@ -33,7 +33,8 @@ def kulak_ac(yol):
 
 class Ses:
     def __init__(self, ayar):
-        self.kulak = kulak_ac(str(KOK / f"ses/whisper-{ayar['ses_tanima']}"))
+        self.kulak_yolu = str(KOK / f"ses/whisper-{ayar['ses_tanima']}")
+        self.kulak = kulak_ac(self.kulak_yolu)
         self.agiz = TTS(model_dir=str(KOK / "ses/supertonic"), intra_op_num_threads=4)
         self.tarz = self.agiz.get_voice_style(ayar["ses"])
         self.tempo = ayar["konusma_hizi"]
@@ -66,6 +67,18 @@ class Ses:
             kayit.wait()
 
     def yaziya_cevir(self, dizi):
+        """Ekran kartının belleği dolarsa (Ollama da orada) işlemciye geçip yeniden dener."""
+        try:
+            return self._cevir(dizi)
+        except RuntimeError as h:
+            if "cuda" not in str(h).lower():
+                raise
+            print("Ses tanıma işlemciye geçti:", h, flush=True)
+            self.kulak = None
+            self.kulak = WhisperModel(self.kulak_yolu, device="cpu", compute_type="int8", cpu_threads=4)
+            return self._cevir(dizi)
+
+    def _cevir(self, dizi):
         parcalar, _ = self.kulak.transcribe(
             dizi, language="tr", beam_size=3, vad_filter=True,
             condition_on_previous_text=False, initial_prompt="@ISIM@, Tini ile sohbet ediyor.")
