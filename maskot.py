@@ -22,6 +22,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
+import anahtar
 import izinler
 
 try:  # Üst çubuktaki simge için; yoksa Tini simgesiz çalışır.
@@ -154,6 +155,9 @@ class Tepsi:
         self.izin = Gtk.MenuItem(label="İzinler")
         self.izin.set_submenu(maskot.izin_menusu())
         menu.append(self.izin)
+        api = Gtk.MenuItem(label="API")
+        api.set_submenu(maskot.api_menusu())
+        menu.append(api)
         self.izin_zamani = self.izin_degisti()
         GLib.timeout_add_seconds(2, self.izinlere_bak)
         menu.append(Gtk.SeparatorMenuItem())
@@ -365,12 +369,14 @@ class Maskot:
             ("Yazılı sohbeti aç", self.sohbet_ac),
             ("Ses", None),
             ("İzinler", None),
+            ("API", None),
             ("Kapat", self.kapat)):
             oge = Gtk.MenuItem(label=yazi)
             if is_:
                 oge.connect("activate", lambda _, f=is_: f())
             else:
-                oge.set_submenu(self.ses_menusu()[0] if yazi == "Ses" else self.izin_menusu())
+                oge.set_submenu(self.ses_menusu()[0] if yazi == "Ses"
+                                else self.izin_menusu() if yazi == "İzinler" else self.api_menusu())
             m.append(oge)
         m.show_all()
         self._menu = m
@@ -409,6 +415,56 @@ class Maskot:
             m.append(o)
         m.show_all()
         return m
+
+    def api_menusu(self):
+        """Başka programların Tini'ye bağlanması için anahtar ve adres."""
+        m = Gtk.Menu()
+        for yazi, is_ in (("Anahtarı kopyala", self.anahtari_kopyala),
+                          ("Adresi kopyala", self.adresi_kopyala),
+                          ("Yeni anahtar üret", self.anahtari_yenile)):
+            o = Gtk.MenuItem(label=yazi)
+            o.connect("activate", lambda _, f=is_: f())
+            m.append(o)
+        m.append(Gtk.SeparatorMenuItem())
+        ag = Gtk.CheckMenuItem(label="Ağdaki cihazlar da bağlanabilsin")
+        ag.set_active(anahtar.oku()["ag"])
+        ag.connect("toggled", lambda o: self.ag_degis(o.get_active()))
+        m.append(ag)
+        m.show_all()
+        return m
+
+    def bilgi(self, metin, sure=6):
+        """Konuşmuyorsa balonda kısa bir bilgi gösterir."""
+        if self.konusma or not self.gorunur:
+            return
+        self.balon.goster(metin)
+        GLib.timeout_add_seconds(sure, lambda: (self.balon.metin == metin and not self.konusma
+                                                and self.balon.goster("")) and False)
+
+    @staticmethod
+    def panoya(metin):
+        pano = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        pano.set_text(metin, -1)
+        pano.store()
+
+    def anahtari_kopyala(self):
+        self.panoya(anahtar.oku()["anahtar"])
+        self.bilgi("API anahtarı kopyalandı. Kimseyle paylaşma.")
+
+    def adresi_kopyala(self):
+        self.panoya(anahtar.adres())
+        self.bilgi("Adres kopyalandı: " + anahtar.adres())
+
+    def anahtari_yenile(self):
+        self.panoya(anahtar.yenile())
+        self.bilgi("Yeni anahtar kopyalandı. Eskisi artık çalışmaz.")
+
+    def ag_degis(self, acik):
+        if acik == anahtar.oku()["ag"]:
+            return
+        anahtar.ag_ayarla(acik)
+        self.bilgi(("Ağdaki cihazlar anahtarla bağlanabilecek." if acik else "API yalnızca bu bilgisayarda olacak.")
+                   + " Bunun için beni kapatıp yeniden aç.", 9)
 
     def izin_kaldir(self, k):
         if k is None:

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Tini AI: yerel sohbet sunucusu. Yalnızca bu bilgisayardan erişilir."""
+"""Tini AI: yerel sohbet sunucusu.
+
+Yazılı sohbet ve izinler yalnızca bu bilgisayardan kullanılır. /v1/ altındaki
+OpenAI uyumlu API ise API anahtarıyla, istenirse aynı ağdaki cihazlardan da kullanılır.
+"""
 import json
 import os
 import re
@@ -14,6 +18,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import anahtar
 import araclar
 
 KOK = Path(__file__).resolve().parent
@@ -109,14 +114,38 @@ def mesajlari_temizle(ham):
     return temiz[-AYAR["hatirlanan_mesaj"]:]
 
 
+def api_mesajlari(ham):
+    """OpenAI biçimindeki mesajları Tini'nin biçimine çevirir; sistem mesajlarını ayırır."""
+    if not isinstance(ham, list):
+        raise ValueError("messages bir liste olmalı")
+    ek, sohbet = [], []
+    for m in ham:
+        if not isinstance(m, dict):
+            raise ValueError("geçersiz mesaj")
+        icerik = m.get("content")
+        if isinstance(icerik, list):  # [{"type": "text", "text": ...}, ...]
+            icerik = "\n".join(p.get("text", "") for p in icerik if isinstance(p, dict) and p.get("type") == "text")
+        if icerik is None:
+            icerik = ""
+        if not isinstance(icerik, str):
+            raise ValueError("content yazı olmalı")
+        if m.get("role") in ("system", "developer"):
+            ek.append(icerik)
+        elif m.get("role") in ("user", "assistant"):
+            sohbet.append({"role": m["role"], "content": icerik})
+        # Araç mesajları atlanır: API'de dışarıdan araç tanımı kullanılmaz.
+    return "\n".join(ek).strip()[:4000], sohbet
+
+
 class Istek(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
     def izinli(self):
-        # Başka web sitelerinin bu sunucuyu kullanmasını engeller.
+        # Ağdaki başka cihazları ve başka web sitelerini engeller.
         kaynak = self.headers.get("Origin")
-        return (self.headers.get("Host") in IZINLI_HOST
+        return (self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+                and self.headers.get("Host") in IZINLI_HOST
                 and (kaynak is None or kaynak.removeprefix("http://") in IZINLI_HOST))
 
     def yanitla(self, kod, govde, tur="application/json; charset=utf-8"):
@@ -130,6 +159,8 @@ class Istek(BaseHTTPRequestHandler):
         self.wfile.write(govde)
 
     def do_GET(self):
+        if self.path.startswith("/v1/"):
+            return self.api("GET")
         if not self.izinli():
             return self.yanitla(403, {"hata": "izin yok"})
         if self.path == "/":
@@ -159,6 +190,8 @@ class Istek(BaseHTTPRequestHandler):
         return sonuc
 
     def do_POST(self):
+        if self.path.startswith("/v1/"):
+            return self.api("POST")
         if not self.izinli() or "application/json" not in self.headers.get("Content-Type", ""):
             return self.yanitla(403, {"hata": "izin yok"})
         try:
@@ -208,33 +241,114 @@ class Istek(BaseHTTPRequestHandler):
             del ONAYLAR[no]
 
     def sohbet(self, mesajlar, sesli):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            self.cevapla(mesajlar, sesli, self.yolla, araclar.TANIM, self.onay_iste)
+        except OSError:
+            pass  # Kullanıcı durdurdu; bağlantı kapanınca model de durur.
+
+    def cevapla(self, mesajlar, sesli, yolla, tanim, onay, ek_sistem=""):
+        """Modeli araçlarıyla çalıştırır, her parçayı ve olayı yolla'ya verir."""
         sistem = AYAR["kisilik"] + time.strftime("\nBugünün tarihi: %d.%m.%Y, saat %H:%M.")
         if sesli:
             sistem += AYAR["sesli_kural"]
         dusun = dusunsun_mu(mesajlar[-1]["content"])
         if dusun:
             sistem += AYAR["dusunme_kural"]
+        if ek_sistem:
+            sistem += "\nBu sohbeti başlatan programın ek talimatı:\n" + ek_sistem
         mesajlar = [{"role": "system", "content": sistem}, *mesajlar]
-        self.send_response(200)
-        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
         try:
-            try:
-                for tur in range(7):
-                    sonuc = self.bir_tur(mesajlar, araclar.TANIM if tur < 6 else [], dusun and tur == 0)
-                    if sonuc == "boş" and dusun and tur == 0:
-                        continue  # Düşünürken sınıra takıldı; bir de hemen cevaplasın.
-                    if sonuc != "devam":
-                        break
-            except urllib.error.HTTPError as h:
-                self.yolla({"error": h.read().decode(errors="replace")[:500]})
-            except urllib.error.URLError as h:
-                self.yolla({"error": f"Modele ulaşılamadı: {h.reason}"})
-        except OSError:
-            pass  # Kullanıcı durdurdu; bağlantı kapanınca model de durur.
+            for tur in range(7):
+                sonuc = self.bir_tur(mesajlar, tanim if tur < 6 else [], dusun and tur == 0, yolla, onay)
+                if sonuc == "boş" and dusun and tur == 0:
+                    continue  # Düşünürken sınıra takıldı; bir de hemen cevaplasın.
+                if sonuc != "devam":
+                    break
+        except urllib.error.HTTPError as h:
+            yolla({"error": h.read().decode(errors="replace")[:500]})
+        except urllib.error.URLError as h:
+            yolla({"error": f"Modele ulaşılamadı: {h.reason}"})
 
-    def bir_tur(self, mesajlar, tanim, dusun):
+    # --- OpenAI uyumlu API: /v1/models ve /v1/chat/completions ---
+    def api_hata(self, kod, metin, tur="invalid_request_error"):
+        self.yanitla(kod, {"error": {"message": metin, "type": tur}})
+
+    def api(self, yontem):
+        gelen = self.headers.get("Authorization", "")
+        if not gelen.startswith("Bearer ") or not anahtar.dogru_mu(gelen[7:].strip()):
+            print(time.strftime("%H:%M:%S"), "API: yanlış anahtar,", self.client_address[0],
+                  file=sys.stderr, flush=True)
+            return self.api_hata(401, "API anahtarı yanlış ya da eksik.", "invalid_api_key")
+        if yontem == "GET" and self.path == "/v1/models":
+            return self.yanitla(200, {"object": "list", "data": [
+                {"id": "tini", "object": "model", "created": 0, "owned_by": "tini"}]})
+        if yontem != "POST" or self.path != "/v1/chat/completions":
+            return self.api_hata(404, "Böyle bir adres yok.")
+        try:
+            uzunluk = int(self.headers.get("Content-Length", 0))
+            if not 0 < uzunluk <= EN_BUYUK_ISTEK:
+                return self.api_hata(413, "İstek boş ya da çok büyük.")
+            veri = json.loads(self.rfile.read(uzunluk))
+            ek, ham = api_mesajlari(veri.get("messages"))
+            mesajlar = mesajlari_temizle(ham)
+        except (ValueError, AttributeError, TypeError) as h:
+            return self.api_hata(400, str(h))
+        print(time.strftime("%H:%M:%S"), "API isteği:", self.client_address[0], file=sys.stderr, flush=True)
+        # Ekrandan izin isteyen araçlar (komut, dosya yazma, Discord) API'de hiç yoktur.
+        tanim = [t for t in araclar.TANIM if t["function"]["name"] not in araclar.ONAY]
+        kimlik, zaman = "chatcmpl-" + secrets.token_hex(12), int(time.time())
+
+        def reddet(metin, hep=None):
+            return "hayir"
+
+        def parca(delta, bitis=None):
+            return {"id": kimlik, "object": "chat.completion.chunk", "created": zaman, "model": "tini",
+                    "choices": [{"index": 0, "delta": delta, "finish_reason": bitis}]}
+
+        if veri.get("stream") is True:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+
+            def gonder(v):
+                self.wfile.write(b"data: " + json.dumps(v, ensure_ascii=False).encode() + b"\n\n")
+                self.wfile.flush()
+
+            def yolla(olay):
+                if "message" in olay:
+                    gonder(parca({"content": olay["message"]["content"]}))
+                elif "error" in olay:
+                    gonder({"error": {"message": olay["error"], "type": "server_error"}})
+            try:
+                gonder(parca({"role": "assistant", "content": ""}))
+                self.cevapla(mesajlar, False, yolla, tanim, reddet, ek)
+                gonder(parca({}, "stop"))
+                self.wfile.write(b"data: [DONE]\n\n")
+                self.wfile.flush()
+            except OSError:
+                pass
+            return
+        metin, hatalar = [], []
+
+        def topla(olay):
+            if "message" in olay:
+                metin.append(olay["message"]["content"])
+            elif "error" in olay:
+                hatalar.append(olay["error"])
+        self.cevapla(mesajlar, False, topla, tanim, reddet, ek)
+        if hatalar and not metin:
+            return self.api_hata(502, hatalar[0], "server_error")
+        self.yanitla(200, {"id": kimlik, "object": "chat.completion", "created": zaman, "model": "tini",
+                           "choices": [{"index": 0, "finish_reason": "stop",
+                                        "message": {"role": "assistant", "content": "".join(metin)}}],
+                           "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}})
+
+    def bir_tur(self, mesajlar, tanim, dusun, yolla, onay):
         """Modelin bir cevabını iletir, istediği araçları çalıştırır. "devam", "bitti" veya "boş" döner."""
         soz, cagrilar = "", []
         with ollama_iste("/api/chat", {
@@ -244,20 +358,20 @@ class Istek(BaseHTTPRequestHandler):
             for satir in akis:
                 v = json.loads(satir)
                 if v.get("error"):
-                    self.yolla({"error": v["error"]})
+                    yolla({"error": v["error"]})
                     return "bitti"
                 m = v.get("message", {})
                 cagrilar += m.get("tool_calls") or []
                 if m.get("content"):
                     soz += m["content"]
-                    self.yolla({"message": {"content": m["content"]}})
+                    yolla({"message": {"content": m["content"]}})
         if not cagrilar:
             return "bitti" if soz.strip() else "boş"
         mesajlar.append({"role": "assistant", "content": soz, "tool_calls": cagrilar})
         for c in cagrilar[:4]:
             ad, girdi = c["function"]["name"], c["function"].get("arguments") or {}
-            self.yolla({"olay": "arac", "metin": araclar.ANLAT.get(ad, "Yapıyorum")})
-            sonuc = araclar.calistir(ad, girdi, self.onay_iste)
+            yolla({"olay": "arac", "metin": araclar.ANLAT.get(ad, "Yapıyorum")})
+            sonuc = araclar.calistir(ad, girdi, onay, {t["function"]["name"] for t in tanim})
             print(time.strftime("%H:%M:%S"), ad, json.dumps(girdi, ensure_ascii=False)[:200], "->",
                   sonuc[:80].replace("\n", " "), file=sys.stderr, flush=True)
             mesajlar.append({"role": "tool", "tool_name": ad, "content": sonuc})
@@ -265,7 +379,9 @@ class Istek(BaseHTTPRequestHandler):
 
 
 def main():
-    sunucu = ThreadingHTTPServer(("127.0.0.1", PORT), Istek)
+    ag = anahtar.oku()["ag"]
+    sunucu = ThreadingHTTPServer(("0.0.0.0" if ag else "127.0.0.1", PORT), Istek)
+    print(time.strftime("%H:%M:%S"), "API adresi:", anahtar.adres(ag), file=sys.stderr, flush=True)
     sunucu.daemon_threads = True
     motor = ollama_baslat()
     threading.Thread(target=modeli_isit, daemon=True).start()

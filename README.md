@@ -21,7 +21,7 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 ## Kullanım
 
 - Üstüne tıkla ve konuş. Fareyle tutup taşı. Sağ tıkla: yazılı sohbet, durdur, gizle, kapat.
-- Üst çubukta, Discord gibi uygulamaların yanında Tini simgesi durur. Tıkla: konuş, Tini'yi gizle ya da göster, yazılı sohbet, ses seçimi, izinler, kapat. Fedora'da simgenin görünmesi için GNOME'un AppIndicator eklentisi açık olmalı.
+- Üst çubukta, Discord gibi uygulamaların yanında Tini simgesi durur. Tıkla: konuş, Tini'yi gizle ya da göster, yazılı sohbet, ses seçimi, izinler, API, kapat. Fedora'da simgenin görünmesi için GNOME'un AppIndicator eklentisi açık olmalı.
 - Ses menüsünden beş kadın ve beş erkek sesinden birini seç. Tini yeni sesiyle kısa bir cümle söyler, seçimin yeniden kurulumda da kalır.
 - Uygulama, site ve YouTube açar, sesi ve müziği yönetir, dosya bulur, internette arar, hava durumunu söyler.
 - Komut çalıştırmadan, dosya yazmadan ve Discord'da birini aramadan önce ekranda izin ister. Komutu okumadan Evet deme.
@@ -29,6 +29,22 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 - Discord araması deneyseldir.
 
 Küçük bir model kullandığı için yanlış bilgi verebilir.
+
+## API
+
+Başka programlar Tini'ye OpenAI uyumlu bir API ile bağlanabilir. Menüdeki API bölümünden anahtarı ve adresi kopyala:
+
+```bash
+curl http://127.0.0.1:3939/v1/chat/completions \
+  -H "Authorization: Bearer ANAHTARIN" -H "Content-Type: application/json" \
+  -d '{"model": "tini", "messages": [{"role": "user", "content": "Merhaba"}]}'
+```
+
+OpenAI kütüphaneleri de çalışır: adres olarak `http://127.0.0.1:3939/v1`, anahtar olarak Tini'nin anahtarını ver. `"stream": true` ile cevap parça parça gelir.
+
+- API'den gelen isteklerde komut çalıştırma, dosya yazma ve Discord araması kullanılamaz. Diğer araçlar (internette arama, hava durumu, uygulama açma, müzik...) çalışır.
+- Varsayılan olarak API'ye yalnızca bu bilgisayardan ulaşılır. Menüden "Ağdaki cihazlar da bağlanabilsin"i açıp Tini'yi yeniden başlatırsan aynı ağdaki telefon ya da bilgisayarlar da anahtarla bağlanabilir. Fedora'da güvenlik duvarı bunu engeller; izin vermek için: `sudo firewall-cmd --add-port=3939/tcp`
+- Anahtarı kimseyle paylaşma. Sızdığını düşünürsen menüden "Yeni anahtar üret"; eskisi hemen geçersiz olur. Anahtar `~/tini-ai/api-anahtari.json` dosyasında durur ve yeniden kurulumda silinmez.
 
 ## Gizlilik
 

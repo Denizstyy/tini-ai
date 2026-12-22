@@ -382,9 +382,10 @@ ONAY = {
 ANLAT = {"internette_ara": "İnternette arıyorum", "sayfa_oku": "Sayfayı okuyorum", "dosya_bul": "Dosyalarına bakıyorum"}
 
 
-def calistir(ad, girdi, onay_iste):
-    """Bir aracı çalıştırır. Sonuç her zaman modele gidecek bir yazıdır."""
-    if ad not in ISLEV:
+def calistir(ad, girdi, onay_iste, sunulan=None):
+    """Bir aracı çalıştırır. Sonuç her zaman modele gidecek bir yazıdır.
+    sunulan: bu istekte modele verilen araçların adları; başkası çalıştırılmaz."""
+    if ad not in ISLEV or (sunulan is not None and ad not in sunulan):
         return "Böyle bir araç yok."
     try:
         gerekli = next(t for t in TANIM if t["function"]["name"] == ad)["function"]["parameters"]["required"]
