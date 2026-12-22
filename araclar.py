@@ -347,6 +347,173 @@ def discord_ara(kisi):
     return f"{baslik(p)} sohbeti açıldı ve arama kısayolu gönderildi. Arama başlamadıysa telefon simgesine basılmalı."
 
 
+# --- Liquid Glass başlatıcısı ---
+LGL = "/opt/liquid-glass-launcher/bin/liquid-glass-launcher"
+LGL_AYAR = Path(os.environ.get("XDG_CONFIG_HOME") or EV / ".config") / "liquid-glass-launcher/settings.json"
+EVET = {"evet", "ac", "acik", "true", "1", "on"}
+HAYIR = {"hayir", "kapat", "kapali", "false", "0", "off"}
+
+
+def _secim(tablo):
+    def cevir(d):
+        d = sade(d)
+        for deger, sozler in tablo.items():
+            if d == sade(deger) or d in sozler:
+                return deger
+        raise ValueError("şunlardan biri olmalı: " + ", ".join(tablo))
+    return cevir
+
+
+def _sayidan(d):
+    m = re.search(r"-?\d+(?:[.,]\d+)?", str(d))
+    if not m:
+        raise ValueError("bir sayı olmalı")
+    return float(m.group().replace(",", "."))
+
+
+def _sayi(alt, ust, tam=True):
+    def cevir(d):
+        s = _sayidan(d)
+        if not alt <= s <= ust:
+            raise ValueError(f"{alt} ile {ust} arası olmalı")
+        return int(round(s)) if tam else s
+    return cevir
+
+
+def _evet_hayir(d):
+    d = sade(d)
+    if d in EVET:
+        return True
+    if d in HAYIR:
+        return False
+    raise ValueError("evet ya da hayır olmalı")
+
+
+def _renk(d):
+    d = d.strip()
+    if not re.fullmatch(r"#?[0-9a-fA-F]{6}", d):
+        raise ValueError("#0A84FF gibi bir renk kodu olmalı")
+    return "#" + d.lstrip("#").upper()
+
+
+def _resim(d):
+    if sade(d) in {"yok", "kaldir", "hicbiri", "none", "null"}:
+        return None
+    p = Path(d).expanduser()
+    p = p if p.is_absolute() else EV / p
+    if not p.is_file():
+        raise ValueError(f"{p} diye bir resim yok, önce dosya_bul ile tam yolunu bul")
+    return str(p)
+
+
+def _cam(d):
+    s = _sayidan(d)
+    s = s / 100 if s > 1 else s
+    if not 0 <= s <= 1:
+        raise ValueError("0 ile 100 arası olmalı")
+    return round(s, 2)
+
+
+# Türkçe ad: (dosyadaki ad, çevirici, okunur açıklama)
+LGL_AYARLAR = {
+    "tema": ("theme", _secim({"DARK": {"koyu", "karanlik", "gece", "dark"}, "LIGHT": {"aydinlik", "acik renk", "beyaz", "gunduz", "light"}}), "koyu veya aydınlık"),
+    "simge_boyutu": ("iconSize", _sayi(48, 112), "48-112"),
+    "sutun": ("columns", _sayi(4, 10), "4-10"),
+    "satir": ("rows", _sayi(2, 7), "2-7"),
+    "cam_yogunlugu": ("glassIntensity", _cam, "yüzde 0-100"),
+    "bulaniklik": ("blurRadius", _sayi(0, 120), "0-120"),
+    "duvar_kagidi": ("wallpaperPath", _resim, "resim yolu veya yok"),
+    "hareket": ("motion", _secim({"REDUCED": {"az", "azaltilmis", "sade"}, "STANDARD": {"normal", "standart", "orta"}, "RICH": {"zengin", "cok", "bol", "canli"}}), "az, normal veya zengin"),
+    "acilis_gorunumu": ("defaultView", _secim({"HOME": {"ana", "ana ekran", "home"}, "LIBRARY": {"kutuphane", "tum uygulamalar", "library"}}), "ana ekran veya kütüphane"),
+    "widgetlar": ("showWidgets", _evet_hayir, "evet/hayır"),
+    "oneriler": ("showSuggestions", _evet_hayir, "evet/hayır"),
+    "acinca_gizle": ("hideOnLaunch", _evet_hayir, "uygulama açınca gizlensin mi"),
+    "odak_gidince_gizle": ("hideOnFocusLoss", _evet_hayir, "başka yere tıklayınca gizlensin mi"),
+    "asistan": ("assistantEnabled", _evet_hayir, "yapay zekâ asistanı açık mı"),
+    "kilit_rengi": ("lockColor", _renk, "renk kodu"),
+    "kilit_vurgu_rengi": ("lockAccent", _renk, "renk kodu"),
+    "kilit_duvar_kagidi": ("lockUseWallpaper", _evet_hayir, "evet/hayır"),
+}
+LGL_LISTE = {"ana_ekrana_ekle": ("homeApps", True), "ana_ekrandan_cikar": ("homeApps", False),
+             "favorilere_ekle": ("favorites", True), "favorilerden_cikar": ("favorites", False)}
+
+
+def _lgl_pid():
+    r = subprocess.run(["pgrep", "-af", "liquid-glass-launcher"], capture_output=True, text=True)
+    return [s for s in r.stdout.splitlines() if "pgrep" not in s and "/bin/liquid-glass-launcher" in s]
+
+
+def baslatici_durumu():
+    if not os.path.exists(LGL):
+        return "Liquid Glass Launcher kurulu değil."
+    a = json.loads(LGL_AYAR.read_text()) if LGL_AYAR.exists() else {}
+    satirlar = [f"{tr}: {a.get(ad, 'varsayılan')} ({aciklama})" for tr, (ad, _c, aciklama) in LGL_AYARLAR.items()]
+    satirlar.append("ana ekran uygulamaları: " + (", ".join(a.get("homeApps", [])) or "yok"))
+    satirlar.append("favoriler: " + (", ".join(a.get("favorites", [])) or "yok"))
+    satirlar.append("Çalışıyor mu: " + ("evet" if _lgl_pid() else "hayır"))
+    return "\n".join(satirlar)
+
+
+def baslatici_ayarla(ayar, deger):
+    if not os.path.exists(LGL):
+        return "Liquid Glass Launcher kurulu değil."
+    anahtar = sade(ayar).replace(" ", "_")
+    if anahtar not in LGL_AYARLAR and anahtar not in LGL_LISTE:
+        return "Böyle bir ayar yok. Olanlar: " + ", ".join([*LGL_AYARLAR, *LGL_LISTE])
+    a = json.loads(LGL_AYAR.read_text()) if LGL_AYAR.exists() else {}
+    if anahtar in LGL_AYARLAR:
+        ad, cevir, _a = LGL_AYARLAR[anahtar]
+        try:
+            yeni = cevir(deger)
+        except ValueError as h:
+            return f"'{deger}' olmaz: {h}."
+        eski, a[ad] = a.get(ad), yeni
+        ozet = f"{anahtar}: {eski} -> {yeni}"
+    else:
+        ad, ekle = LGL_LISTE[anahtar]
+        u = uygulama_bul(deger)
+        if not u:
+            return f"'{deger}' adlı bir uygulama kurulu değil."
+        liste = [x for x in a.get(ad, []) if x != u.get_id()]
+        if ekle:
+            liste.append(u.get_id())
+        a[ad] = liste
+        ozet = f"{u.get_display_name()} {'eklendi' if ekle else 'çıkarıldı'} ({anahtar})"
+    calisiyor = _lgl_pid()
+    kabuk = any("--shell" in s for s in calisiyor)
+    if calisiyor and not kabuk:   # Açıkken yazarsak kapanırken eskisini geri yazar.
+        subprocess.run([LGL, "--quit"], env=ortam(), capture_output=True, timeout=10)
+        for _ in range(50):
+            if not _lgl_pid():
+                break
+            time.sleep(0.1)
+    LGL_AYAR.parent.mkdir(parents=True, exist_ok=True)
+    yedek = LGL_AYAR.with_name("settings.json.tini-yedek")
+    if LGL_AYAR.exists() and not yedek.exists():
+        shutil.copy2(LGL_AYAR, yedek)
+    LGL_AYAR.write_text(json.dumps(a, indent=4, ensure_ascii=False))
+    if kabuk:
+        return f"Kaydedildi: {ozet}. Başlatıcı masaüstü kabuğu olarak çalıştığı için oturum yeniden açılınca görünecek."
+    if calisiyor:
+        baslat(LGL, "--hidden")
+        return f"Kaydedildi ve başlatıcı yeniden açıldı: {ozet}."
+    return f"Kaydedildi: {ozet}. Başlatıcı açılınca görünecek."
+
+
+def baslatici_ac(islem):
+    if not os.path.exists(LGL):
+        return "Liquid Glass Launcher kurulu değil."
+    bayrak = {"ac": None, "goster": None, "ara": "--search", "arama": "--search",
+              "asistan": "--assistant", "gizle": "--hide", "kapat": "--quit"}
+    s = sade(islem)
+    if s not in bayrak:
+        return "İşlem şunlardan biri olmalı: aç, ara, asistan, gizle, kapat"
+    baslat(*[LGL] + ([bayrak[s]] if bayrak[s] else []))
+    return {"ac": "Başlatıcı açıldı.", "goster": "Başlatıcı açıldı.", "ara": "Başlatıcı aramayla açıldı.",
+            "arama": "Başlatıcı aramayla açıldı.", "asistan": "Başlatıcının asistanı açıldı.",
+            "gizle": "Başlatıcı gizlendi.", "kapat": "Başlatıcı kapatıldı."}[s]
+
+
 def _(ad, aciklama, /, **alanlar):
     return {"type": "function", "function": {"name": ad, "description": aciklama, "parameters": {
         "type": "object", "required": list(alanlar),
@@ -371,6 +538,9 @@ TANIM = [
     _("dosya_ac", "Bir dosyayı veya klasörü açar.", yol="Dosyanın tam yolu"),
     _("dosya_yaz", "Yeni bir dosya oluşturup içine yazar.", yol="Örnek: Belgeler/notlar.txt", icerik="Dosyanın içeriği"),
     _("komut_calistir", "Başka araçla yapılamayan işler için terminalde bash komutu çalıştırır.", komut="Tek satır bash komutu"),
+    _("baslatici_durumu", "Liquid Glass Launcher (uygulama başlatıcısı) ayarlarının şu anki hâlini verir. Değiştirmeden önce bak."),
+    _("baslatici_ayarla", "Liquid Glass Launcher'ı özelleştirir: tema, simge boyutu, sütun, satır, cam yoğunluğu, bulanıklık, duvar kağıdı, hareket, açılış görünümü, widgetlar, öneriler, gizlenme, asistan, kilit ekranı renkleri; ana ekrana veya favorilere uygulama ekler ya da çıkarır. Her ayar için ayrı çağır.", ayar="tema, simge_boyutu, sutun, satir, cam_yogunlugu, bulaniklik, duvar_kagidi, hareket, acilis_gorunumu, widgetlar, oneriler, acinca_gizle, odak_gidince_gizle, asistan, kilit_rengi, kilit_vurgu_rengi, kilit_duvar_kagidi, ana_ekrana_ekle, ana_ekrandan_cikar, favorilere_ekle, favorilerden_cikar", deger="Yeni değer. Örnek: koyu, 80, yüzde 60, evet, #0A84FF, Resimler/deniz.jpg veya uygulama adı"),
+    _("baslatici_ac", "Liquid Glass Launcher'ı açar, aramasını veya yapay zekâ asistanını gösterir, gizler ya da kapatır.", islem="aç, ara, asistan, gizle veya kapat"),
     _("discord_ara", "Discord'da bir arkadaşı sesli arar.", kisi="Arkadaşın Discord'daki adı"),
 ]
 ISLEV = {t["function"]["name"]: globals()[t["function"]["name"]] for t in TANIM}
@@ -379,7 +549,7 @@ ONAY = {
     "dosya_yaz": lambda a: f"Bu dosyayı oluşturayım mı?\n\n{a['yol']}\n\n{a['icerik'][:600]}",
     "discord_ara": lambda a: f"Discord'da şu kişiyi arayayım mı?\n\n{a['kisi']}",
 }
-ANLAT = {"internette_ara": "İnternette arıyorum", "sayfa_oku": "Sayfayı okuyorum", "dosya_bul": "Dosyalarına bakıyorum"}
+ANLAT = {"baslatici_ayarla": "Başlatıcıyı ayarlıyorum", "internette_ara": "İnternette arıyorum", "sayfa_oku": "Sayfayı okuyorum", "dosya_bul": "Dosyalarına bakıyorum"}
 
 
 def calistir(ad, girdi, onay_iste, sunulan=None):
