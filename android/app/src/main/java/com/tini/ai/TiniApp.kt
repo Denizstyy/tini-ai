@@ -1,0 +1,177 @@
+package com.tini.ai
+
+import android.app.Activity
+import android.app.Application
+import android.content.ComponentCallbacks2
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Bundle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.io.File
+import java.io.IOException
+
+val Context.tini: TiniApp get() = applicationContext as TiniApp
+
+class TiniApp : Application() {
+    val kapsam = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    lateinit var ayarlar: AyarDeposu private set
+    lateinit var modeller: ModelDeposu private set
+    lateinit var sohbet: Sohbet private set
+    private lateinit var motor: Motor
+    lateinit var ses: SesDolabi private set
+
+    /** Uygulamanın kendisi ekranda mı; öyleyse gezen Tini kenara çekilir. */
+    private val _onde = MutableStateFlow(false)
+    val onde: StateFlow<Boolean> = _onde
+
+    override fun onCreate() {
+        super.onCreate()
+        ayarlar = AyarDeposu(this)
+        modeller = ModelDeposu(this, kapsam, ayarlar).apply { basla() }
+        motor = Motor(this)
+        ses = SesDolabi(this, modeller, kapsam)
+        val eller = Eller(AndroidTelefon(this), Internet(), NotDosyasi(File(filesDir, "notlar.json")), { ayarlar.simdi }, { s -> ayarlar.degistir { it.copy(sehir = s) } })
+        val adres = { aktif: () -> Boolean ->
+            if (modeller.hal.value != ModelHali.Hazir) throw MotorHatasi("Önce modelimi indirmen gerekiyor. Tini uygulamasını aç.")
+            motor.ensureRunning(modeller.zihinYolu(), aktif)
+        }
+        sohbet = Sohbet(
+            kapsam, { ayarlar.simdi }, eller, Zihin(adres) { motor.done() }, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")),
+            isit = {
+                try { adres { true } } catch (e: MotorHatasi) { /* Cevap verirken yine denenir ve orada söylenir. */ } finally { motor.done() }
+            },
+            bitti = ses::kullanildi,
+        )
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(a: Activity) { _onde.value = true }
+            override fun onActivityStopped(a: Activity) { if (!a.isChangingConfigurations) _onde.value = false }
+            override fun onActivityCreated(a: Activity, b: Bundle?) = Unit
+            override fun onActivityResumed(a: Activity) = Unit
+            override fun onActivityPaused(a: Activity) = Unit
+            override fun onActivitySaveInstanceState(a: Activity, b: Bundle) = Unit
+            override fun onActivityDestroyed(a: Activity) = Unit
+        })
+    }
+
+    /** Zihin ya da modeller değişti: açık motor kapanır, sıradaki söz yenisiyle başlar. */
+    fun zihniBirak() {
+        kapsam.launch(Dispatchers.IO) { motor.stop() }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND || level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            motor.onMemoryShort()
+            if (!sohbet.mesgul) ses.birak()
+        }
+    }
+}
+
+/** Kulağı ve ağzı ilk gerektiğinde açar, uzun süre konuşulmayınca bellekten bırakır. */
+class SesDolabi(private val app: Context, private val modeller: ModelDeposu, private val kapsam: CoroutineScope) {
+    private var takim: Takim? = null
+    private var birakan: Job? = null
+
+    private inner class Takim(override val kulak: Kulak, override val agiz: Agiz) : SesTakimi {
+        override val hoparlor: Hoparlor = TelefonHoparloru
+        override fun mikrofon(): Mikrofon = TelefonMikrofonu()
+        private val yonetici = app.getSystemService(AudioManager::class.java)
+        private val istek = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setOnAudioFocusChangeListener { }
+            .build()
+
+        override fun odak(al: Boolean) {
+            if (al) yonetici.requestAudioFocus(istek) else yonetici.abandonAudioFocusRequest(istek)
+        }
+    }
+
+    @Synchronized
+    fun ver(): SesTakimi {
+        birakan?.cancel()
+        takim?.let { return it }
+        if (SesDosyalari.HEPSI.any { modeller.yol(it).length() != it.boy }) throw SesHatasi("Önce sesimi indirmen gerekiyor. Tini uygulamasını aç.")
+        val n = Motor.defaultThreads()
+        return try {
+            val kulak = Kulak(modeller::yol, sezgiDosyasi(app), n)
+            val agiz = try { Agiz(modeller::yol, n) } catch (e: Throwable) { kulak.close(); throw e }
+            Takim(kulak, agiz).also { takim = it }
+        } catch (e: UnsatisfiedLinkError) {
+            throw SesHatasi("Sesim bu telefonun işlemcisinde çalışmıyor (64 bit ARM gerekiyor).")
+        }
+    }
+
+    /** Bir konuşma bitti; beş dakika kullanılmazsa bellek geri verilir. */
+    fun kullanildi() {
+        birakan?.cancel()
+        birakan = kapsam.launch(Dispatchers.IO) {
+            delay(5 * 60_000L)
+            if (!app.tini.sohbet.mesgul) birak()
+        }
+    }
+
+    fun birak() {
+        kapsam.launch(Dispatchers.IO) {
+            synchronized(this@SesDolabi) {
+                if (app.tini.sohbet.mesgul) return@synchronized
+                takim?.let { it.kulak.close(); it.agiz.close() }
+                takim = null
+            }
+        }
+    }
+
+    companion object {
+        /** Konuşma sezicisi APK'nın içinde gelir; yerel kod onu dosyadan okur. */
+        fun sezgiDosyasi(c: Context): File {
+            val f = File(c.noBackupFilesDir, "silero_vad.onnx")
+            val boy = c.assets.open("silero_vad.onnx").use { it.available().toLong() }
+            if (f.length() != boy) c.assets.open("silero_vad.onnx").use { g -> f.outputStream().use { g.copyTo(it) } }
+            return f
+        }
+    }
+}
+
+private fun yazDosya(f: File, metin: String) = try {
+    val gecici = File(f.path + ".yeni")
+    gecici.writeText(metin)
+    gecici.renameTo(f)
+    Unit
+} catch (e: IOException) {
+    android.util.Log.w("Tini", "${f.name} yazılamadı", e)
+    Unit
+}
+
+class NotDosyasi(private val f: File) : Notlar {
+    override fun oku(): List<String> = try { Json.parseToJsonElement(f.readText()).jsonArray.map { it.jsonPrimitive.content } } catch (e: Exception) { emptyList() }
+    override fun yaz(notlar: List<String>) = yazDosya(f, JsonArray(notlar.map { JsonPrimitive(it) }).toString())
+}
+
+class SohbetDosyasi(private val f: File) : Defter {
+    override fun oku(): List<Mesaj> = try {
+        Json.parseToJsonElement(f.readText()).jsonArray.map { it.jsonObject }.map { Mesaj(it["ben"]!!.jsonPrimitive.booleanOrNull == true, it["metin"]!!.jsonPrimitive.content) }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    @Synchronized
+    override fun yaz(mesajlar: List<Mesaj>) =
+        yazDosya(f, JsonArray(mesajlar.filterNot { it.hata }.map { m -> buildJsonObject { put("ben", m.ben); put("metin", m.metin) } }).toString())
+}

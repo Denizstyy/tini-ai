@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Ekranda gezen Tini -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Sesli konuşma: ses telefondan çıkmaz -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Modelleri indirmek, internette aramak, hava durumu -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- "Yediye alarm kur" -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- "Annemi ara": numarayı bulur, arama tuşuna kullanıcı basar -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_TIMER" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".TiniApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/yedek"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/simge"
+        android:label="@string/ad"
+        android:networkSecurityConfig="@xml/ag"
+        android:supportsRtl="true"
+        android:theme="@style/Tini"
+        tools:targetApi="35">
+
+        <activity
+            android:name=".AnaEkran"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".MaskotServisi"
+            android:exported="false"
+            android:foregroundServiceType="microphone|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Kullanıcının açtığı, ekranda gezen ve dokununca konuşan maskot" />
+        </service>
+    </application>
+</manifest>

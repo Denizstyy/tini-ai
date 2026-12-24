@@ -1,0 +1,509 @@
+package com.tini.ai
+
+import android.Manifest
+import android.os.Build
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
+
+// ---------------------------------------------------------------- Tini'nin sahnesi
+
+/** Canlı Tini: gezen maskotla aynı çizim, yerinde durur; dokununca mutlu olur. */
+@Composable
+fun CanliTini(durum: Durum, modifier: Modifier = Modifier, dokun: () -> Unit) {
+    val c = LocalContext.current
+    val cizim = remember { MaskotCizimi.al(c) }
+    val oyun = remember { MaskotOyunu().apply { dolas = false } }
+    var kare by remember { mutableIntStateOf(0) }
+    var mutluSonu by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(40)
+            oyun.adim(Alan(0, 0, 1000, 0), 1f)
+            kare++
+        }
+    }
+    oyun.hal = durum.hal
+    Canvas(
+        modifier.clip(RoundedCornerShape(24.dp)).clickable(onClickLabel = "Tini'ye dokun", role = Role.Button) { mutluSonu = kare + 30; dokun() }
+            .semantics { contentDescription = "Tini" },
+    ) {
+        oyun.mutlu = kare < mutluSonu
+        val b = minOf(size.width / MaskotCizimi.EN, size.height / (MaskotCizimi.BOY + MaskotCizimi.UST)).toInt().coerceAtLeast(1).toFloat()
+        drawIntoCanvas { t ->
+            t.nativeCanvas.save()
+            t.nativeCanvas.translate((size.width - MaskotCizimi.EN * b) / 2, size.height - (MaskotCizimi.BOY + MaskotCizimi.UST) * b + b)
+            cizim.ciz(t.nativeCanvas, b, oyun)
+            t.nativeCanvas.restore()
+        }
+    }
+}
+
+/** Nota şeridi: cevaptaki her parça bir nota olur, masaüstündeki gibi. */
+@Composable
+private fun NotaSeridi(metin: String, suruyor: Boolean) {
+    val cizgi = MaterialTheme.colorScheme.outlineVariant
+    val renk = MaterialTheme.colorScheme.primary
+    val notalar = remember(metin) { metin.split(' ').filter { it.isNotEmpty() }.takeLast(60) }
+    Canvas(Modifier.fillMaxWidth().height(36.dp).background(MaterialTheme.colorScheme.surface).clearAndSetSemantics { }) {
+        val s = size.height / 8
+        for (i in 1..7) drawLine(cizgi, Offset(0f, i * s), Offset(size.width, i * s), 1f)
+        var x = size.width - 10.dp.toPx()
+        for ((i, n) in notalar.withIndex().reversed()) {
+            val g = (6 + n.length * 4).coerceAtMost(44).dp.toPx()
+            x -= g
+            if (x + g < 0) break
+            drawRect(if (i == notalar.lastIndex && suruyor) Color(0xFFE8673A) else renk, Offset(x, n.sumOf { it.code } % 8 * s + 1), Size(g, s - 1))
+            x -= 3.dp.toPx()
+        }
+    }
+}
+
+private fun halYazisi(d: Durum): String = when (d.hal) {
+    Hal.BOS -> d.balon.ifEmpty { "Hazırım" }
+    Hal.UYAN -> d.balon.ifEmpty { "Bir saniye…" }
+    Hal.DINLE -> "Dinliyorum…"
+    Hal.DUSUN -> if (d.balon.startsWith("“") || d.balon.isEmpty()) "Düşünüyorum…" else d.balon.take(60)
+    Hal.KONUS -> "Konuşuyorum"
+}
+
+// ---------------------------------------------------------------- sohbet
+
+private val ONERILER = listOf("Hava nasıl?", "10 dakika sonra haber ver", "Bana kısa bir fıkra anlat", "YouTube'u aç")
+
+@Composable
+fun SohbetEkrani(ustte: Boolean, ayarlaraGit: () -> Unit) {
+    val c = LocalContext.current
+    val sohbet = c.tini.sohbet
+    val durum by sohbet.durum.collectAsStateWithLifecycle()
+    val mesajlar by sohbet.mesajlar.collectAsStateWithLifecycle()
+    val ayar by c.tini.ayarlar.ayar.collectAsStateWithLifecycle()
+    val model by c.tini.modeller.hal.collectAsStateWithLifecycle()
+    val hazir = model == ModelHali.Hazir
+    var metin by rememberSaveable { mutableStateOf("") }
+    val mesgul = durum.hal != Hal.BOS
+    val konus = izinIsteyici(Manifest.permission.RECORD_AUDIO) { sohbet.konusYaDaSus() }
+    val gonder = {
+        if (metin.isNotBlank()) {
+            sohbet.yaz(metin)
+            metin = ""
+        }
+    }
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Tini", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
+                    Text(halYazisi(durum), fontSize = 14.sp, maxLines = 2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+                TextButton(onClick = { sohbet.yeniSohbet() }) { Text("Yeni sohbet", color = MaterialTheme.colorScheme.onPrimaryContainer) }
+                TextButton(onClick = ayarlaraGit) { Text("Ayarlar", color = MaterialTheme.colorScheme.onPrimaryContainer) }
+            }
+            // Klavye açıkken sahne küçülür ki yazılanlar görünsün.
+            val klavye = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).getBottomDp() > 120
+            CanliTini(durum, Modifier.fillMaxWidth().height(if (klavye) 72.dp else 168.dp)) { }
+        }
+        NotaSeridi(mesajlar.lastOrNull { !it.ben }?.metin.orEmpty(), mesgul)
+        if (!hazir) ModelKarti(model, Modifier.padding(16.dp))
+        val liste = rememberLazyListState()
+        LaunchedEffect(mesajlar.size, mesajlar.lastOrNull()?.metin?.length) {
+            if (mesajlar.isNotEmpty()) liste.scrollToItem(mesajlar.lastIndex, 100_000)
+        }
+        if (mesajlar.isEmpty()) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
+                Text(if (ayar.isim.isBlank()) "Merhaba, ben Tini." else "Merhaba ${ayar.isim}!", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Mikrofona dokunup konuş ya da yaz.", Modifier.padding(top = 4.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (ayar.ekranda && ustte) Text("Uygulamadan çıkınca ekranında gezerim.", Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                for (o in ONERILER) {
+                    Text(o, Modifier.fillMaxWidth().clickable(role = Role.Button, enabled = hazir) { sohbet.yaz(o) }.heightIn(min = 48.dp).padding(vertical = 13.dp), fontSize = 17.sp)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 2.dp)
+                }
+            }
+        } else {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(), state = liste,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                itemsIndexed(mesajlar) { _, m -> MesajSatiri(m) }
+            }
+        }
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Bottom) {
+            OutlinedTextField(
+                metin, { metin = it }, Modifier.weight(1f), placeholder = { Text("Tini'ye yaz") }, maxLines = 5, shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { gonder() }),
+            )
+            Spacer(Modifier.size(10.dp))
+            if (metin.isNotBlank()) {
+                Button(gonder, Modifier.height(56.dp), shape = RoundedCornerShape(16.dp)) { Text("Gönder", fontWeight = FontWeight.Bold) }
+            } else {
+                MikrofonDugmesi(mesgul) { if (mesgul) sohbet.dur() else konus() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WindowInsets.getBottomDp(): Int {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    return with(d) { getBottom(d).toDp().value.toInt() }
+}
+
+@Composable
+private fun MesajSatiri(m: Mesaj) = Box(Modifier.fillMaxWidth(), if (m.ben) Alignment.CenterEnd else Alignment.CenterStart) {
+    SelectionContainer {
+        if (m.ben) {
+            Text(
+                m.metin, Modifier.padding(start = 48.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp, 16.dp, 3.dp, 16.dp)).padding(horizontal = 15.dp, vertical = 10.dp),
+                fontSize = 17.sp, lineHeight = 25.sp,
+            )
+        } else {
+            Text(
+                m.metin, Modifier.widthIn(max = 560.dp).padding(end = 24.dp), fontSize = 17.sp, lineHeight = 26.sp,
+                color = if (m.hata) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MikrofonDugmesi(mesgul: Boolean, dokun: () -> Unit) {
+    val uzeri = MaterialTheme.colorScheme.onPrimary
+    Surface(
+        onClick = dokun, modifier = Modifier.size(56.dp).semantics { contentDescription = if (mesgul) "Sus" else "Tini ile konuş" }, shape = CircleShape,
+        color = if (mesgul) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+    ) {
+        Canvas(Modifier.padding(15.dp)) { if (mesgul) drawRect(uzeri, Offset(size.width * .15f, size.height * .15f), size * .7f) else mikrofon(uzeri) }
+    }
+}
+
+private fun DrawScope.mikrofon(renk: Color) {
+    val u = size.width / 24
+    drawRoundRect(renk, Offset(8 * u, 1 * u), Size(8 * u, 13 * u), CornerRadius(4 * u))
+    drawArc(renk, 0f, 180f, false, Offset(4.5f * u, 4 * u), Size(15 * u, 14.5f * u), style = Stroke(2.2f * u))
+    drawLine(renk, Offset(12 * u, 18.5f * u), Offset(12 * u, 23 * u), 2.2f * u)
+}
+
+// ---------------------------------------------------------------- model indirme
+
+@Composable
+fun ModelKarti(hal: ModelHali, modifier: Modifier = Modifier) {
+    val c = LocalContext.current
+    val m = c.tini.modeller
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            when (hal) {
+                ModelHali.Hazir -> Text("Tini'nin zihni ve sesi hazır.", fontWeight = FontWeight.SemiBold)
+                ModelHali.Denetleniyor -> {
+                    Text("Dosyalar denetleniyor…", fontWeight = FontWeight.SemiBold)
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+                is ModelHali.Iniyor -> {
+                    val oran = if (hal.toplam > 0) hal.inen.toFloat() / hal.toplam else 0f
+                    Text(if (hal.bekliyor) "İnternet bekleniyor" else "İniyor: yüzde ${(oran * 100).toInt()}", fontWeight = FontWeight.SemiBold)
+                    LinearProgressIndicator({ oran }, Modifier.fillMaxWidth())
+                    Text("${ModelDeposu.gb(hal.inen)} / ${ModelDeposu.gb(hal.toplam)}. Uygulamadan çıkabilirsin, indirme sürer.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton({ m.iptal() }) { Text("İndirmeyi durdur") }
+                }
+                else -> {
+                    if (hal is ModelHali.Hata) Text(hal.metin, color = MaterialTheme.colorScheme.error)
+                    Text("Tini'nin zihni, kulağı ve sesi telefona bir kez iner. Wi-Fi kullan; sonrasında internetsiz de konuşur.", fontSize = 15.sp)
+                    val ayar by c.tini.ayarlar.ayar.collectAsStateWithLifecycle()
+                    Button({ m.indir() }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Text("İndir (${ModelDeposu.gb(m.eksikler(ayar.zihin).sumOf { it.boy })})", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZihinSecimi() {
+    val app = LocalContext.current.tini
+    val ayar by app.ayarlar.ayar.collectAsStateWithLifecycle()
+    Column(Modifier.selectableGroup()) {
+        for (z in Zihinler.entries) {
+            Row(
+                Modifier.fillMaxWidth().selectable(ayar.zihin == z, role = Role.RadioButton) {
+                    if (ayar.zihin != z) {
+                        app.sohbet.dur()
+                        app.modeller.iptal()
+                        app.ayarlar.degistir { it.copy(zihin = z) }
+                        app.zihniBirak()
+                        app.modeller.basla()
+                    }
+                }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(ayar.zihin == z, null, Modifier.padding(end = 12.dp))
+                Column {
+                    Text("${z.ad} (${ModelDeposu.gb(z.dosya.boy)})", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        z.aciklama + if (app.modeller.toplamBellek < z.rahatBellek) " Bu telefonda belleğe zor sığar, yavaş olabilir." else "",
+                        fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- kurulum
+
+@Composable
+fun KurulumEkrani(izinler: Izinler) {
+    val c = LocalContext.current
+    val ayar by c.tini.ayarlar.ayar.collectAsStateWithLifecycle()
+    val hal by c.tini.modeller.hal.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp)) {
+        CanliTini(Durum(), Modifier.fillMaxWidth().height(170.dp)) { }
+        Text("Merhaba, ben Tini.", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp).semantics { heading() })
+        Text("Telefonunun içinde yaşarım. Konuştukların telefondan çıkmaz; yalnızca arama ve hava durumu için internete bakarım.", Modifier.padding(top = 6.dp), fontSize = 17.sp, lineHeight = 25.sp)
+
+        Baslik("Sana ne diyeyim?")
+        IsimAlani(ayar.isim)
+
+        Baslik("Hangi zihnimle geleyim?")
+        ZihinSecimi()
+        ModelKarti(hal, Modifier.padding(top = 10.dp))
+
+        Baslik("İzinlerim")
+        IzinKartlari(izinler, rehber = false)
+
+        Button(
+            {
+                c.tini.ayarlar.degistir { it.copy(kurulduMu = true) }
+                if (izinler.ustte) ekrandaGez(c, true)
+            },
+            Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 24.dp).heightIn(min = 56.dp), enabled = hal == ModelHali.Hazir, shape = RoundedCornerShape(16.dp),
+        ) { Text(if (hal == ModelHali.Hazir) "Başla" else "İndirme bitince başlarız", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+    }
+}
+
+@Composable
+private fun Baslik(ad: String) =
+    Text(ad, Modifier.padding(top = 26.dp, bottom = 6.dp).semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+
+@Composable
+private fun IsimAlani(isim: String) {
+    val app = LocalContext.current.tini
+    var v by rememberSaveable { mutableStateOf(isim) }
+    OutlinedTextField(
+        v, { v = it.take(40); app.ayarlar.degistir { a -> a.copy(isim = v.trim()) } }, Modifier.fillMaxWidth(), label = { Text("Adın") }, singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+    )
+}
+
+@Composable
+private fun IzinKartlari(izinler: Izinler, rehber: Boolean) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val c = LocalContext.current
+    val mikrofon = izinIsteyici(Manifest.permission.RECORD_AUDIO)
+    IzinKarti("Mikrofon", "Seninle sesli konuşmak için. Yalnızca bana dokununca dinlerim.", izinler.mikrofon, mikrofon)
+    IzinKarti("Ekranda gezme", "Diğer uygulamaların üstünde dolaşmak için.", izinler.ustte) { ekrandaGez(c, true) }
+    if (!izinler.ustte && Build.VERSION.SDK_INT >= 33) {
+        Text(
+            "Açılan sayfada düğme griyse: aşağıdan uygulama bilgisini aç, sağ üstteki üç noktaya dokun, \"Kısıtlanmış ayarlara izin ver\"i seç ve yeniden dene.",
+            fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton({ uygulamaBilgisi(c) }) { Text("Uygulama bilgisini aç") }
+    }
+    if (Build.VERSION.SDK_INT >= 33) {
+        IzinKarti("Bildirim", "Beni bildirimden gizleyip kapatabilmen için.", izinler.bildirim, izinIsteyici(Manifest.permission.POST_NOTIFICATIONS))
+    }
+    if (rehber) IzinKarti("Rehber", "\"Annemi ara\" dediğinde numarayı bulmak için. Aramayı sen başlatırsın.", izinler.rehber, izinIsteyici(Manifest.permission.READ_CONTACTS))
+}
+
+@Composable
+private fun IzinKarti(ad: String, neden: String, verildi: Boolean, iste: () -> Unit) =
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(ad, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                Text(neden, fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (verildi) Text("Verildi", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) else Button(iste) { Text("İzin ver") }
+        }
+    }
+
+// ---------------------------------------------------------------- ayarlar
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AyarEkrani(izinler: Izinler, geri: () -> Unit) {
+    val c = LocalContext.current
+    val app = c.tini
+    val ayar by app.ayarlar.ayar.collectAsStateWithLifecycle()
+    val hal by app.modeller.hal.collectAsStateWithLifecycle()
+    val durum by app.sohbet.durum.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Ayarlar", Modifier.weight(1f).semantics { heading() }, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            TextButton(geri) { Text("Sohbete dön", fontWeight = FontWeight.SemiBold) }
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+            Baslik("Ekrandaki Tini")
+            Anahtar("Ekranda gezsin", "Dokun: konuş. Sürükle: taşı. Basılı tut: menü.", ayar.ekranda && izinler.ustte) { ekrandaGez(c, it) }
+            Anahtar("Dolaşsın", "Kapalıyken bıraktığın yerde durur.", ayar.dolas) { v -> app.ayarlar.degistir { it.copy(dolas = v) } }
+            Text("Boyu", Modifier.padding(top = 8.dp), fontWeight = FontWeight.SemiBold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (b in Boy.entries) FilterChip(ayar.boy == b, { app.ayarlar.degistir { it.copy(boy = b) } }, { Text(b.ad, fontSize = 15.sp) })
+            }
+
+            Baslik("Sesi")
+            Text(if (durum.hal == Hal.UYAN) durum.balon.ifEmpty { "Hazırlanıyor…" } else "Birine dokun, o sesle konuşayım.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            for (g in SESLER.chunked(5)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (s in g) {
+                        FilterChip(ayar.ses == s.no, { app.ayarlar.degistir { it.copy(ses = s.no) }; if (hal == ModelHali.Hazir) app.sohbet.sesDene() }, { Text(s.ad, fontSize = 15.sp) })
+                    }
+                }
+            }
+            var hiz by remember { mutableFloatStateOf(ayar.hiz) }
+            Text("Konuşma hızı: ${"%.2f".format(TR, hiz)}", Modifier.padding(top = 10.dp), fontWeight = FontWeight.SemiBold)
+            Slider(
+                hiz, { hiz = it }, Modifier.semantics { contentDescription = "Konuşma hızı" },
+                onValueChangeFinished = { app.ayarlar.degistir { it.copy(hiz = hiz) }; if (hal == ModelHali.Hazir) app.sohbet.sesDene() }, valueRange = .8f..1.4f, steps = 11,
+            )
+            Anahtar("Yazınca da sesli oku", "Yazılı sohbette cevapları sesimle okurum.", ayar.sesliOku) { v -> app.ayarlar.degistir { it.copy(sesliOku = v) } }
+
+            Baslik("Sen")
+            IsimAlani(ayar.isim)
+            var sehir by remember(ayar.sehir) { mutableStateOf(ayar.sehir) }
+            OutlinedTextField(
+                sehir, { sehir = it.take(60) }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Şehrin (hava durumu için)") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { app.ayarlar.degistir { it.copy(sehir = sehir.trim()) }; defaultKeyboardAction(ImeAction.Done) }),
+                trailingIcon = if (sehir.trim() == ayar.sehir) null else ({ TextButton({ app.ayarlar.degistir { it.copy(sehir = sehir.trim()) } }) { Text("Kaydet") } }),
+            )
+            Anahtar("İnternete bakabilsin", "Hava durumu ve arama için. Kapalıyken hiçbir şey sormam.", ayar.internet) { v -> app.ayarlar.degistir { it.copy(internet = v) } }
+
+            Baslik("Zihni")
+            ZihinSecimi()
+            if (hal != ModelHali.Hazir) ModelKarti(hal, Modifier.padding(top = 8.dp))
+            DosyaSilme(hal)
+
+            Baslik("İzinler")
+            IzinKartlari(izinler, rehber = true)
+            Text(
+                "Tini AI ${BuildConfig.VERSION_NAME}. Zihin: Qwen3.5 (llama.cpp). Kulak: Whisper. Ses: Supertonic 3 (sherpa-onnx).",
+                Modifier.padding(top = 26.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DosyaSilme(hal: ModelHali) {
+    val app = LocalContext.current.tini
+    var soruluyor by remember { mutableStateOf(false) }
+    var digeri by remember(hal) { mutableStateOf(app.modeller.digerZihinBoyu()) }
+    if (digeri > 0) OutlinedButton({ app.modeller.digerZihniSil(); digeri = 0 }, Modifier.padding(top = 8.dp)) { Text("Kullanılmayan zihni sil (${ModelDeposu.gb(digeri)})") }
+    if (hal == ModelHali.Hazir) TextButton({ soruluyor = true }) { Text("İnen dosyaların hepsini sil", color = MaterialTheme.colorScheme.error) }
+    if (soruluyor) {
+        AlertDialog(
+            onDismissRequest = { soruluyor = false },
+            title = { Text("Hepsi silinsin mi?") },
+            text = { Text("Tini yeniden indirene kadar konuşamaz. Sohbetin ve ayarların kalır.") },
+            confirmButton = {
+                TextButton({ soruluyor = false; app.sohbet.dur(); app.zihniBirak(); app.ses.birak(); app.modeller.hepsiniSil() }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton({ soruluyor = false }) { Text("Vazgeç") } },
+        )
+    }
+}
+
+@Composable
+private fun ColumnScope.Anahtar(ad: String, aciklama: String, acik: Boolean, degis: (Boolean) -> Unit) =
+    Row(Modifier.fillMaxWidth().toggleable(acik, role = Role.Switch, onValueChange = degis).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(ad, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+            Text(aciklama, fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(acik, null)
+    }

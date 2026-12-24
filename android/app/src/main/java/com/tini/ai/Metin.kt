@@ -1,0 +1,103 @@
+package com.tini.ai
+
+import java.util.Locale
+
+val TR: Locale = Locale.forLanguageTag("tr")
+
+/** Türkçe harfleri ve noktalamayı sadeleştirir: "Kamerayı AÇ!" -> "kamerayi ac". Sayı işaretleri kalır. */
+fun sade(s: String): String {
+    val b = StringBuilder(s.length)
+    for (c in s.lowercase(TR)) {
+        b.append(
+            when (c) {
+                'ç' -> 'c'; 'ğ' -> 'g'; 'ı' -> 'i'; 'ö' -> 'o'; 'ş' -> 's'; 'ü', 'û' -> 'u'; 'â' -> 'a'; 'î' -> 'i'
+                '×' -> '*'; '÷' -> '/'
+                in 'a'..'z', in '0'..'9', '.', ',', ':', '%', '+', '*', '/', '-', '(', ')' -> c
+                else -> ' '
+            },
+        )
+    }
+    // Cümle sonundaki nokta ve virgül sözün parçası değildir; 7.30 ve 0,5 içindekiler kalır.
+    return b.toString().replace(Regex("[.,:-]+(?=\\s|$)|(?<=\\s|^)[.,:]+"), " ").replace(Regex("\\s+"), " ").trim()
+}
+
+/** Sesli okunacak yazı: emoji, kod ve işaretler çıkar. */
+fun okunur(metin: String): String = metin
+    .replace(Regex("```.*?```", RegexOption.DOT_MATCHES_ALL), " ")
+    .replace(Regex("[^\\p{L}\\p{M}\\p{N}\\s.,;:!?'’\"()%+=/°-]"), " ")
+    .replace(Regex("\\s+"), " ").replace(Regex(" (?=[.,;:!?])"), "").trim()
+
+/** Akarak gelen cevabı cümlelere böler; böylece Tini cevabın sonunu beklemeden konuşur. */
+class CumleBolucu {
+    private val tampon = StringBuilder()
+
+    fun ekle(parca: String): List<String> {
+        tampon.append(parca)
+        val cikan = ArrayList<String>()
+        while (true) {
+            val m = SON.findAll(tampon).firstOrNull { it.range.last + 1 >= EN_KISA } ?: break
+            val c = tampon.substring(0, m.range.last + 1).trim()
+            tampon.delete(0, m.range.last + 1)
+            if (c.isNotEmpty()) cikan += c
+        }
+        return cikan
+    }
+
+    fun bitir(): String? = tampon.toString().trim().also { tampon.clear() }.ifEmpty { null }
+
+    private companion object {
+        const val EN_KISA = 12
+        val SON = Regex("(?<!\\d)[.!?…]+[\"')]*\\s+|\\n+")
+    }
+}
+
+/** Yazıyla sayılar: "yedi bucuga" -> "7 bucuga", "yuzde otuz bese" -> "yuzde 35 e". Girdi [sade] olmalı. */
+object Sayilar {
+    private val DEGER = mapOf(
+        "sifir" to 0, "bir" to 1, "iki" to 2, "uc" to 3, "dort" to 4, "dord" to 4, "bes" to 5, "alti" to 6, "yedi" to 7,
+        "sekiz" to 8, "dokuz" to 9, "on" to 10, "yirmi" to 20, "otuz" to 30, "kirk" to 40, "elli" to 50, "altmis" to 60,
+        "yetmis" to 70, "seksen" to 80, "doksan" to 90, "yuz" to 100,
+    )
+    private const val EK = "yi|yu|ye|ya|i|u|e|a|de|da|te|ta|den|dan|ten|tan|er|ar"
+    private val SOZ = Regex("(" + DEGER.keys.sortedByDescending { it.length }.joinToString("|") + ")($EK)?")
+    /** "ona", "onu", "onda", "bire bir", "yuzde", "yuzu", "elli": tek başına başka anlama da gelen sözler. */
+    private val BELIRSIZ = setOf("ona", "onu", "onda", "ondan", "onun", "yuzu", "yuze", "yuzde", "yuzden", "biri", "bire", "birden", "birde", "bir", "uca")
+
+    fun rakamla(sade: String): String {
+        val cikis = ArrayList<String>()
+        var toplam = -1
+        var son = 0
+        fun bosalt(ek: String? = null) {
+            if (toplam >= 0) cikis += toplam.toString()
+            if (ek != null) cikis += ek
+            toplam = -1
+        }
+        val sozler = sade.split(' ')
+        for ((i, s) in sozler.withIndex()) {
+            val m = SOZ.matchEntire(s)
+            val belirsiz = s in BELIRSIZ && !(s == "bir" && toplam >= 10) &&
+                !(s == "bir" && sozler.getOrNull(i + 1)?.let { it.startsWith("bucu") || it.startsWith("saat") || it.startsWith("dakika") || it in ISLEM } == true) &&
+                !(s == "bir" && sozler.getOrNull(i - 1) in ISLEM) &&
+                !(s in setOf("bire", "ona") && (toplam >= 10 || sozler.getOrNull(i + 1)?.let { it == "alarm" || it.startsWith("kur") || it in GECE } == true))
+            if (m == null || belirsiz) {
+                bosalt()
+                cikis += s
+                continue
+            }
+            val v = DEGER.getValue(m.groupValues[1])
+            val ek = m.groupValues[2].ifEmpty { null }
+            toplam = when {
+                toplam < 0 -> v
+                v == 100 && toplam in 2..9 -> toplam * 100
+                v < son && (son == 100 || son >= 10 && v < 10) -> toplam + v
+                else -> { bosalt(); v }
+            }
+            son = if (v == 100) 100 else v
+            if (ek != null) bosalt(ek)
+        }
+        bosalt()
+        return cikis.joinToString(" ")
+    }
+    private val ISLEM = setOf("arti", "eksi", "carpi", "bolu")
+    private val GECE = setOf("ceyrek", "kala", "gece")
+}

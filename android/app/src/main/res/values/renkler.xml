@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="simge_zemin">#FFB35C</color>
+    <color name="zemin">#FBE3C4</color>
+    <string name="ad">Tini AI</string>
+    <style name="Tini" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/zemin</item>
+    </style>
+</resources>

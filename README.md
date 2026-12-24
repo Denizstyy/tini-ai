@@ -31,6 +31,24 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 
 Küçük bir model kullandığı için yanlış bilgi verebilir.
 
+## Telefon (Android)
+
+Tini'nin telefonda tek başına çalışan hâli `android/` klasöründe. Bilgisayar gerekmez; zihni, kulağı ve sesi telefonun içindedir.
+
+**[Tini AI 1.0.0 APK'sını indir](apk/Tini-AI-1.0.0.apk)**, aç ve kur. Android "bilinmeyen kaynak" izni isterse ver.
+
+- Ekranda, diğer uygulamaların üstünde dolaşır. **Dokun:** konuş ya da sustur. **Sürükle:** taşı. **Basılı tut:** menü.
+- Uygulamayı açınca sohbet ekranı gelir: yaz ya da mikrofona dokun. Sesli konuşmalar da burada görünür.
+- Yapabildikleri: uygulama, site ve YouTube açmak, alarm ve sayaç kurmak, hava durumu, internette arama, harita, müzik ve ses, fener, pil durumu, hesap, not, rehberden numara açmak (aramayı sen başlatırsın).
+- Android 8 ve üstü, 64 bit ARM işlemci ister. İlk açılışta yaklaşık 1,8 GB iner (Zeki zihinle 3,3 GB). En az 6 GB bellek önerilir.
+- Bilgisayardaki komut çalıştırma, dosya, Discord, Launcher ve API özellikleri telefonda yoktur.
+
+APK'yı kendin üretmek için Android SDK, NDK 29.0.14206865 ve CMake 3.31.6 gerekir:
+
+```bash
+git submodule update --init --depth 1 android/llama.cpp && cd android && ./gradlew assembleRelease
+```
+
 ## API
 
 Başka programlar Tini'ye OpenAI uyumlu bir API ile bağlanabilir. Menüdeki API bölümünden anahtarı ve adresi kopyala:
@@ -49,7 +67,7 @@ OpenAI kütüphaneleri de çalışır: adres olarak `http://127.0.0.1:3939/v1`, 
 
 ## Gizlilik
 
-Konuşmaların bilgisayarında kalır. İnternet araması DuckDuckGo'ya, hava durumu sorgusu Open-Meteo'ya gider.
+Konuşmaların bilgisayarında ya da telefonunda kalır. İnternet araması DuckDuckGo'ya, hava durumu sorgusu Open-Meteo'ya gider.
 
 ## Ayarlar
 
@@ -61,4 +79,4 @@ Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üret
 
 ## Kullanılanlar
 
-[Ollama](https://ollama.com), [Qwen 3.5](https://ollama.com/library/qwen3.5), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Supertonic](https://github.com/supertone-inc/supertonic), [Open-Meteo](https://open-meteo.com). Bunlar kurulumda kendi kaynaklarından iner ve kendi lisanslarına bağlıdır.
+[Ollama](https://ollama.com), [Qwen 3.5](https://ollama.com/library/qwen3.5), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Supertonic](https://github.com/supertone-inc/supertonic), [Open-Meteo](https://open-meteo.com). Android'de: [llama.cpp](https://github.com/ggml-org/llama.cpp), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Whisper](https://github.com/openai/whisper), [Silero VAD](https://github.com/snakers4/silero-vad). Bunlar kurulumda kendi kaynaklarından iner ve kendi lisanslarına bağlıdır.
