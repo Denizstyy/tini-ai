@@ -72,6 +72,7 @@ elif [ "${amd_bellek:-0}" -gt 3500000000 ] && ! grep -qE 'Radeon (610M|Graphics)
 else echo "Uygun bir ekran kartı bulunamadı (610M gibi tümleşik kartlar buna yetmez). Tini işlemcide, daha yavaş çalışacak."; fi
 
 adim "4/5 Ses"
+export ORT_DISABLE_TELEMETRY=1   # Ses kitaplığı (onnxruntime) Microsoft'a kullanım verisi yollamasın.
 [ -x "$KOK/ortam/bin/pip" ] || python3 -m venv --system-site-packages "$KOK/ortam"
 "$KOK/ortam/bin/pip" install -q faster-whisper==1.2.1 supertonic==1.3.1 python-xlib
 mkdir -p "$KOK/ses"

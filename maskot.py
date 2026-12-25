@@ -40,6 +40,11 @@ except (ValueError, ImportError):
 
 KOK = Path(__file__).resolve().parent
 ADRES = f"http://127.0.0.1:{os.environ.get('TINI_PORT', '3939')}"
+# Yalnızca bu bilgisayardaki sunucuyla konuşur, şifreleme gerekmez. Düz urlopen ilk istekte
+# OpenSSL'i arka planda yüklüyor; Tini tam o sırada kapanırsa çöküyordu.
+SUNUCU = urllib.request.OpenerDirector()
+for _tur in (urllib.request.HTTPHandler, urllib.request.HTTPDefaultErrorHandler, urllib.request.HTTPErrorProcessor):
+    SUNUCU.add_handler(_tur())
 AYAR = json.loads((KOK / "ayarlar.json").read_text(encoding="utf-8"))
 AYAR.update(secimler.oku())  # Menüden seçilenler.
 SESLER = [(f"F{i}", f"Kadın {i}") for i in range(1, 6)] + [(f"M{i}", f"Erkek {i}") for i in range(1, 6)]
@@ -474,7 +479,7 @@ class Maskot:
 
         def yap():
             try:
-                with urllib.request.urlopen(urllib.request.Request(
+                with SUNUCU.open(urllib.request.Request(
                         ADRES + "/api/model", json.dumps({"is": is_, "kod": kod}).encode(),
                         {"Content-Type": "application/json"}), timeout=60) as y:
                     d, hata = json.load(y), ""
@@ -641,7 +646,7 @@ class Maskot:
     def kapat(self):
         self.iptal.set()
         try:
-            urllib.request.urlopen(urllib.request.Request(
+            SUNUCU.open(urllib.request.Request(
                 ADRES + "/api/kapat", b"{}", {"Content-Type": "application/json"}), timeout=3)
         except OSError:
             pass
@@ -652,7 +657,7 @@ class Maskot:
 
         def bak():
             try:
-                with urllib.request.urlopen(ADRES + "/api/modeller", timeout=10) as y:
+                with SUNUCU.open(ADRES + "/api/modeller", timeout=10) as y:
                     d = json.load(y)
                 self.kopuk = 0
                 GLib.idle_add(lambda: self.modeller_geldi(d) if no == self.model_no else None)
@@ -734,7 +739,7 @@ class Maskot:
             p.destroy()
             cevap = {Gtk.ResponseType.YES: "evet", Gtk.ResponseType.ACCEPT: "hep"}.get(secim, "hayir")
             veri = json.dumps({"no": istek["no"], "cevap": cevap}).encode()
-            threading.Thread(target=lambda: urllib.request.urlopen(urllib.request.Request(
+            threading.Thread(target=lambda: SUNUCU.open(urllib.request.Request(
                 ADRES + "/api/onay", veri, {"Content-Type": "application/json"}), timeout=5).close(),
                 daemon=True).start()
         p.connect("response", cevap)

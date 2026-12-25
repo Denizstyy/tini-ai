@@ -2,12 +2,16 @@
 import ctypes
 import io
 import json
+import os
 import re
 import subprocess
 import time
 import urllib.request
 import wave
 from pathlib import Path
+
+# onnxruntime yüklenir yüklenmez Microsoft'a kullanım verisi yollar; yüklenmeden önce kapatılmalı.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 import numpy as np
 from faster_whisper import WhisperModel

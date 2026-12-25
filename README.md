@@ -100,6 +100,8 @@ OpenAI kütüphaneleri de çalışır: adres olarak `http://127.0.0.1:3939/v1`, 
 
 Konuşmaların bilgisayarında ya da telefonunda kalır. İnternet araması DuckDuckGo'ya, hava durumu sorgusu Open-Meteo'ya gider. Telefonda döviz sorusu Frankfurter'a (Avrupa Merkez Bankası kurları), "nedir, kimdir" gibi bilgi soruları Vikipedi'ye gider; Ayarlar'dan hepsi kapatılabilir.
 
+Bilgisayardaki sesin kullandığı onnxruntime kitaplığı normalde Microsoft'a kullanım verisi yollar; Tini bunu kapatır.
+
 ## Ayarlar
 
 `~/tini-ai/ayarlar.json`: kişilik, konuşma hızı, maskot boyu. `derin_dusunme`: `"otomatik"` yalnızca gerçek sorularda düşünür, `false` hep hemen cevap verir.
