@@ -520,6 +520,9 @@ class Maskot:
             self.bilgi(f"Artık {zihinler.ad(d['secili'])} modelimle düşünüyorum.", 7)
         elif d["hata"] and d["hata"] != eski["hata"]:
             self.bilgi(d["hata"], 9)
+        elif (eski.get("cizim") or {}).get("hal") == "iniyor" and d["cizim"]["hal"] != "iniyor":
+            if soz := "Artık resim çizebilirim. Ne çizeyim?" if d["cizim"]["hal"] == "hazir" else d["cizim"]["hata"]:
+                self.bilgi(soz, 9)
 
     def izin_menusu(self):
         """"Bir daha sorma" denen işler; birine tıklayınca o izin geri alınır."""
@@ -763,7 +766,7 @@ class Maskot:
                 hata.append(h)
             kuyruk.put(None)
         threading.Thread(target=uret, daemon=True).start()
-        denilen = []
+        denilen, resim = [], {}
         while (parca := kuyruk.get()) is not None:
             if self.iptal.is_set():
                 continue
@@ -773,12 +776,14 @@ class Maskot:
                 elif parca["olay"] == "onay":
                     self.durum("dusun", "Bunun için iznin lazım.")
                     GLib.idle_add(self.onay_sor, parca)
+                elif parca["olay"] == "resim":
+                    resim = {"resim": {"ad": parca["ad"], "tarif": parca["tarif"]}}
                 continue
             denilen.append(parca[0])
             self.durum("konus", parca[0])
             self.ses.cal(parca[1], self.iptal)
         if denilen:
-            self.gecmis = mesajlar + [{"role": "assistant", "content": " ".join(denilen)}]
+            self.gecmis = mesajlar + [{"role": "assistant", "content": " ".join(denilen)} | resim]
             self.mutlu_sonu = time.time() + 1
         if hata:
             raise hata[0]

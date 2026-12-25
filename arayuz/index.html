@@ -37,8 +37,22 @@ code{font-family:"Ubuntu Mono",monospace}
 #bos h2{font-size:38px;line-height:1.12;letter-spacing:-.03em;margin:0 0 18px}
 #bos button{display:block;text-align:left;background:none;border:0;border-bottom:2px solid var(--cizgi);padding:11px 0;width:100%}
 #bos button:hover{border-color:var(--dikkat)}
-form{display:flex;gap:10px;align-items:flex-end;padding:0 28px 24px}
-textarea{flex:1;min-width:0;resize:none;max-height:180px;padding:13px 16px;border:2px solid var(--cizgi);border-radius:14px;background:var(--kagit)}
+form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:0 28px 24px}
+#resim-ekle{flex:none;display:grid;place-items:center;width:54px;height:54px;border:2px solid var(--cizgi);border-radius:14px;background:none;color:var(--koyu)}
+#resim-ekle:hover,.birak #resim-ekle{background:var(--sahne);border-color:var(--vurgu)}
+#ek{flex-basis:100%;margin-top:10px;display:flex;align-items:center;gap:12px}
+#ek[hidden]{display:none}
+#ek img{max-height:96px;max-width:60%;border-radius:10px;display:block}
+#ek button{background:none;border:0;border-radius:8px;padding:8px 11px;color:var(--koyu);font-weight:600;font-size:15px}
+#ek button:hover{background:var(--sahne)}
+#ek p{margin:0}
+.resim{display:block;width:fit-content;margin:0 0 .5em}
+.resim img{display:block;max-width:100%;border-radius:12px}
+.sen .resim{margin:4px 0 8px}
+.sen .resim img{max-height:300px}
+.tinidan .resim img{max-height:min(60vh,520px)}
+.soluk{color:var(--soluk)}
+textarea{flex:1;min-width:120px;resize:none;max-height:180px;padding:13px 16px;border:2px solid var(--cizgi);border-radius:14px;background:var(--kagit)}
 textarea:focus{outline:0;border-color:var(--vurgu)}
 #gonder{border:0;border-radius:14px;padding:15px 20px;background:var(--vurgu);color:#fff8ec;font-weight:700}
 #gonder:disabled{opacity:.5;cursor:default}
@@ -77,6 +91,10 @@ dialog h2{font-size:20px;margin:0 0 10px}
 #modeller .dugmeler button{padding:6px 13px;font-size:15px}
 #modeller .secili{font-weight:700;color:var(--koyu);font-size:15px;margin-top:9px}
 #modeller progress{width:100%;height:10px;margin-top:10px;accent-color:var(--vurgu)}
+#modeller h2.ikinci{margin:22px 0 4px}
+#cizim{margin:0 0 18px}
+#cizim p{margin:2px 0 0;color:var(--soluk);font-size:15px}
+#cizim p.hata{color:var(--dikkat)}
 #model-hata{color:var(--dikkat);font-weight:600;margin:0 0 12px}
 @media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:30vh 1fr}#notalar{height:44px}#maskot{padding-top:8px}header,#akis,form{padding-left:16px;padding-right:16px}#bos{margin-top:2vh}#bos h2{font-size:28px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -97,6 +115,11 @@ dialog h2{font-size:20px;margin:0 0 10px}
   </header>
   <div id="akis"></div>
   <form id="form">
+    <div id="ek" hidden></div>
+    <input id="dosya" type="file" accept="image/*" hidden>
+    <button id="resim-ekle" type="button" aria-label="Resim ekle" title="Resim ekle">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 18 5.5-5 3.5 3 3-2.5 4.5 4"/></svg>
+    </button>
     <textarea id="metin" rows="1" placeholder="Tini'ye yaz" aria-label="Mesajın"></textarea>
     <button id="gonder" disabled>Gönder</button>
   </form>
@@ -116,12 +139,14 @@ dialog h2{font-size:20px;margin:0 0 10px}
   <h2 id="model-baslik" tabindex="-1" autofocus>Tini hangi modelle düşünsün?</h2>
   <p id="model-hata" role="alert" hidden></p>
   <ul id="model-liste"></ul>
+  <h2 class="ikinci">Resim çizme</h2>
+  <div id="cizim"></div>
   <div class="dugmeler"><button type="button" id="model-kapat" class="evet">Tamam</button></div>
 </dialog>
 <script>
 const $ = id => document.getElementById(id);
 const akis = $('akis'), metin = $('metin'), gonder = $('gonder'), sahne = $('sahne');
-let gecmis = [], hazir = false, kesici = null, sesli = false, trSes = null, kapandi = false;
+let gecmis = [], hazir = false, kesici = null, ek = null, cizimHal = '', sesli = false, trSes = null, kapandi = false;
 try { gecmis = JSON.parse(localStorage.getItem('tini-sohbet')) || []; } catch {}
 const kaydet = () => localStorage.setItem('tini-sohbet', JSON.stringify(gecmis.slice(-200)));
 const hal = h => sahne.className = h || '';
@@ -171,36 +196,87 @@ function yaz(el, t) {
     }
   });
 }
-function balon(rol, t) {
+function balon(rol, t, resim) {
   const d = document.createElement('div'); d.className = 'mesaj ' + (rol === 'user' ? 'sen' : 'tinidan');
-  if (rol === 'user') { const p = document.createElement('p'); p.textContent = t; d.append(p); } else yaz(d, t);
+  d.soz = document.createElement(rol === 'user' ? 'p' : 'div'); d.append(d.soz);
+  if (rol === 'user') { d.soz.textContent = t; d.soz.hidden = !t; } else yaz(d.soz, t);
+  if (resim) resimKoy(d, resim.adres, resim.alt);
   akis.append(d); return d;
 }
+function resimKoy(d, adres, alt) {
+  const a = document.createElement('a'), i = document.createElement('img');
+  a.className = 'resim'; a.href = adres; a.target = '_blank'; a.title = 'Büyük aç';
+  i.alt = alt;
+  i.onload = () => { if (d === akis.lastElementChild) akis.scrollTop = akis.scrollHeight; };
+  i.onerror = () => { const p = document.createElement('p'); p.className = 'soluk'; p.textContent = 'Bu resim artık yok.'; a.replaceWith(p); };
+  i.src = adres; a.append(i); d.prepend(a);
+}
+const mesajResmi = m => m.gorsel ? { adres: '/gorsel/' + m.gorsel, alt: 'Eklediğin resim' }
+  : m.resim ? { adres: '/resim/' + encodeURIComponent(m.resim.ad), alt: 'Tini’nin çizdiği resim: ' + m.resim.tarif } : null;
+
+// Resim ekleme: tarayıcı küçültüp JPEG yapar, dosyanın aslı hiçbir yere gitmez.
+function ekGoster(hata) {
+  const kutu = $('ek'), p = document.createElement('p'); p.className = 'hata'; p.textContent = hata || ''; p.setAttribute('role', 'alert');
+  kutu.replaceChildren(...(hata ? [p] : [])); kutu.hidden = !ek && !hata;
+  if (ek && !hata) {
+    const i = document.createElement('img'), b = document.createElement('button');
+    i.src = ek.adres; i.alt = 'Göndereceğin resim'; b.type = 'button'; b.textContent = 'Kaldır'; b.onclick = () => { ek = null; ekGoster(); metin.focus(); };
+    kutu.append(i, b);
+  }
+  metin.placeholder = ek ? 'Ne sormak istersin?' : 'Tini’ye yaz'; dugme();
+}
+async function resimEkle(dosya) {
+  if (!dosya) return;
+  try {
+    const b = await createImageBitmap(dosya), oran = Math.min(1, 1280 / Math.max(b.width, b.height)), t = document.createElement('canvas');
+    t.width = Math.max(1, Math.round(b.width * oran)); t.height = Math.max(1, Math.round(b.height * oran));
+    const c = t.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, t.width, t.height); c.drawImage(b, 0, 0, t.width, t.height); b.close();
+    const veri = await new Promise(coz => t.toBlob(coz, 'image/jpeg', .88)); if (!veri) throw 0;
+    ek = { veri, adres: URL.createObjectURL(veri) }; ekGoster(); metin.focus();
+  } catch { ek = null; ekGoster('Bu dosyayı resim olarak açamadım. PNG, JPEG ya da WebP dene.'); }
+}
+$('resim-ekle').onclick = () => $('dosya').click();
+$('dosya').onchange = () => { resimEkle($('dosya').files[0]); $('dosya').value = ''; };
+metin.onpaste = e => {
+  const d = [...e.clipboardData.files].find(d => d.type.startsWith('image/'));
+  if (d && !e.clipboardData.getData('text/plain')) { e.preventDefault(); resimEkle(d); }
+};
+const dosyaMi = e => e.dataTransfer?.types.includes('Files');
+addEventListener('dragover', e => { if (dosyaMi(e)) { e.preventDefault(); $('form').className = 'birak'; } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('form').className = ''; });
+addEventListener('drop', e => { if (dosyaMi(e)) { e.preventDefault(); $('form').className = ''; resimEkle(e.dataTransfer.files[0]); } });
 function goster() {
   akis.replaceChildren();
   if (!gecmis.length) {
     const d = document.createElement('div'); d.id = 'bos';
     const h = document.createElement('h2'); h.textContent = 'Selam @ISIM@, bugün ne yapıyoruz?'; d.append(h);
-    for (const o of ['Yarın hava nasıl olacak?', 'Discord’u aç', 'Bilgisayarımda ne kadar boş yer var?']) {
+    for (const o of ['Yarın hava nasıl olacak?', 'Bana uzayda bir kedi çiz', 'Discord’u aç', 'Bilgisayarımda ne kadar boş yer var?']) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.onclick = () => yolla(o); d.append(b);
     }
     akis.append(d);
-  } else gecmis.forEach(m => balon(m.role, m.content));
+  } else gecmis.forEach(m => balon(m.role, m.content, mesajResmi(m)));
   akis.scrollTop = akis.scrollHeight;
 }
-function dugme() { gonder.textContent = kesici ? 'Durdur' : 'Gönder'; gonder.disabled = !kesici && (!hazir || !metin.value.trim()); }
+function dugme() { gonder.textContent = kesici ? 'Durdur' : 'Gönder'; gonder.disabled = !kesici && (!hazir || !metin.value.trim() && !ek); }
 function boyla() { metin.style.height = 'auto'; metin.style.height = metin.scrollHeight + 4 + 'px'; }
 
 async function yolla(t) {
-  t = t.trim(); if (!t || kesici || !hazir) return;
+  t = t.trim(); if (!t && !ek || kesici || !hazir) return;
   if (!gecmis.length) akis.replaceChildren();
   window.speechSynthesis?.cancel();
-  gecmis.push({ role: 'user', content: t }); kaydet(); balon('user', t);
-  metin.value = ''; boyla();
+  const soru = { role: 'user', content: t }, eklenen = ek; let cizilen = null;
+  gecmis.push(soru); if (!eklenen) kaydet();
+  const sen = balon('user', t, eklenen && { adres: eklenen.adres, alt: 'Eklediğin resim' });
+  metin.value = ''; ek = null; ekGoster(); boyla();
   const benim = kesici = new AbortController(); notalar = []; ciz(); hal('dusunuyor'); dugme();
-  const el = balon('assistant', ''); el.textContent = 'Düşünüyor…'; akis.scrollTop = akis.scrollHeight;
+  const el = balon('assistant', ''), is = document.createElement('p'); is.className = 'soluk'; el.soz.textContent = eklenen ? 'Resme bakıyor…' : 'Düşünüyor…'; akis.scrollTop = akis.scrollHeight;
   let cevap = '', hata = '';
   try {
+    if (eklenen) {
+      const y = await fetch('/api/gorsel', { method: 'POST', signal: benim.signal, headers: { 'Content-Type': 'image/jpeg' }, body: eklenen.veri }).catch(h => h);
+      if (!y.ok) { gecmis.pop(); sen.remove(); metin.value = t; ek = eklenen; ekGoster(); boyla(); if (y.name === 'AbortError') throw y; throw new Error('resim yüklenemedi, yeniden dene.'); }
+      soru.gorsel = (await y.json()).ad; kaydet();
+    }
     const r = await fetch('/api/sohbet', { method: 'POST', signal: benim.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mesajlar: gecmis.slice(-60) }) });
     if (!r.ok) throw new Error((await r.json()).hata);
     const oku = r.body.pipeThrough(new TextDecoderStream()).getReader(); let kalan = '';
@@ -209,18 +285,20 @@ async function yolla(t) {
       const satirlar = (kalan + value).split('\n'); kalan = satirlar.pop();
       for (const s of satirlar) if (s.trim()) {
         const v = JSON.parse(s); if (v.error) throw new Error(v.error);
-        if (v.olay === 'arac' && !cevap) el.textContent = v.metin + '…';
+        if (v.olay === 'arac') { if (cevap) { is.textContent = v.metin + '…'; el.append(is); } else el.soz.textContent = v.metin + '…'; }
+        if (v.olay === 'resim') { cizilen = { ad: v.ad, tarif: v.tarif }; resimKoy(el, mesajResmi({ resim: cizilen }).adres, mesajResmi({ resim: cizilen }).alt); }
         if (v.olay === 'onay') izinSor(v).then(cevap => fetch('/api/onay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ no: v.no, cevap }) }));
         const p = v.message?.content; if (!p) continue;
         if (!cevap) hal('konusuyor');
-        cevap += p; notaEkle(p);
+        cevap += p; notaEkle(p); is.remove();
         const altta = akis.scrollHeight - akis.scrollTop - akis.clientHeight < 90;
-        yaz(el, cevap); if (altta) akis.scrollTop = akis.scrollHeight;
+        yaz(el.soz, cevap); if (altta) akis.scrollTop = akis.scrollHeight;
       }
     }
     if (!cevap) hata = 'Boş cevap geldi. Mesajı tekrar gönder.';
   } catch (e) { if (e.name !== 'AbortError') hata = 'Cevap alınamadı: ' + e.message; }
-  if (cevap) { gecmis.push({ role: 'assistant', content: cevap }); kaydet(); } else el.remove();
+  is.remove(); if (cizilen && !cevap) { cevap = 'Çizdim.'; yaz(el.soz, cevap); }
+  if (cevap) { gecmis.push({ role: 'assistant', content: cevap, ...(cizilen && { resim: cizilen }) }); kaydet(); } else el.remove();
   if (hata) { const d = balon('assistant', hata); d.classList.add('hata'); }
   kesici = null; hal(cevap && !hata ? 'mutlu' : ''); setTimeout(() => { if (!kesici) hal(); }, 1400);
   ciz(); dugme(); metin.focus(); durumBak();
@@ -268,7 +346,20 @@ function modelleriCiz(d, hata) {
     if (k.childElementCount) li.append(k);
     return li;
   }));
-  if (odak) [...liste.querySelectorAll('button')].find(b => b.dataset.is === odak)?.focus({ preventScroll: true });
+  if (d.cizim) cizimCiz(d.cizim, yap);
+  if (odak) [...$('modeller').querySelectorAll('button')].find(b => b.dataset.is === odak)?.focus({ preventScroll: true });
+}
+function cizimCiz(c, yap) {
+  const kutu = $('cizim'), k = yap('div', '', 'dugmeler');
+  const ekle = (yazi, is) => { const b = yap('button', yazi); b.type = 'button'; b.dataset.is = 'cizim-' + is; b.disabled = modelIsi; b.onclick = () => cizimYap(is); k.append(b); };
+  kutu.replaceChildren(yap('p', c.hal === 'hazir' ? 'Hazır. Yazılı ya da sesli “bana uzayda bir kedi çiz” diyebilirsin.'
+    : c.hal === 'iniyor' ? `%${c.yuzde} indi. Bu arada sohbet edebilirsin.`
+    : c.engel || `Tini istediğin resmi senin bilgisayarında çizer. Bunun için bir kez ${c.boy_yazi} iner.`));
+  if (c.hata) kutu.prepend(yap('p', c.hata, 'hata'));
+  if (c.hal === 'iniyor') { const p = document.createElement('progress'); p.max = 100; p.value = c.yuzde; p.setAttribute('aria-label', 'Çizim parçaları iniyor'); kutu.prepend(p); ekle('Durdur', 'durdur'); }
+  else if (c.hal === 'hazir') ekle(`Sil (${c.boy_yazi} yer açılır)`, 'sil');
+  else if (!c.engel) ekle(`İndir (${c.boy_yazi})`, 'indir');
+  if (k.childElementCount) kutu.append(k);
 }
 async function modellereBak() {
   if (!$('modeller').open || modelIsi) return;
@@ -277,12 +368,13 @@ async function modellereBak() {
     const d = await r.json(); if (!modelIsi) modelleriCiz(d);
   } catch { $('model-hata').hidden = false; $('model-hata').textContent = 'Modellere bakılamadı. Tini’yi kapatıp yeniden aç.'; }
 }
-async function modelYap(is, z, ne) {
-  if (ne === 'sil' && !confirm(`${z.ad} modeli bilgisayarından silinsin mi? Sonra yeniden indirebilirsin.`)) return;
-  modelIsi = true; $('model-liste').querySelectorAll('button').forEach(b => b.disabled = true);
+const modelYap = (is, z, ne) => (ne !== 'sil' || confirm(`${z.ad} modeli bilgisayarından silinsin mi? Sonra yeniden indirebilirsin.`)) && isYap('/api/model', { is, kod: z.kod });
+const cizimYap = is => (is !== 'sil' || confirm('Çizim parçaları silinsin mi? Çizdiğin resimler kalır, parçaları sonra yeniden indirebilirsin.')) && isYap('/api/cizim', { is });
+async function isYap(yol, veri) {
+  modelIsi = true; $('modeller').querySelectorAll('li button, #cizim button').forEach(b => b.disabled = true);
   let hata = '';
   try {
-    const r = await fetch('/api/model', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is, kod: z.kod }) });
+    const r = await fetch(yol, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(veri) });
     if (!r.ok) hata = (await r.json()).hata;
   } catch { hata = 'Olmadı. Biraz sonra yeniden dene.'; }
   modelIsi = false;
@@ -299,13 +391,23 @@ async function durumBak() {
     const d = await (await fetch('/api/durum')).json(); hazir = d.hazir;
     $('model').textContent = d.inen ? `Model: ${d.model_adi} (${d.inen.ad} iniyor, %${d.inen.yuzde})` : `Model: ${d.model_adi}`;
     $('durum').textContent = !hazir ? 'Uyanıyor…' : d.gpu === null ? 'Hazır' : d.gpu >= 100 ? 'Ekran kartında çalışıyor' : d.gpu > 0 ? `%${d.gpu} ekran kartı, kalanı işlemci` : 'İşlemcide çalışıyor';
+    const c = d.cizim;
+    if (c?.hal === 'iniyor') $('durum').textContent = `Çizim parçaları iniyor, %${c.yuzde}`;
+    if (cizimHal === 'iniyor' && c?.hal !== 'iniyor' && !kesici) {
+      if (c?.hal === 'hazir') balon('assistant', 'Artık resim çizebilirim. Ne çizeyim?'); else if (c?.hata) balon('assistant', c.hata).classList.add('hata');
+      akis.scrollTop = akis.scrollHeight;
+    }
+    if (!kesici) cizimHal = c?.hal;
   } catch { hazir = false; $('durum').textContent = 'Bağlantı yok. Tini AI’yi uygulama menüsünden yeniden aç.'; }
   dugme();
 }
 $('form').onsubmit = e => { e.preventDefault(); kesici ? kesici.abort() : yolla(metin.value); };
 metin.oninput = () => { boyla(); dugme(); };
 metin.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); yolla(metin.value); } };
-$('yeni').onclick = () => { if (kesici || (gecmis.length && !confirm('Bu sohbet silinsin mi?'))) return; gecmis = []; kaydet(); notalar = []; ciz(); goster(); metin.focus(); };
+$('yeni').onclick = () => { if (kesici || (gecmis.length && !confirm('Bu sohbet silinsin mi?'))) return;
+  const adlar = gecmis.filter(m => m.gorsel).map(m => m.gorsel);
+  if (adlar.length) fetch('/api/gorsel-sil', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adlar }) }).catch(() => {});
+  gecmis = []; kaydet(); notalar = []; ciz(); goster(); metin.focus(); };
 $('kapat').onclick = async () => {
   kesici?.abort(); kapandi = true; hazir = false;
   await fetch('/api/kapat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});

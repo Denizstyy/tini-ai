@@ -26,6 +26,7 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 - Üst çubukta, Discord gibi uygulamaların yanında Tini simgesi durur. Tıkla: konuş, Tini'yi gizle ya da göster, yazılı sohbet, ses seçimi, model seçimi, izinler, API, kapat. Fedora'da simgenin görünmesi için GNOME'un AppIndicator eklentisi açık olmalı.
 - Ses menüsünden beş kadın ve beş erkek sesinden birini seç. Tini yeni sesiyle kısa bir cümle söyler, seçimin yeniden kurulumda da kalır.
 - Model menüsünden (ya da yazılı sohbetteki Model düğmesinden) Tini'nin hangi modelle düşüneceğini seç. Ayrıntısı aşağıda.
+- Yazılı sohbette resim gösterirsin, Tini anlatır; "bana uzayda bir kedi çiz" dersen çizer. Ayrıntısı aşağıda.
 - Uygulama, site ve YouTube açar, sesi ve müziği yönetir, dosya bulur, internette arar, hava durumunu söyler.
 - Komut çalıştırmadan, dosya yazmadan ve Discord'da birini aramadan önce ekranda izin ister. Komutu okumadan Evet deme.
 - İzin sorarken Claude Code gibi «Evet, bir daha sorma» seçeneği de sunar. Bu izin işin türüne verilir: aynı komut (örneğin `ls`, `git status`), aynı klasöre dosya yazma ya da Discord'da aynı kişiyi arama. `sudo`, `rm` gibi her işi yapabilen komutlarda ve birden çok komutu birleştiren satırlarda bu seçenek çıkmaz, hep sorulur. Verdiğin izinleri menüdeki İzinler bölümünden tek tek geri alabilirsin.
@@ -33,6 +34,17 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 - Discord araması deneyseldir.
 
 Küçük bir model kullandığı için yanlış bilgi verebilir.
+
+## Resimler
+
+**Resme bakma:** Yazılı sohbetteki resim düğmesine bas ya da resmi yapıştır veya sürükleyip bırak, sonra sorunu yaz: "Bu ne?", "Bu fişte toplam ne kadar?" Seçtiğin model bakar, ek bir şey inmez. Küçük modeller yanılabilir; en zayıfı Hafif modeldir. Eklediğin resimler `~/tini-ai/gorseller` klasöründe durur, "Yeni sohbet" deyince silinir.
+
+**Resim çizme:** Yazarak ya da konuşarak iste. İlk seferde Tini izin ister ve bir kez 5,2 GB indirir. Resimler sohbette çıkar ve Resimler içindeki Tini klasörüne kaydedilir.
+
+- Resimler senin bilgisayarında çizilir. Tini çizerken cevap veremez; durdurmak için Durdur'a bas ya da sesli konuşurken Tini'ye tıkla.
+- 6 GB'lık bir ekran kartı önerilir (henüz böyle bir kartta ölçülmedi). Uygun kart yoksa işlemcide, daha küçük çizer: 4 çekirdekli bir sunucuda bir resim 8 dakika sürdü.
+- En az 8 GB bellek ve Ubuntu 24.04, Debian 13, Fedora 39 ya da daha yenisi gerekir.
+- İndirilen parçaları Model penceresinin altındaki "Resim çizme" bölümünden silebilirsin; çizdiğin resimler kalır.
 
 ## Model seçimi
 
@@ -72,7 +84,7 @@ Tini'nin telefonda tek başına çalışan hâli `android/` klasöründe. Bilgis
 | Hafif (Qwen3.5 2B) | 1,8 GB | en az 4 GB | Türkçesi zayıf |
 
 - Bir sorun olursa Ayarlar'daki "Tini'yi sına" neyin çalışmadığını söyler.
-- Bilgisayardaki komut çalıştırma, dosya, Discord, Launcher ve API özellikleri telefonda yoktur.
+- Bilgisayardaki resme bakma, resim çizme, komut çalıştırma, dosya, Discord, Launcher ve API özellikleri telefonda yoktur.
 
 APK'yı kendin üretmek için Android SDK, NDK 29.0.14206865 ve CMake 3.31.6 gerekir:
 
@@ -92,7 +104,7 @@ curl http://127.0.0.1:3939/v1/chat/completions \
 
 OpenAI kütüphaneleri de çalışır: adres olarak `http://127.0.0.1:3939/v1`, anahtar olarak Tini'nin anahtarını ver. `"stream": true` ile cevap parça parça gelir.
 
-- API'den gelen isteklerde komut çalıştırma, dosya yazma ve Discord araması kullanılamaz. Diğer araçlar (internette arama, hava durumu, uygulama açma, müzik...) çalışır.
+- API'den gelen isteklerde komut çalıştırma, dosya yazma ve Discord araması kullanılamaz. Resim gönderme ve çizme de yoktur. Diğer araçlar (internette arama, hava durumu, uygulama açma, müzik...) çalışır.
 - Varsayılan olarak API'ye yalnızca bu bilgisayardan ulaşılır. Menüden "Ağdaki cihazlar da bağlanabilsin"i açıp Tini'yi yeniden başlatırsan aynı ağdaki telefon ya da bilgisayarlar da anahtarla bağlanabilir. Fedora'da güvenlik duvarı bunu engeller; izin vermek için: `sudo firewall-cmd --add-port=3939/tcp`
 - Anahtarı kimseyle paylaşma. Sızdığını düşünürsen menüden "Yeni anahtar üret"; eskisi hemen geçersiz olur. Anahtar `~/tini-ai/api-anahtari.json` dosyasında durur ve yeniden kurulumda silinmez.
 
@@ -102,14 +114,16 @@ Konuşmaların bilgisayarında ya da telefonunda kalır. İnternet araması Duck
 
 Bilgisayardaki sesin kullandığı onnxruntime kitaplığı normalde Microsoft'a kullanım verisi yollar; Tini bunu kapatır.
 
+Gösterdiğin ve çizdirdiğin resimler de bilgisayarından çıkmaz. Çizim programının resmin içine yazdığı tarif ve ayarları Tini siler.
+
 ## Ayarlar
 
 `~/tini-ai/ayarlar.json`: kişilik, konuşma hızı, maskot boyu. `derin_dusunme`: `"otomatik"` yalnızca gerçek sorularda düşünür, `false` hep hemen cevap verir.
 
 ## Geliştirme
 
-Model listesi `zihinler.py` içindedir. Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üretilir. Kaynaktaki `@ISIM@` yerine kurulumda kullanıcının adı yazılır.
+Model listesi `zihinler.py`, çizim parçaları `cizer.py` içindedir. Testler: `/usr/bin/python3 -m unittest discover testler`. Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üretilir. Kaynaktaki `@ISIM@` yerine kurulumda kullanıcının adı yazılır.
 
 ## Kullanılanlar
 
-[Ollama](https://ollama.com), [Qwen 3.5](https://ollama.com/library/qwen3.5), [Gemma 4](https://ollama.com/library/gemma4), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Supertonic](https://github.com/supertone-inc/supertonic), [Open-Meteo](https://open-meteo.com). Android'de: [Gemma 4](https://huggingface.co/google/gemma-4-E2B-it) ([unsloth](https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF) paketi), [llama.cpp](https://github.com/ggml-org/llama.cpp), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Whisper](https://github.com/openai/whisper), [Silero VAD](https://github.com/snakers4/silero-vad). Bunlar kurulumda kendi kaynaklarından iner ve kendi lisanslarına bağlıdır.
+[Ollama](https://ollama.com), [Qwen 3.5](https://ollama.com/library/qwen3.5), [Gemma 4](https://ollama.com/library/gemma4), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Supertonic](https://github.com/supertone-inc/supertonic), [Open-Meteo](https://open-meteo.com), [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B), [Qwen3 4B](https://huggingface.co/unsloth/Qwen3-4B-GGUF). Android'de: [Gemma 4](https://huggingface.co/google/gemma-4-E2B-it) ([unsloth](https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF) paketi), [llama.cpp](https://github.com/ggml-org/llama.cpp), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Whisper](https://github.com/openai/whisper), [Silero VAD](https://github.com/snakers4/silero-vad). Bunlar kurulumda kendi kaynaklarından iner ve kendi lisanslarına bağlıdır.

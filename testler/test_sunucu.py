@@ -208,6 +208,34 @@ class Sunucu(unittest.TestCase):
         self.assertEqual(self.iste("/gorsel/" + adlar[-1])[0], 200)
 
     # --- resim çizme ---
+    def test_cizim_istegi_taninir(self):
+        for s in ("Uzayda bir kedi çiz", "Bana mor bir ejderha resmi yapar mısın?", "Kafem için bir logo tasarla",
+                  "Kırmızı bir araba çizsene", "bana bir ev çizer misin", "Çiz bana bir gemi", "Denizin resmini yap",
+                  "Deniz kenarında gün batımı duvar kağıdı oluştur", "Doğum günü için afiş hazırla", "Kedimi çizebilir misin?", "Güneşli bir plaj resmi oluşturur musun", "ÇİZ BANA BİR KEDİ", "Logo yap kafem için"):
+            self.assertTrue(sunucu.cizim_istegi_mi(s), s)
+        for s in ("Selam", "Resim çizebilir misin?", "Bana bir resim çiz", "YouTube'da resim çizme videosu aç", "Kedi nasıl çizilir?",
+                  "Çizgi film önerir misin?", "Çizme almak istiyorum", "Resim yapmayı seviyorum", "Duvar kağıdını deniz.jpg yap", "Duvar kağıdını Resimler/deniz.jpg yap",
+                  "Resimler klasöründeki kedi.png dosyasını duvar kağıdı yap", "Logo.svg dosyasını simge yap",
+                  "Deniz resmini duvar kağıdı yap", "İnternette kedi resmi bul", "Çizdiğin resim çok güzel", "Logo nedir?",
+                  "Bana bir liste yap", "Kahve yap", "Resim dersim var, program yap", "Resimlerime yeni klasör oluştur", "Resmen acıktım, bana bir tarif hazırla", "Kedi çizme"):
+            self.assertFalse(sunucu.cizim_istegi_mi(s), s)
+
+    def test_var_olan_resim_icin_cizim_araci_verilmez(self):
+        for s, var in (("Duvar kağıdını Resimler/deniz.jpg yap", False), ("Çizdiğin resmi duvar kağıdı yap", False),
+                       ("Deniz resmini duvar kağıdı yap", False), ("Duvar kağıdımı değiştir", False), ("tatil.PNG nerede?", False),
+                       ("Deniz kenarında gün batımı duvar kağıdı yap bana", True), ("kedi.png adıyla bir kedi çiz", True), ("Selam", True)):
+            SahteOllama.cevaplar = [{"content": "Tamam."}]
+            self.sohbet({"role": "user", "content": s})
+            self.assertEqual("resim_ciz" in [t["function"]["name"] for t in self.giden()["tools"]], var, s)
+
+    def test_cizim_isteginde_yalniz_cizim_araci(self):
+        SahteOllama.cevaplar = [arac("resim_ciz", tarif="a cat")]
+        self.sohbet({"role": "user", "content": "Neden uzayda bir kedi çizmiyorsun? Uzayda bir kedi çiz"})
+        g = self.giden()
+        self.assertEqual([t["function"]["name"] for t in g["tools"]], ["resim_ciz"])
+        self.assertIn(sunucu.AYAR["cizim_kural"], g["messages"][0]["content"])
+        self.assertFalse(g["think"])
+
     def test_cizim_olay_ve_sabit_soz(self):
         SahteOllama.cevaplar = [arac("resim_ciz", tarif="a cat in space")]
         olaylar, soz = self.sohbet({"role": "user", "content": "Uzayda bir kedi çiz"})

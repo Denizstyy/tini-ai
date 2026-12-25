@@ -134,6 +134,27 @@ IS = re.compile(r"\b(aç|açar|açsana|kapat\w*|oynat\w*|durdur\w*|çal|bul|buls
                 r"hava|derece|boş yer|fıkra)\b", re.I)
 
 
+CIZ = re.compile(r"\bçiz(?:sene|elim|in|iver|er mis\w+|ebilir mis\w+|men\w* ist\w+)?\b|"
+                 r"\b(?:resi?m(?!en)\w*|görsel\w*|çizim\w*|logo\w*|afiş\w*|poster\w*|illüstrasyon\w*|karikatür\w*|avatar\w*)(?:\s+\w+){0,2}\s+"
+                 r"(?:yap|yapsana|yapıver|yapar mıs\w+|yapabilir mis\w+|tasarla\w*|oluştur\w*|üret\w*|hazırla\w*)\b|"
+                 r"\bduvar kağıdı\b.*\b(?:tasarla\w*|oluştur\w*|üret\w*|hazırla\w*)\b", re.I)
+CIZ_DEGIL = re.compile(r"\bduvar kağıd\w* yap|\b(nasıl|klasör\w*|dosya\w*|göster\w*|indir\w*|sil|gönder\w*)\b", re.I)
+# "Duvar kağıdını deniz.jpg yap": resim zaten var, yenisi çizilmez.
+VAR_OLAN = re.compile(r"\.(?:jpe?g|png|webp|svg)\b|\bresmi(?:ni)? duvar kağıdı\b|\bduvar kağıd(?:ın|ım)\w+", re.I)
+KONUSUZ = re.compile(r"\b(tini|sen|bana|bir|şey|de|da|resim|resmi|çizim|görsel|lütfen|hadi|haydi)\b", re.I)
+
+
+def cizim_istegi_mi(metin):
+    """"Uzayda bir kedi çiz" gibi ne çizileceği belli bir istek mi? Küçük modeller bütün araçlar açıkken
+    "çiziyorum" deyip çizmiyor; bu isteklerde onlara yalnızca çizim aracı verilir."""
+    if not CIZ.search(metin) or CIZ_DEGIL.search(metin) or IS.search(metin):
+        return False
+    if VAR_OLAN.search(metin) and not re.search(r"\bçiz(?!di)", metin, re.I):
+        return False
+    kalan = re.sub(r"\b(çiz|yap)\w*( m[ıi]s\w+)?", " ", KONUSUZ.sub(" ", metin), flags=re.I)
+    return bool(re.search(r"\w{2}", kalan))
+
+
 def dusunsun_mu(metin):
     """Gerçek sorularda düşünür, iş isteklerinde ve sohbette hemen cevap verir."""
     if AYAR["derin_dusunme"] != "otomatik":
@@ -402,9 +423,15 @@ class Istek(BaseHTTPRequestHandler):
         if sesli:
             sistem += AYAR["sesli_kural"]
         yeni_gorsel = "gorsel" in mesajlar[-1]
-        dusun = not yeni_gorsel and dusunsun_mu(mesajlar[-1]["content"])
+        cizsin = not yeni_gorsel and RESIM_CIZ in tanim and cizim_istegi_mi(mesajlar[-1]["content"])
+        dusun = not yeni_gorsel and not cizsin and dusunsun_mu(mesajlar[-1]["content"])
         if yeni_gorsel:
             tanim = []  # Araçlar açıkken küçük modeller resme bakmak yerine araç arıyor.
+        if cizsin:
+            tanim = [RESIM_CIZ]
+            sistem += AYAR["cizim_kural"]
+        elif VAR_OLAN.search(mesajlar[-1]["content"]):
+            tanim = [t for t in tanim if t is not RESIM_CIZ]
         mesajlar, gorselli = gorselleri_ekle(mesajlar)
         if gorselli:
             sistem += AYAR["gorsel_kural"]
