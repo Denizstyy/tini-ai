@@ -57,15 +57,27 @@ textarea:focus{outline:0;border-color:var(--vurgu)}
 .konusuyor #agiz-acik{animation:konus .32s steps(2) infinite}
 .konusuyor #agiz-kapali{animation:konusk .32s steps(2) infinite}
 .mutlu #gozler{opacity:0}.mutlu #mutlu-gozler,.mutlu #agiz-acik{opacity:1}.mutlu #agiz-kapali{opacity:0}
-#izin{max-width:min(560px,92vw);border:0;border-radius:16px;padding:22px 24px;background:var(--kagit);color:var(--yazi);box-shadow:0 12px 40px #0006}
-#izin::backdrop{background:#2c174866}
-#izin h2{font-size:20px;margin:0 0 10px}
+dialog{max-width:min(560px,92vw);border:0;border-radius:16px;padding:22px 24px;background:var(--kagit);color:var(--yazi);box-shadow:0 12px 40px #0006}
+dialog::backdrop{background:#2c174866}
+dialog h2{font-size:20px;margin:0 0 10px}
 #izin pre{white-space:pre-wrap;max-height:40vh;overflow:auto;margin:0 0 12px}
 #izin-hep{color:var(--soluk);font-size:15px;margin:0 0 16px}
-#izin-dugmeler{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
-#izin-dugmeler button{border:2px solid var(--cizgi);border-radius:12px;padding:9px 16px;background:none;font-weight:600}
-#izin-dugmeler .evet{background:var(--vurgu);border-color:var(--vurgu);color:#fff8ec}
-@media(prefers-color-scheme:dark){#izin-dugmeler .evet{color:#2c1748}}
+.dugmeler{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.dugmeler button{border:2px solid var(--cizgi);border-radius:12px;padding:9px 16px;background:none;font-weight:600}
+.dugmeler .evet{background:var(--vurgu);border-color:var(--vurgu);color:#fff8ec}
+@media(prefers-color-scheme:dark){.dugmeler .evet{color:#2c1748}}
+#modeller{width:min(560px,92vw);max-height:88vh;overflow-y:auto}
+#modeller h2{outline:0}
+#modeller ul{list-style:none;margin:0 0 16px;padding:0}
+#modeller li{padding:13px 0;border-top:1px solid var(--cizgi)}
+#modeller li p{margin:2px 0 0;color:var(--soluk);font-size:15px}
+#modeller li b{font-size:18px}
+#modeller .etiket{color:var(--soluk);font-size:15px;margin-left:8px}
+#modeller .dugmeler{justify-content:flex-start;margin-top:9px}
+#modeller .dugmeler button{padding:6px 13px;font-size:15px}
+#modeller .secili{font-weight:700;color:var(--koyu);font-size:15px;margin-top:9px}
+#modeller progress{width:100%;height:10px;margin-top:10px;accent-color:var(--vurgu)}
+#model-hata{color:var(--dikkat);font-weight:600;margin:0 0 12px}
 @media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:30vh 1fr}#notalar{height:44px}#maskot{padding-top:8px}header,#akis,form{padding-left:16px;padding-right:16px}#bos{margin-top:2vh}#bos h2{font-size:28px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -78,6 +90,7 @@ textarea:focus{outline:0;border-color:var(--vurgu)}
 <main id="sohbet">
   <header>
     <h1>Tini AI</h1><p id="durum" role="status">Uyanıyor…</p>
+    <button id="model" type="button" aria-haspopup="dialog">Model</button>
     <button id="ses" type="button" aria-pressed="false" hidden>Sesli oku</button>
     <button id="yeni" type="button">Yeni sohbet</button>
     <button id="kapat" type="button">Kapat</button>
@@ -93,11 +106,17 @@ textarea:focus{outline:0;border-color:var(--vurgu)}
   <p id="izin-soru"></p>
   <pre id="izin-ayrinti"></pre>
   <p id="izin-hep" hidden></p>
-  <div id="izin-dugmeler">
+  <div id="izin-dugmeler" class="dugmeler">
     <button type="button" data-cevap="hayir" autofocus>Hayır</button>
     <button type="button" data-cevap="hep" hidden>Evet, bir daha sorma</button>
     <button type="button" data-cevap="evet" class="evet">Evet</button>
   </div>
+</dialog>
+<dialog id="modeller" aria-labelledby="model-baslik">
+  <h2 id="model-baslik" tabindex="-1" autofocus>Tini hangi modelle düşünsün?</h2>
+  <p id="model-hata" role="alert" hidden></p>
+  <ul id="model-liste"></ul>
+  <div class="dugmeler"><button type="button" id="model-kapat" class="evet">Tamam</button></div>
 </dialog>
 <script>
 const $ = id => document.getElementById(id);
@@ -227,10 +246,58 @@ function izinSor(v) {
   return izinSirasi = izinSirasi.then(sor, sor);
 }
 
+// Model seçimi: inmiş modele hemen geçilir, inmemiş olan önce iner.
+let modelIsi = false;
+function modelleriCiz(d, hata) {
+  const liste = $('model-liste'), odak = document.activeElement?.dataset?.is;
+  const yap = (etiket, metin, sinif) => { const e = document.createElement(etiket); e.textContent = metin; if (sinif) e.className = sinif; return e; };
+  $('model-hata').hidden = !(hata || d.hata); $('model-hata').textContent = hata || d.hata || '';
+  liste.replaceChildren(...d.liste.map(z => {
+    const li = document.createElement('li'), iniyor = d.inen?.kod === z.kod;
+    li.append(yap('b', z.ad), yap('span', [z.alt, z.boy_yazi].filter(Boolean).join(' · '), 'etiket'), yap('p', `${z.aciklama} ${z.uygunluk_yazi}`));
+    if (z.kod === d.secili) li.append(yap('p', '✓ Şu an bununla düşünüyor', 'secili'));
+    if (iniyor) {
+      const c = document.createElement('progress'); c.max = 100; c.value = d.inen.yuzde; c.setAttribute('aria-label', `${z.ad} iniyor`);
+      li.append(c, yap('p', `%${d.inen.yuzde} indi. İnince Tini buna geçer; bu arada sohbet edebilirsin.`));
+    }
+    const k = yap('div', '', 'dugmeler');
+    const ekle = (yazi, is, ne = is) => { const b = yap('button', yazi); b.type = 'button'; b.dataset.is = ne + z.kod; b.disabled = modelIsi; b.onclick = () => modelYap(is, z, ne); k.append(b); };
+    if (iniyor) ekle('Durdur', 'durdur');
+    else if (z.kod !== d.secili && z.inmis) { ekle('Bunu seç', 'sec'); if (z.boy) ekle('Sil', 'sil'); }
+    else if (!z.inmis && z.uygunluk !== 'sigmaz' && !d.inen) ekle(`İndir ve seç (${z.boy_yazi})`, 'sec', 'indir');
+    if (k.childElementCount) li.append(k);
+    return li;
+  }));
+  if (odak) [...liste.querySelectorAll('button')].find(b => b.dataset.is === odak)?.focus({ preventScroll: true });
+}
+async function modellereBak() {
+  if (!$('modeller').open || modelIsi) return;
+  try {
+    const r = await fetch('/api/modeller'); if (!r.ok) throw 0;
+    const d = await r.json(); if (!modelIsi) modelleriCiz(d);
+  } catch { $('model-hata').hidden = false; $('model-hata').textContent = 'Modellere bakılamadı. Tini’yi kapatıp yeniden aç.'; }
+}
+async function modelYap(is, z, ne) {
+  if (ne === 'sil' && !confirm(`${z.ad} modeli bilgisayarından silinsin mi? Sonra yeniden indirebilirsin.`)) return;
+  modelIsi = true; $('model-liste').querySelectorAll('button').forEach(b => b.disabled = true);
+  let hata = '';
+  try {
+    const r = await fetch('/api/model', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is, kod: z.kod }) });
+    if (!r.ok) hata = (await r.json()).hata;
+  } catch { hata = 'Olmadı. Biraz sonra yeniden dene.'; }
+  modelIsi = false;
+  try { modelleriCiz(await (await fetch('/api/modeller')).json(), hata); } catch {}
+  durumBak();
+}
+$('model').onclick = () => { $('modeller').showModal(); $('modeller').scrollTop = 0; modellereBak(); };
+$('model-kapat').onclick = () => $('modeller').close();
+setInterval(modellereBak, 1500);
+
 async function durumBak() {
   if (kapandi) return;
   try {
     const d = await (await fetch('/api/durum')).json(); hazir = d.hazir;
+    $('model').textContent = d.inen ? `Model: ${d.model_adi} (${d.inen.ad} iniyor, %${d.inen.yuzde})` : `Model: ${d.model_adi}`;
     $('durum').textContent = !hazir ? 'Uyanıyor…' : d.gpu === null ? 'Hazır' : d.gpu >= 100 ? 'Ekran kartında çalışıyor' : d.gpu > 0 ? `%${d.gpu} ekran kartı, kalanı işlemci` : 'İşlemcide çalışıyor';
   } catch { hazir = false; $('durum').textContent = 'Bağlantı yok. Tini AI’yi uygulama menüsünden yeniden aç.'; }
   dugme();

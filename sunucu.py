@@ -20,6 +20,8 @@ from pathlib import Path
 
 import anahtar
 import araclar
+import secimler
+import zihinler
 
 KOK = Path(__file__).resolve().parent
 PORT = int(os.environ.get("TINI_PORT", "3939"))
@@ -27,6 +29,7 @@ OLLAMA_PORT = int(os.environ.get("TINI_OLLAMA_PORT", "11439"))
 OLLAMA = f"http://127.0.0.1:{OLLAMA_PORT}"
 IZINLI_HOST = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 AYAR = json.loads((KOK / "ayarlar.json").read_text(encoding="utf-8"))
+AYAR["model"] = secimler.oku().get("model") or AYAR["model"]
 EN_BUYUK_ISTEK = 1_000_000
 ONAYLAR = {}  # Ekranda cevap bekleyen izinler
 
@@ -50,15 +53,15 @@ def ollama_baslat():
         )
 
 
-def ollama_iste(yol, veri=None, sure=5):
+def ollama_iste(yol, veri=None, sure=5, yontem=None):
     govde = None if veri is None else json.dumps(veri).encode()
     istek = urllib.request.Request(
-        OLLAMA + yol, data=govde, headers={"Content-Type": "application/json"})
+        OLLAMA + yol, data=govde, headers={"Content-Type": "application/json"}, method=yontem)
     return urllib.request.urlopen(istek, timeout=sure)
 
 
-def modeli_isit():
-    """Modeli açılışta belleğe alır; böylece ilk cevap beklemez."""
+def uyan():
+    """Ollama açılınca seçilen modeli hazırlar."""
     for _ in range(60):
         try:
             ollama_iste("/api/version").close()
@@ -66,12 +69,23 @@ def modeli_isit():
         except OSError:
             time.sleep(0.5)
     try:
+        SECICI.basla()
+    except (OSError, ValueError, KeyError) as h:
+        print("Modellere bakılamadı:", h, file=sys.stderr, flush=True)
+    modeli_isit()
+
+
+def modeli_isit():
+    """Modeli belleğe alır; böylece ilk cevap beklemez."""
+    try:
         ollama_iste("/api/generate", {
             "model": AYAR["model"], "keep_alive": AYAR["bellekte_tut"],
             "options": AYAR["secenekler"], "stream": False}, sure=600).close()
     except OSError as h:
         print("Model ısıtılamadı:", h, file=sys.stderr, flush=True)
 
+
+SECICI = zihinler.Secici(AYAR, ollama_iste, modeli_isit, KOK / "modeller")
 
 SAYILAR = {"sıfır": 0, "bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8,
            "dokuz": 9, "on": 10, "yirmi": 20, "otuz": 30, "kırk": 40, "elli": 50, "altmış": 60,
@@ -174,10 +188,13 @@ class Istek(BaseHTTPRequestHandler):
             return self.yanitla(200, (KOK / "simge.svg").read_bytes(), "image/svg+xml")
         if self.path == "/api/durum":
             return self.yanitla(200, self.durum())
+        if self.path == "/api/modeller":
+            return self.yanitla(200, SECICI.liste())
         self.yanitla(404, {"hata": "bulunamadı"})
 
     def durum(self):
-        sonuc = {"hazir": False, "model": AYAR["model"], "gpu": None}
+        sonuc = {"hazir": False, "model": AYAR["model"], "model_adi": zihinler.ad(AYAR["model"]),
+                 "gpu": None, "inen": SECICI.inen()}
         try:
             with ollama_iste("/api/tags") as y:
                 adlar = {m["name"] for m in json.load(y)["models"]}
@@ -215,12 +232,29 @@ class Istek(BaseHTTPRequestHandler):
                     bekleyen["cevap"] = cevap
                     bekleyen["geldi"].set()
                 return self.yanitla(200, {"tamam": bool(bekleyen)})
+            if self.path == "/api/model":
+                return self.model_isi(veri)
             if self.path != "/api/sohbet":
                 return self.yanitla(404, {"hata": "bulunamadı"})
             mesajlar = mesajlari_temizle(veri.get("mesajlar"))
         except (ValueError, AttributeError) as h:
             return self.yanitla(400, {"hata": str(h)})
         self.sohbet(mesajlar, bool(veri.get("sesli")))
+
+    def model_isi(self, veri):
+        """{"is": "sec" | "sil" | "durdur", "kod": ...}: model seçer, siler ya da indirmeyi durdurur."""
+        kod = str(veri.get("kod", ""))
+        isler = {"sec": lambda: SECICI.sec(kod), "sil": lambda: SECICI.sil(kod), "durdur": SECICI.durdur}
+        try:
+            isler[veri.get("is")]()
+        except KeyError:
+            return self.yanitla(400, {"hata": "geçersiz istek"})
+        except ValueError as h:
+            return self.yanitla(409, {"hata": str(h)})
+        except OSError as h:
+            print("Model işi olmadı:", h, file=sys.stderr, flush=True)
+            return self.yanitla(502, {"hata": "Model motoruna ulaşılamadı. Biraz sonra yeniden dene."})
+        self.yanitla(200, SECICI.liste())
 
     def yolla(self, olay):
         self.wfile.write(json.dumps(olay, ensure_ascii=False).encode() + b"\n")
@@ -262,9 +296,10 @@ class Istek(BaseHTTPRequestHandler):
         if ek_sistem:
             sistem += "\nBu sohbeti başlatan programın ek talimatı:\n" + ek_sistem
         mesajlar = [{"role": "system", "content": sistem}, *mesajlar]
+        model = AYAR["model"]  # Cevabın ortasında model değişmesin.
         try:
             for tur in range(7):
-                sonuc = self.bir_tur(mesajlar, tanim if tur < 6 else [], dusun and tur == 0, yolla, onay)
+                sonuc = self.bir_tur(model, mesajlar, tanim if tur < 6 else [], dusun and tur == 0, yolla, onay)
                 if sonuc == "boş" and dusun and tur == 0:
                     continue  # Düşünürken sınıra takıldı; bir de hemen cevaplasın.
                 if sonuc != "devam":
@@ -349,11 +384,11 @@ class Istek(BaseHTTPRequestHandler):
                                         "message": {"role": "assistant", "content": "".join(metin)}}],
                            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}})
 
-    def bir_tur(self, mesajlar, tanim, dusun, yolla, onay):
+    def bir_tur(self, model, mesajlar, tanim, dusun, yolla, onay):
         """Modelin bir cevabını iletir, istediği araçları çalıştırır. "devam", "bitti" veya "boş" döner."""
         soz, cagrilar = "", []
         with ollama_iste("/api/chat", {
-                "model": AYAR["model"], "messages": mesajlar, "tools": tanim, "stream": True,
+                "model": model, "messages": mesajlar, "tools": tanim, "stream": True,
                 "think": dusun, "keep_alive": AYAR["bellekte_tut"],
                 "options": AYAR["secenekler"] | {"num_predict": 2500 if dusun else 1200}}, sure=300) as akis:
             for satir in akis:
@@ -385,7 +420,7 @@ def main():
     print(time.strftime("%H:%M:%S"), "API adresi:", anahtar.adres(ag), file=sys.stderr, flush=True)
     sunucu.daemon_threads = True
     motor = ollama_baslat()
-    threading.Thread(target=modeli_isit, daemon=True).start()
+    threading.Thread(target=uyan, daemon=True).start()
 
     def dur(sinyal, _):
         print(time.strftime("%H:%M:%S"), "Sinyalle kapandı:", sinyal, file=sys.stderr, flush=True)

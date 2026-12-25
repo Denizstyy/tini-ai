@@ -4,7 +4,6 @@ set -euo pipefail
 [ "$(id -u)" != 0 ] || { echo "Bunu sudo olmadan çalıştır. Gerekirse şifreni kendisi sorar."; exit 1; }
 [ "$(uname -m)" = x86_64 ] || { echo "Tini yalnızca 64 bit Intel/AMD işlemcide çalışır."; exit 1; }
 KOK="$HOME/tini-ai"
-MODEL="@MODEL@"
 SURUM=v0.40.24
 trap 'echo; echo "Kurulum yarıda kaldı. Aynı komutu tekrar çalıştırırsan kaldığı yerden devam eder." >&2' ERR
 adim() { printf '\n== %s\n' "$*"; }
@@ -13,8 +12,6 @@ isim="${TINI_ISIM:-}"
 if [ -z "$isim" ]; then read -rp "Tini sana nasıl seslensin? " isim </dev/tty; fi
 [[ "$isim" =~ ^[[:alpha:]][[:alpha:]\ ]{0,29}$ ]] || { echo "İsim yalnızca harflerden oluşsun."; exit 1; }
 mkdir -p "$KOK"
-bos=$(df -Pk "$KOK" | awk 'NR==2{print int($4/1048576)}')
-[ "$bos" -ge 12 ] || { echo "En az 12 GB boş yer gerekiyor, sende $bos GB var."; exit 1; }
 
 adim "1/5 Sistem parçaları (şifreni sorabilir)"
 if [ -n "${TINI_PAKETSIZ:-}" ]; then echo "atlandı"
@@ -34,6 +31,15 @@ for ad in ("ayarlar.json", "maskot.py", "ses.py", "arayuz/index.html"):
     p = Path(sys.argv[1]) / ad
     p.write_text(p.read_text(encoding="utf-8").replace("@ISIM@", sys.argv[2]), encoding="utf-8")
 PY
+# Model: TINI_MODEL verilmişse o, yoksa sorulur. Bilgisayara uygun olan önerilir.
+MODEL="${TINI_MODEL:-$(python3 "$KOK/zihinler.py" sor)}"
+gerek=$(python3 "$KOK/zihinler.py" sec "$MODEL")   # İnecek GB; model zaten varsa 0.
+gerek=$((gerek + 1))
+A=ollama-linux-amd64.tar.zst
+[ -e "$KOK/ollama/.$A" ] || gerek=$((gerek + 5))
+[ -s "$KOK/ses/whisper-small/model.bin" ] || gerek=$((gerek + 2))
+bos=$(df -Pk "$KOK" | awk 'NR==2{print int($4/976563)}')
+[ "$bos" -ge "$gerek" ] || { echo "En az $gerek GB boş yer gerekiyor, sende $bos GB var. Yer aç ya da daha küçük bir model seç."; exit 1; }
 
 adim "3/5 Yapay zekâ motoru (yaklaşık 1,7 GB)"
 motor_indir() {  # dosya adı, sha256
@@ -52,7 +58,6 @@ motor_indir() {  # dosya adı, sha256
   rm -f "$dosya"
   touch "$KOK/ollama/.$1"
 }
-A=ollama-linux-amd64.tar.zst
 [ -e "$KOK/ollama/.$A" ] || motor_indir $A 0c19ca9dd31b1c942442ddbe2eb901a9961ee55d127e3d0828f34cb4beef2245
 kart_var() { grep -qsix "$1" /sys/bus/pci/devices/*/vendor && grep -lsix "$1" /sys/bus/pci/devices/*/vendor | while read -r v; do grep -qs '^0x03' "${v%vendor}class" && echo var; done | grep -q var; }
 amd_bellek=$(cat /sys/class/drm/card*/device/mem_info_vram_total 2>/dev/null | sort -n | tail -1 || true)
@@ -104,5 +109,6 @@ gtk-update-icon-cache -qtf "$uyg/icons/hicolor" 2>/dev/null || true
 update-desktop-database -q "$uyg/applications" 2>/dev/null || true
 trap - ERR
 printf '\nTini hazır, %s! Uygulama menüsünden "Tini AI" yazıp açabilirsin.\n' "$isim"
+if curl -fsS -o /dev/null http://127.0.0.1:3939/api/durum 2>/dev/null; then echo "Tini şu an açık. Yeni hâli için menüsünden Kapat'a basıp yeniden aç."; fi
 exit 0
 __DOSYALAR__

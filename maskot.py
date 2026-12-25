@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -24,6 +25,8 @@ from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
 import anahtar
 import izinler
+import secimler
+import zihinler
 
 try:  # Üst çubuktaki simge için; yoksa Tini simgesiz çalışır.
     gi.require_version("AyatanaAppIndicator3", "0.1")
@@ -38,11 +41,7 @@ except (ValueError, ImportError):
 KOK = Path(__file__).resolve().parent
 ADRES = f"http://127.0.0.1:{os.environ.get('TINI_PORT', '3939')}"
 AYAR = json.loads((KOK / "ayarlar.json").read_text(encoding="utf-8"))
-SECIM = KOK / "secimler.json"  # Menüden seçilenler; yeniden kurulumda silinmez.
-try:
-    AYAR.update(json.loads(SECIM.read_text(encoding="utf-8")))
-except (OSError, ValueError):
-    pass
+AYAR.update(secimler.oku())  # Menüden seçilenler.
 SESLER = [(f"F{i}", f"Kadın {i}") for i in range(1, 6)] + [(f"M{i}", f"Erkek {i}") for i in range(1, 6)]
 B = AYAR["maskot_boyu"]
 EN, BOY, UST = 48, 56, 4  # UST: zıplama payı
@@ -152,6 +151,9 @@ class Tepsi:
         ses_menu, self.sesler = maskot.ses_menusu()
         ses.set_submenu(ses_menu)
         menu.append(ses)
+        self.model = Gtk.MenuItem(label="Model")
+        self.model.set_submenu(maskot.model_menusu())
+        menu.append(self.model)
         self.izin = Gtk.MenuItem(label="İzinler")
         self.izin.set_submenu(maskot.izin_menusu())
         menu.append(self.izin)
@@ -181,6 +183,13 @@ class Tepsi:
             self.izin_zamani = z
             self.izin.set_submenu(self.m.izin_menusu())
         return True
+
+    def modele_bak(self, degisti):
+        """Yüzde yalnızca başlıkta değişir: menü açıkken altı yeniden kurulmaz."""
+        inen = (self.m.modeller or {}).get("inen")
+        self.model.set_label(f"Model (%{inen['yuzde']} indi)" if inen else "Model")
+        if degisti:
+            self.model.set_submenu(self.m.model_menusu())
 
     def konus_tikla(self):
         if not self.m.gorunur:  # Konuşurken ne yaptığı görünsün.
@@ -230,6 +239,8 @@ class Maskot:
         self.gecmis = []
         self.kopuk = 0
         self.gorunur = True
+        self.modeller = None      # Sunucudan gelen model listesi
+        self.model_no = 0         # Bir seçim yapılırken yolda olan eski listeyi ayırt eder.
         self.p.show_all()
         bolge = cairo.Region()
         for _, kutular in self.katmanlar:
@@ -248,6 +259,7 @@ class Maskot:
                 print("Tepsi simgesi açılamadı:", repr(h), file=sys.stderr, flush=True)
         GLib.timeout_add(40, self.adim)
         GLib.timeout_add_seconds(5, self.motor_bak)
+        self.motor_bak()
         threading.Thread(target=self.ses_dongusu, daemon=True).start()
 
     def alan(self):
@@ -368,6 +380,7 @@ class Maskot:
             ("Gizle", self.gorunum_degis),
             ("Yazılı sohbeti aç", self.sohbet_ac),
             ("Ses", None),
+            ("Model", None),
             ("İzinler", None),
             ("API", None),
             ("Kapat", self.kapat)):
@@ -375,8 +388,8 @@ class Maskot:
             if is_:
                 oge.connect("activate", lambda _, f=is_: f())
             else:
-                oge.set_submenu(self.ses_menusu()[0] if yazi == "Ses"
-                                else self.izin_menusu() if yazi == "İzinler" else self.api_menusu())
+                oge.set_submenu({"Ses": lambda: self.ses_menusu()[0], "Model": self.model_menusu,
+                                 "İzinler": self.izin_menusu, "API": self.api_menusu}[yazi]())
             m.append(oge)
         m.show_all()
         self._menu = m
@@ -396,6 +409,112 @@ class Maskot:
             ogeler[kod] = o
         m.show_all()
         return m, ogeler
+
+    def model_menusu(self):
+        """Tini'nin düşünen modelini seçtiren alt menü. Listeyi sunucu verir."""
+        m = Gtk.Menu()
+
+        def ekle(yazi, is_=None):
+            o = Gtk.MenuItem(label=yazi)
+            o.set_sensitive(is_ is not None)
+            if is_:
+                o.connect("activate", lambda _: is_())
+            m.append(o)
+        d = self.modeller
+        if not d:
+            ekle("Modellere bakılıyor…")
+            m.show_all()
+            return m
+        grup = None
+        for z in d["liste"]:
+            yazi = z["ad"] + (f" ({z['alt']})" if z["alt"] else "")
+            if d["inen"] and d["inen"]["kod"] == z["kod"]:
+                yazi += " · iniyor"
+            elif not z["inmis"]:
+                yazi += f" · {z['boy_yazi']} inecek"
+            yazi += {"yavas": " · yavaş çalışır", "sigmaz": " · belleğine sığmaz"}.get(z["uygunluk"], "")
+            o = Gtk.RadioMenuItem.new_with_label_from_widget(grup, yazi)
+            grup = grup or o
+            o.set_active(z["kod"] == d["secili"])
+            o.set_sensitive(z["inmis"] or z["uygunluk"] != "sigmaz")
+            o.connect("toggled", lambda o, k=z["kod"]: o.get_active() and self.model_isi("sec", k))
+            m.append(o)
+        if d["inen"]:
+            m.append(Gtk.SeparatorMenuItem())
+            ekle("İndirmeyi durdur", lambda: self.model_isi("durdur"))
+        if silinecek := [z for z in d["liste"] if z["inmis"] and z["boy"] and z["kod"] != d["secili"]]:
+            m.append(Gtk.SeparatorMenuItem())
+            for z in silinecek:
+                ekle(f"{z['ad']} modelini sil ({z['boy_yazi']} yer açılır)", lambda z=z: self.model_sil(z))
+        if d["hata"]:
+            m.append(Gtk.SeparatorMenuItem())
+            ekle(d["hata"])
+        m.show_all()
+        return m
+
+    def model_sil(self, z):
+        p = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text=f"{z['ad']} modeli silinsin mi?",
+                              secondary_text=f"{z['boy_yazi']} yer açılır. Sonra yeniden indirebilirsin.")
+        p.add_button("Vazgeç", Gtk.ResponseType.NO)
+        p.add_button("Sil", Gtk.ResponseType.YES)
+        p.set_default_response(Gtk.ResponseType.NO)
+        p.set_keep_above(True)
+        p.set_position(Gtk.WindowPosition.CENTER)
+
+        def cevap(_, secim):
+            p.destroy()
+            if secim == Gtk.ResponseType.YES:
+                self.model_isi("sil", z["kod"])
+        p.connect("response", cevap)
+        self.silme_penceresi = p
+        p.present()
+
+    def model_isi(self, is_, kod=""):
+        self.model_no += 1
+
+        def yap():
+            try:
+                with urllib.request.urlopen(urllib.request.Request(
+                        ADRES + "/api/model", json.dumps({"is": is_, "kod": kod}).encode(),
+                        {"Content-Type": "application/json"}), timeout=60) as y:
+                    d, hata = json.load(y), ""
+            except urllib.error.HTTPError as h:
+                try:
+                    d, hata = None, json.load(h)["hata"]
+                except (ValueError, KeyError):
+                    d, hata = None, "Olmadı. Tini'yi kapatıp yeniden aç."
+            except (OSError, ValueError):
+                d, hata = None, "Olmadı. Biraz sonra yeniden dene."
+            GLib.idle_add(bitti, d, hata)
+
+        def bitti(d, hata):
+            self.model_no += 1
+            if hata:
+                self.modeller_geldi(self.modeller, zorla=True)  # Menüde seçili olan geri gelsin.
+                return self.bilgi(hata, 9)
+            self.modeller_geldi(d, zorla=True)
+            z = next((z for z in d["liste"] if z["kod"] == kod), None)
+            if is_ == "sec" and z and d["inen"] and d["inen"]["kod"] == kod:
+                self.bilgi(f"{z['ad']} iniyor ({z['boy_yazi']}). İnince ona geçerim, o zamana kadar "
+                           "eskisiyle konuşabiliriz.", 9)
+            elif is_ == "sil" and z:
+                self.bilgi(f"{z['ad']} modelini sildim.")
+        threading.Thread(target=yap, daemon=True).start()
+
+    def modeller_geldi(self, d, zorla=False):
+        """Liste değiştiyse menüyü yeniler; model değişince ya da inemeyince haber verir."""
+        def ozet(d):
+            return d and (d["secili"], d["hata"], (d["inen"] or {}).get("kod"),
+                          [(z["kod"], z["inmis"]) for z in d["liste"]])
+        eski, self.modeller = self.modeller, d
+        if self.tepsi:
+            self.tepsi.modele_bak(zorla or ozet(eski) != ozet(d))
+        if not eski or not d:
+            return
+        if d["secili"] != eski["secili"]:
+            self.bilgi(f"Artık {zihinler.ad(d['secili'])} modelimle düşünüyorum.", 7)
+        elif d["hata"] and d["hata"] != eski["hata"]:
+            self.bilgi(d["hata"], 9)
 
     def izin_menusu(self):
         """"Bir daha sorma" denen işler; birine tıklayınca o izin geri alınır."""
@@ -478,12 +597,7 @@ class Maskot:
         if kod == AYAR["ses"]:
             return
         AYAR["ses"] = kod
-        try:
-            secim = json.loads(SECIM.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            secim = {}
-        secim["ses"] = kod
-        SECIM.write_text(json.dumps(secim, ensure_ascii=False, indent=2), encoding="utf-8")
+        secimler.yaz(ses=kod)
         self.tepsiyi_yenile()
         ses = getattr(self, "ses", None)
         if ses is None:
@@ -534,10 +648,16 @@ class Maskot:
         Gtk.main_quit()
 
     def motor_bak(self):
+        no = self.model_no
+
         def bak():
             try:
-                urllib.request.urlopen(ADRES + "/api/durum", timeout=10).close()
+                with urllib.request.urlopen(ADRES + "/api/modeller", timeout=10) as y:
+                    d = json.load(y)
                 self.kopuk = 0
+                GLib.idle_add(lambda: self.modeller_geldi(d) if no == self.model_no else None)
+            except (urllib.error.HTTPError, ValueError):
+                self.kopuk = 0  # Sunucu açık ama eski sürüm; Tini yeniden açılınca düzelir.
             except OSError:
                 self.kopuk += 1
                 if self.kopuk >= 2:   # Yazılı sohbetteki Kapat maskotu da kapatır.

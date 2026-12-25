@@ -12,7 +12,9 @@ Fedora, Ubuntu veya Debian (64 bit). Terminale şunu yaz:
 curl -fLO https://raw.githubusercontent.com/Denizstyy/tini-ai/main/tini-kur.sh && bash tini-kur.sh
 ```
 
-Başına `sudo` yazma, gerekince şifreni kendisi sorar. Yaklaşık 6 GB indirir, 12 GB boş yer ister. Yarıda kalırsa aynı komutu tekrar çalıştır.
+Başına `sudo` yazma, gerekince şifreni kendisi sorar. Kurulumda Tini'nin hangi modelle düşüneceğini de sorar ve bilgisayarına uygun olanı önerir. Seçtiğin modele göre 5-10 GB indirir, 11-15 GB boş yer ister. Yarıda kalırsa aynı komutu tekrar çalıştır.
+
+Yeni sürüme geçmek için de aynı komutu çalıştır; seçimlerin, izinlerin ve indirdiğin modeller kalır. Tini açıksa sonra kapatıp yeniden aç.
 
 En az 6 GB bellekli bir NVIDIA ekran kartı ve çalışan sürücüsü önerilir. Uygun kart yoksa işlemcide, daha yavaş çalışır.
 
@@ -21,8 +23,9 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 ## Kullanım
 
 - Üstüne tıkla ve konuş. Fareyle tutup taşı. Sağ tıkla: yazılı sohbet, durdur, gizle, kapat.
-- Üst çubukta, Discord gibi uygulamaların yanında Tini simgesi durur. Tıkla: konuş, Tini'yi gizle ya da göster, yazılı sohbet, ses seçimi, izinler, API, kapat. Fedora'da simgenin görünmesi için GNOME'un AppIndicator eklentisi açık olmalı.
+- Üst çubukta, Discord gibi uygulamaların yanında Tini simgesi durur. Tıkla: konuş, Tini'yi gizle ya da göster, yazılı sohbet, ses seçimi, model seçimi, izinler, API, kapat. Fedora'da simgenin görünmesi için GNOME'un AppIndicator eklentisi açık olmalı.
 - Ses menüsünden beş kadın ve beş erkek sesinden birini seç. Tini yeni sesiyle kısa bir cümle söyler, seçimin yeniden kurulumda da kalır.
+- Model menüsünden (ya da yazılı sohbetteki Model düğmesinden) Tini'nin hangi modelle düşüneceğini seç. Ayrıntısı aşağıda.
 - Uygulama, site ve YouTube açar, sesi ve müziği yönetir, dosya bulur, internette arar, hava durumunu söyler.
 - Komut çalıştırmadan, dosya yazmadan ve Discord'da birini aramadan önce ekranda izin ister. Komutu okumadan Evet deme.
 - İzin sorarken Claude Code gibi «Evet, bir daha sorma» seçeneği de sunar. Bu izin işin türüne verilir: aynı komut (örneğin `ls`, `git status`), aynı klasöre dosya yazma ya da Discord'da aynı kişiyi arama. `sudo`, `rm` gibi her işi yapabilen komutlarda ve birden çok komutu birleştiren satırlarda bu seçenek çıkmaz, hep sorulur. Verdiğin izinleri menüdeki İzinler bölümünden tek tek geri alabilirsin.
@@ -30,6 +33,19 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 - Discord araması deneyseldir.
 
 Küçük bir model kullandığı için yanlış bilgi verebilir.
+
+## Model seçimi
+
+| Model | İndirme | Kime göre |
+| --- | --- | --- |
+| Hafif (Qwen3.5 2B) | 2,7 GB | zayıf bilgisayarlar; Türkçesi zayıf |
+| Dengeli (Qwen3.5 4B) | 3,3 GB | Tini'nin eski modeli; Türkçesi bazen tökezler |
+| Hızlı (Gemma 4 E2B) | 4,6 GB | 6 GB'lık ekran kartı; çabuk, Türkçesi güzel |
+| Zeki (Gemma 4 E4B) | 6,6 GB | 8 GB'lık ekran kartı; Türkçesi en güzeli |
+
+- İnmemiş bir modeli seçersen önce iner; inene kadar eskisiyle konuşabilirsin, inince Tini ona geçer. Tini'yi kapatırsan indirme, açınca kaldığı yerden sürer.
+- Menü, bilgisayarında yavaş çalışacak ya da belleğe sığmayacak modeli yazar.
+- Kullanmadığın modeli aynı menüden silip yer açabilirsin. Seçimin yeniden kurulumda da kalır.
 
 ## Telefon (Android)
 
@@ -90,8 +106,8 @@ Konuşmaların bilgisayarında ya da telefonunda kalır. İnternet araması Duck
 
 ## Geliştirme
 
-Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üretilir. Kaynaktaki `@ISIM@` yerine kurulumda kullanıcının adı yazılır.
+Model listesi `zihinler.py` içindedir. Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üretilir. Kaynaktaki `@ISIM@` yerine kurulumda kullanıcının adı yazılır.
 
 ## Kullanılanlar
 
-[Ollama](https://ollama.com), [Qwen 3.5](https://ollama.com/library/qwen3.5), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Supertonic](https://github.com/supertone-inc/supertonic), [Open-Meteo](https://open-meteo.com). Android'de: [Gemma 4](https://huggingface.co/google/gemma-4-E2B-it) ([unsloth](https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF) paketi), [llama.cpp](https://github.com/ggml-org/llama.cpp), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Whisper](https://github.com/openai/whisper), [Silero VAD](https://github.com/snakers4/silero-vad). Bunlar kurulumda kendi kaynaklarından iner ve kendi lisanslarına bağlıdır.
+[Ollama](https://ollama.com), [Qwen 3.5](https://ollama.com/library/qwen3.5), [Gemma 4](https://ollama.com/library/gemma4), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Supertonic](https://github.com/supertone-inc/supertonic), [Open-Meteo](https://open-meteo.com). Android'de: [Gemma 4](https://huggingface.co/google/gemma-4-E2B-it) ([unsloth](https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF) paketi), [llama.cpp](https://github.com/ggml-org/llama.cpp), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Whisper](https://github.com/openai/whisper), [Silero VAD](https://github.com/snakers4/silero-vad). Bunlar kurulumda kendi kaynaklarından iner ve kendi lisanslarına bağlıdır.

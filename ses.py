@@ -14,24 +14,17 @@ from faster_whisper import WhisperModel
 from faster_whisper.vad import VadOptions, get_speech_timestamps
 from supertonic import TTS
 
+import zihinler
+
 KOK = Path(__file__).resolve().parent
 HIZ = 16000
 
 
-def kart_bellegi():
-    """NVIDIA kartın toplam belleği (MB); kart yoksa 0."""
-    try:
-        r = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
-                           capture_output=True, text=True, timeout=5)
-        return max(int(s) for s in r.stdout.split())
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return 0
-
-
-def kulak_ac(yol):
-    """Kartta yer bolsa orada çalışır. 8 GB'tan küçük kartı dil modeline bırakır:
-    model kartın tamamına sığınca cevaplar çok daha hızlı gelir."""
-    if kart_bellegi() < 8000:
+def kulak_ac(yol, model):
+    """Kartta yer bolsa orada çalışır. Küçük kartı ya da büyük modelin dolduracağı kartı
+    dil modeline bırakır: model kartın tamamına sığınca cevaplar çok daha hızlı gelir."""
+    z = zihinler.bul(model)
+    if zihinler.kart_bellegi() < max(8000, (z["boy"] if z else 0) / 1024 / 1024 + 2500):
         return WhisperModel(yol, device="cpu", compute_type="int8", cpu_threads=4)
     try:
         for ad in ("libcublasLt.so.12", "libcublas.so.12"):
@@ -47,7 +40,7 @@ def kulak_ac(yol):
 class Ses:
     def __init__(self, ayar):
         self.kulak_yolu = str(KOK / f"ses/whisper-{ayar['ses_tanima']}")
-        self.kulak = kulak_ac(self.kulak_yolu)
+        self.kulak = kulak_ac(self.kulak_yolu, ayar["model"])
         self.agiz = TTS(model_dir=str(KOK / "ses/supertonic"), intra_op_num_threads=4)
         self.tarz = self.agiz.get_voice_style(ayar["ses"])
         self.tempo = ayar["konusma_hizi"]
