@@ -141,13 +141,31 @@ CIZ = re.compile(r"\bçiz(?:sene|elim|in|iver|er mis\w+|ebilir mis\w+|men\w* ist
 CIZ_DEGIL = re.compile(r"\bduvar kağıd\w* yap|\b(nasıl|klasör\w*|dosya\w*|göster\w*|indir\w*|sil|gönder\w*)\b", re.I)
 # "Duvar kağıdını deniz.jpg yap": resim zaten var, yenisi çizilmez.
 VAR_OLAN = re.compile(r"\.(?:jpe?g|png|webp|svg)\b|\bresmi(?:ni)? duvar kağıdı\b|\bduvar kağıd(?:ın|ım)\w+", re.I)
-KONUSUZ = re.compile(r"\b(tini|sen|bana|bir|şey|de|da|resim|resmi|çizim|görsel|lütfen|hadi|haydi)\b", re.I)
+KONUSUZ = re.compile(r"\b(tini|sen|bana|bir|şey|de|da|resim|resmi|çizim|görsel|lütfen|hadi|haydi|"
+                     r"tekrar|yeniden|daha|onu|bunu|şunu)\b", re.I)
+
+
+# Çizilen resimden hemen sonra: "kedi şapka taksın", "yanına köpek ekle", "yeniden yap".
+DEGISTIR = re.compile(r"\b(?:olsun|taksın|giysin|tutsun|dursun|otursun|baksın|gülsün|uçsun|binsin|beğenmedim|"
+                      r"(?:yeniden|tekrar|bir daha) (?:yap|çiz|dene)\w*|"
+                      r"(?:yanına|arkasına|önüne|üstüne|üzerine|altına|başına|eline|içine|arka plana)\b.*\b(?:ekle|koy|yap)\w*|"
+                      r"(?:rengi|arka plan|tarzı)\w*\b.*\b(?:değiştir|yap)\w*)\b", re.I)
+DEGISTIR_DEGIL = re.compile(r"\b(?:alarm|hatırlat|sayaç|takvim|liste|ses|müzi|şarkı|tema|kutlu|sağ ol|geçmiş olsun|afiyet)", re.I)
+
+
+AYNI = re.compile(r"\b(?:aynı|bu|o)\b", re.I)
+TARIF = {"type": "object", "properties": {"tarif": {"type": "string"}}, "required": ["tarif"]}
+
+
+def degisiklik_mi(metin):
+    return bool(DEGISTIR.search(metin) and not DEGISTIR_DEGIL.search(metin)
+                and not CIZ_DEGIL.search(metin) and not IS.search(metin) and not VAR_OLAN.search(metin))
 
 
 def cizim_istegi_mi(metin):
-    """"Uzayda bir kedi çiz" gibi ne çizileceği belli bir istek mi? Küçük modeller bütün araçlar açıkken
-    "çiziyorum" deyip çizmiyor; bu isteklerde onlara yalnızca çizim aracı verilir."""
-    if not CIZ.search(metin) or CIZ_DEGIL.search(metin) or IS.search(metin):
+    """"Uzayda bir kedi çiz" gibi ne çizileceği belli bir istek mi? Küçük modeller araçla çizmek yerine
+    "çizdim" diyebiliyor; bu isteklerde onlara yalnızca tarif yazdırılır, çizimi Tini başlatır."""
+    if not CIZ.search(metin) or CIZ_DEGIL.search(metin) or IS.search(metin) or SORU.search(metin):
         return False
     if VAR_OLAN.search(metin) and not re.search(r"\bçiz(?!di)", metin, re.I):
         return False
@@ -422,15 +440,14 @@ class Istek(BaseHTTPRequestHandler):
         sistem = AYAR["kisilik"] + time.strftime("\nBugünün tarihi: %d.%m.%Y, saat %H:%M.")
         if sesli:
             sistem += AYAR["sesli_kural"]
-        yeni_gorsel = "gorsel" in mesajlar[-1]
-        cizsin = not yeni_gorsel and RESIM_CIZ in tanim and cizim_istegi_mi(mesajlar[-1]["content"])
-        dusun = not yeni_gorsel and not cizsin and dusunsun_mu(mesajlar[-1]["content"])
+        istek, yeni_gorsel = mesajlar[-1]["content"], "gorsel" in mesajlar[-1]
+        eski = next((m["tarif"] for m in mesajlar[-2:-1] if m.get("tarif")), "")  # Az önce çizilen resim
+        dusun = not yeni_gorsel and dusunsun_mu(istek)
         if yeni_gorsel:
             tanim = []  # Araçlar açıkken küçük modeller resme bakmak yerine araç arıyor.
-        if cizsin:
-            tanim = [RESIM_CIZ]
-            sistem += AYAR["cizim_kural"]
-        elif VAR_OLAN.search(mesajlar[-1]["content"]):
+        elif RESIM_CIZ in tanim and (cizim_istegi_mi(istek) or eski and degisiklik_mi(istek)):
+            return self.hemen_ciz(istek, eski if degisiklik_mi(istek) or AYNI.search(istek) else "", yolla, onay, sesli)
+        elif VAR_OLAN.search(istek):
             tanim = [t for t in tanim if t is not RESIM_CIZ]
         mesajlar, gorselli = gorselleri_ekle(mesajlar)
         if gorselli:
@@ -529,6 +546,29 @@ class Istek(BaseHTTPRequestHandler):
                            "choices": [{"index": 0, "finish_reason": "stop",
                                         "message": {"role": "assistant", "content": "".join(metin)}}],
                            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}})
+
+    def hemen_ciz(self, istek, eski, yolla, onay, sesli):
+        """Ne çizileceği belliyse modele yalnızca tarifi yazdırır. eski: değiştirilecek resmin tarifi ya da boş."""
+        tarif = istek
+        if CIZER.durum()["hal"] == "hazir":
+            soru = f"Previous picture: {eski}\nChange wanted now: {istek}" if eski else istek
+            try:
+                with ollama_iste("/api/chat", {
+                        "model": AYAR["model"], "stream": False, "think": False, "format": TARIF,
+                        "keep_alive": AYAR["bellekte_tut"], "options": AYAR["secenekler"] | {"num_predict": 400},
+                        "messages": [{"role": "system", "content": AYAR["tarif_kural"]},
+                                     {"role": "user", "content": soru}]}, sure=300) as y:
+                    yazilan = json.loads(json.load(y)["message"]["content"])["tarif"]
+                tarif = yazilan.strip() or istek
+            except urllib.error.HTTPError as h:
+                return yolla({"error": h.read().decode(errors="replace")[:500]})
+            except urllib.error.URLError as h:
+                return yolla({"error": f"Modele ulaşılamadı: {h.reason}"})
+            except (ValueError, KeyError, TypeError, AttributeError):  # Tarif bozuk: kullanıcının sözüyle çizilir.
+                tarif = f"{eski} {istek}".strip()
+        sonuc = self.resim_ciz(tarif, yolla, onay, sesli)
+        print(time.strftime("%H:%M:%S"), "Çizim isteği ->", sonuc[:80], file=sys.stderr, flush=True)
+        yolla({"message": {"content": sonuc}})
 
     def resim_ciz(self, tarif, yolla, onay, sesli):
         """Resmi çizer, gerekirse önce indirmek için izin ister. Kullanıcıya söylenecek sözü döndürür."""

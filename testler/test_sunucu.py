@@ -41,6 +41,8 @@ class SahteOllama(BaseHTTPRequestHandler):
         veri = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         SahteOllama.istekler.append((self.path, veri))
         m = SahteOllama.cevaplar.pop(0) if self.path == "/api/chat" else {}
+        if veri.get("format") and m.get("tool_calls"):  # Araç çağrısı yerine yalnızca tarif istendi.
+            m = {"content": json.dumps(m["tool_calls"][0]["function"]["arguments"])}
         self.send_response(200)
         self.end_headers()
         self.wfile.write(json.dumps({"message": m, "done": True}).encode() + b"\n")
@@ -211,30 +213,71 @@ class Sunucu(unittest.TestCase):
     def test_cizim_istegi_taninir(self):
         for s in ("Uzayda bir kedi çiz", "Bana mor bir ejderha resmi yapar mısın?", "Kafem için bir logo tasarla",
                   "Kırmızı bir araba çizsene", "bana bir ev çizer misin", "Çiz bana bir gemi", "Denizin resmini yap",
-                  "Deniz kenarında gün batımı duvar kağıdı oluştur", "Doğum günü için afiş hazırla", "Kedimi çizebilir misin?", "Güneşli bir plaj resmi oluşturur musun", "ÇİZ BANA BİR KEDİ", "Logo yap kafem için"):
+                  "Deniz kenarında gün batımı duvar kağıdı oluştur", "Doğum günü için afiş hazırla", "Kedimi çizebilir misin?", "kedi.png adıyla bir kedi çiz", "Güneşli bir plaj resmi oluşturur musun", "ÇİZ BANA BİR KEDİ", "Logo yap kafem için"):
             self.assertTrue(sunucu.cizim_istegi_mi(s), s)
         for s in ("Selam", "Resim çizebilir misin?", "Bana bir resim çiz", "YouTube'da resim çizme videosu aç", "Kedi nasıl çizilir?",
                   "Çizgi film önerir misin?", "Çizme almak istiyorum", "Resim yapmayı seviyorum", "Duvar kağıdını deniz.jpg yap", "Duvar kağıdını Resimler/deniz.jpg yap",
                   "Resimler klasöründeki kedi.png dosyasını duvar kağıdı yap", "Logo.svg dosyasını simge yap",
                   "Deniz resmini duvar kağıdı yap", "İnternette kedi resmi bul", "Çizdiğin resim çok güzel", "Logo nedir?",
-                  "Bana bir liste yap", "Kahve yap", "Resim dersim var, program yap", "Resimlerime yeni klasör oluştur", "Resmen acıktım, bana bir tarif hazırla", "Kedi çizme"):
+                  "Bana bir liste yap", "Kedi çiz, 2+2 kaç", "Tekrar çiz", "Kahve yap", "Resim dersim var, program yap", "Resimlerime yeni klasör oluştur", "Resmen acıktım, bana bir tarif hazırla", "Kedi çizme"):
             self.assertFalse(sunucu.cizim_istegi_mi(s), s)
 
     def test_var_olan_resim_icin_cizim_araci_verilmez(self):
         for s, var in (("Duvar kağıdını Resimler/deniz.jpg yap", False), ("Çizdiğin resmi duvar kağıdı yap", False),
                        ("Deniz resmini duvar kağıdı yap", False), ("Duvar kağıdımı değiştir", False), ("tatil.PNG nerede?", False),
-                       ("Deniz kenarında gün batımı duvar kağıdı yap bana", True), ("kedi.png adıyla bir kedi çiz", True), ("Selam", True)):
+                       ("Deniz kenarında gün batımı duvar kağıdı yap bana", True), ("Selam", True)):
             SahteOllama.cevaplar = [{"content": "Tamam."}]
             self.sohbet({"role": "user", "content": s})
             self.assertEqual("resim_ciz" in [t["function"]["name"] for t in self.giden()["tools"]], var, s)
 
-    def test_cizim_isteginde_yalniz_cizim_araci(self):
+    def test_cizimden_sonra_degisiklik(self):
+        cizilen = {"role": "assistant", "content": "Çizdim.", "resim": {"ad": "Tini 1.png", "tarif": "a cat"}}
+        def cizdi(s, once):
+            self.cizer.istenen.clear()
+            SahteOllama.cevaplar = [arac("resim_ciz", tarif="a cat") if once is cizilen and beklenen else {"content": "Tamam."}]
+            self.sohbet({"role": "user", "content": "kedi çiz"}, once, {"role": "user", "content": s})
+            return bool(self.cizer.istenen)
+        beklenen = True
+        for s in ("Güzel ama kedi kırmızı şapka taksın", "Arka plan mavi olsun", "Yanına bir köpek ekle", "Beğenmedim, yeniden yap",
+                  "Tekrar çiz", "Şapkanın rengini değiştir", "bir daha dene"):
+            if s == "Tekrar çiz":  # Tek başına da ne istendiği belirsiz; yalnızca çizimden sonra anlamlı.
+                self.assertFalse(sunucu.cizim_istegi_mi(s))
+            self.assertTrue(cizdi(s, cizilen), s)
+            self.assertIn("a cat", json.dumps(self.giden()["messages"]))  # Eski tarif modele gider.
+            self.assertFalse(cizdi(s, {"role": "assistant", "content": "Tamam."}), s)
+        beklenen = False
+        for s in ("Teşekkürler, çok güzel olmuş", "Sesi biraz kıs", "Alarm yedide olsun", "Listeye süt ekle", "Nasılsın?", "Harikasın",
+                  "Temayı değiştir", "Hatırlatıcı ekle, yarın dokuzda olsun", "Doğum günün kutlu olsun", "Sağ olasın"):
+            self.assertFalse(cizdi(s, cizilen), s)
+            self.assertNotIn("format", self.giden(), s)
+
+    def test_cizim_isteginde_modelden_yalniz_tarif_istenir(self):
         SahteOllama.cevaplar = [arac("resim_ciz", tarif="a cat")]
-        self.sohbet({"role": "user", "content": "Neden uzayda bir kedi çizmiyorsun? Uzayda bir kedi çiz"})
+        self.sohbet({"role": "user", "content": "Selam"}, {"role": "assistant", "content": "Selam!"},
+                    {"role": "user", "content": "Uzayda bir kedi çiz"})
         g = self.giden()
-        self.assertEqual([t["function"]["name"] for t in g["tools"]], ["resim_ciz"])
-        self.assertIn(sunucu.AYAR["cizim_kural"], g["messages"][0]["content"])
+        self.assertEqual(g["format"]["required"], ["tarif"])
+        self.assertEqual(g["messages"], [{"role": "system", "content": sunucu.AYAR["tarif_kural"]},
+                                         {"role": "user", "content": "Uzayda bir kedi çiz"}])
         self.assertFalse(g["think"])
+
+    def test_bozuk_tarifte_kullanicinin_sozu_cizilir(self):
+        for bozuk in ('{"tarif": "a ca', '{"tarif": " "}', "[]", '{"tarif": 5}'):
+            SahteOllama.cevaplar = [{"content": bozuk}]
+            self.sohbet({"role": "user", "content": "Uzayda bir kedi çiz"})
+            self.assertEqual(self.cizer.istenen.pop(), "Uzayda bir kedi çiz", bozuk)
+
+    def test_indirmeden_once_modele_sorulmaz(self):
+        self.cizer.hal = "yok"
+        self.sohbet({"role": "user", "content": "Uzayda bir kedi çiz"}, onay="hayir")
+        self.assertEqual([y for y, _ in SahteOllama.istekler if y == "/api/chat"], [])
+
+    def test_model_araci_kendisi_cagirirsa(self):
+        SahteOllama.cevaplar = [arac("resim_ciz", tarif="a cat")]
+        _, soz = self.sohbet({"role": "user", "content": "Bana bir şey çiz"})
+        self.assertIn("tools", self.giden())
+        self.assertEqual(self.cizer.istenen, ["a cat"])
+        self.assertIn("Çizdim", soz)
 
     def test_cizim_olay_ve_sabit_soz(self):
         SahteOllama.cevaplar = [arac("resim_ciz", tarif="a cat in space")]
