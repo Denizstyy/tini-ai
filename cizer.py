@@ -81,6 +81,11 @@ class Cizer:
     def mesgul(self):
         return self.cizim.locked()
 
+    @property
+    def yavas(self):
+        """Uygun ekran kartı yok; resim işlemcide çizilir."""
+        return self.kart < 3.5 * GB
+
     def _var(self, p):
         if p["ad"] == "program.zip":
             return (self.klasor / "program/sd-cli").is_file()
@@ -245,7 +250,7 @@ class Cizer:
 
     def _kartta_mi(self):
         """Kartın belleği yetiyor ve program kartı görüyorsa kartta çizilir."""
-        if self.kart < 3.5 * GB:
+        if self.yavas:
             return False
         try:
             r = subprocess.run(["program/sd-cli", "--list-devices"], cwd=self.klasor, env=self._ortam(),

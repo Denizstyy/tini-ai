@@ -17,7 +17,7 @@ from pathlib import Path
 
 import gi
 gi.require_version("Gio", "2.0")
-from gi.repository import Gio
+from gi.repository import Gio, GLib
 
 import izinler
 
@@ -43,6 +43,11 @@ def baslat(*komut):
 
 
 # --- uygulamalar ve dosyalar ---
+def resim_klasoru():
+    """Tini'nin çizdiği resimlerin durduğu klasör: Resimler/Tini."""
+    return Path(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or EV / "Resimler") / "Tini"
+
+
 def uygulama_bul(ad):
     aranan, en_iyi = sade(ad), (0, None)
     esler = {"tarayici": "firefox", "dosyalar": "nautilus", "hesap makinesi": "calculator",

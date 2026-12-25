@@ -4,6 +4,7 @@
 Yazılı sohbet ve izinler yalnızca bu bilgisayardan kullanılır. /v1/ altındaki
 OpenAI uyumlu API ise API anahtarıyla, istenirse aynı ağdaki cihazlardan da kullanılır.
 """
+import base64
 import json
 import os
 import re
@@ -14,12 +15,14 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import anahtar
 import araclar
+import cizer
 import secimler
 import zihinler
 
@@ -31,6 +34,10 @@ IZINLI_HOST = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 AYAR = json.loads((KOK / "ayarlar.json").read_text(encoding="utf-8"))
 AYAR["model"] = secimler.oku().get("model") or AYAR["model"]
 EN_BUYUK_ISTEK = 1_000_000
+GORSELLER = KOK / "gorseller"  # Yazılı sohbette eklenen resimler
+GORSEL_ADI = re.compile(r"[0-9a-f]{32}\.jpg")
+EN_BUYUK_GORSEL = 4_000_000
+EN_COK_GORSEL = 100
 ONAYLAR = {}  # Ekranda cevap bekleyen izinler
 
 
@@ -72,11 +79,14 @@ def uyan():
         SECICI.basla()
     except (OSError, ValueError, KeyError) as h:
         print("Modellere bakılamadı:", h, file=sys.stderr, flush=True)
+    CIZER.basla()
     modeli_isit()
 
 
 def modeli_isit():
     """Modeli belleğe alır; böylece ilk cevap beklemez."""
+    if CIZER.mesgul:
+        return  # Kart çizime ayrıldı; çizim bitince yeniden çağrılır.
     try:
         ollama_iste("/api/generate", {
             "model": AYAR["model"], "keep_alive": AYAR["bellekte_tut"],
@@ -85,7 +95,25 @@ def modeli_isit():
         print("Model ısıtılamadı:", h, file=sys.stderr, flush=True)
 
 
+def zihni_bosalt():
+    """Modeli bellekten çıkarır; ekran kartı ve bellek çizime kalır."""
+    try:
+        ollama_iste("/api/generate", {"model": AYAR["model"], "keep_alive": 0, "stream": False}, sure=60).close()
+        for _ in range(60):
+            with ollama_iste("/api/ps") as y:
+                if not json.load(y)["models"]:
+                    return
+            time.sleep(0.5)
+    except (OSError, ValueError, KeyError) as h:
+        print("Model bellekten çıkarılamadı:", h, file=sys.stderr, flush=True)
+
+
 SECICI = zihinler.Secici(AYAR, ollama_iste, modeli_isit, KOK / "modeller")
+CIZER = cizer.Cizer(KOK / "cizim", araclar.resim_klasoru, zihni_bosalt, SECICI.donanim)
+RESIM_CIZ = araclar._(
+    "resim_ciz", "Resim çizer. Kullanıcı resim, çizim, logo, afiş ya da duvar kağıdı yapmanı isterse kullan. "
+    "Çıplaklık içeren ya da gerçek bir kişiyi aşağılayan resim çizme.",
+    tarif="Resmin İngilizce ve ayrıntılı tarifi: ne var, nerede, hangi tarzda")
 
 SAYILAR = {"sıfır": 0, "bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8,
            "dokuz": 9, "on": 10, "yirmi": 20, "otuz": 30, "kırk": 40, "elli": 50, "altmış": 60,
@@ -122,11 +150,40 @@ def mesajlari_temizle(ham):
         if (not isinstance(m, dict) or m.get("role") not in ("user", "assistant")
                 or not isinstance(m.get("content"), str)):
             raise ValueError("geçersiz mesaj")
-        if m["content"].strip():
-            temiz.append({"role": m["role"], "content": yuzdeleri_yaz(m["content"])})
+        yeni = {"role": m["role"], "content": yuzdeleri_yaz(m["content"])}
+        if m["role"] == "user" and GORSEL_ADI.fullmatch(str(m.get("gorsel"))):
+            yeni |= {"gorsel": m["gorsel"], "content": yeni["content"].strip() or "Bu resimde ne var?"}
+        if m["role"] == "assistant" and isinstance(m.get("resim"), dict):
+            yeni["tarif"] = str(m["resim"].get("tarif", ""))[:1500]
+        if yeni["content"].strip():
+            temiz.append(yeni)
     if not temiz or temiz[-1]["role"] != "user":
         raise ValueError("son mesaj kullanıcıdan olmalı")
     return temiz[-AYAR["hatirlanan_mesaj"]:]
+
+
+def gorselleri_ekle(mesajlar):
+    """Mesajları modelin biçimine çevirir: son iki resmi ekler, çizilen resimleri araç çağrısı olarak gösterir.
+    İkinci sonuç: modele en az bir resim gidiyor mu."""
+    sonuc, kalan = [], 2
+    for m in reversed(mesajlar):
+        yeni = {"role": m["role"], "content": m["content"]}
+        if "gorsel" in m and kalan:
+            kalan -= 1
+            try:
+                yeni["images"] = [base64.b64encode((GORSELLER / m["gorsel"]).read_bytes()).decode()]
+            except OSError:
+                yeni["content"] += "\n(Bu mesajdaki resim artık yok.)"
+        sonuc.append(yeni)
+        if m.get("tarif"):  # Ters sırada ekleniyor.
+            sonuc += [{"role": "tool", "tool_name": "resim_ciz", "content": "Resim çizildi."},
+                      {"role": "assistant", "content": "", "tool_calls": [
+                          {"function": {"name": "resim_ciz", "arguments": {"tarif": m["tarif"]}}}]}]
+    return sonuc[::-1], any("images" in m for m in sonuc)
+
+
+def modeller():
+    return SECICI.liste() | {"cizim": CIZER.durum()}
 
 
 def api_mesajlari(ham):
@@ -189,12 +246,44 @@ class Istek(BaseHTTPRequestHandler):
         if self.path == "/api/durum":
             return self.yanitla(200, self.durum())
         if self.path == "/api/modeller":
-            return self.yanitla(200, SECICI.liste())
+            return self.yanitla(200, modeller())
+        if self.path.startswith(("/gorsel/", "/resim/")):
+            return self.resmi_ver(*self.path[1:].split("/", 1))
         self.yanitla(404, {"hata": "bulunamadı"})
+
+    def resmi_ver(self, tur, ad):
+        """Yazılı sohbete eklenen (gorsel) ya da Tini'nin çizdiği (resim) dosya."""
+        ad = urllib.parse.unquote(ad)
+        try:
+            if tur == "gorsel" and GORSEL_ADI.fullmatch(ad):
+                return self.yanitla(200, (GORSELLER / ad).read_bytes(), "image/jpeg")
+            if tur == "resim" and cizer.resim_adi_mi(ad):
+                return self.yanitla(200, (araclar.resim_klasoru() / ad).read_bytes(), "image/png")
+        except FileNotFoundError:
+            pass
+        self.yanitla(404, {"hata": "resim yok"})
+
+    def gorsel_al(self):
+        """Yazılı sohbette eklenen resmi saklar. Tarayıcı onu küçültüp JPEG olarak yollar."""
+        try:
+            uzunluk = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            uzunluk = -1
+        if not 0 < uzunluk <= EN_BUYUK_GORSEL:
+            return self.yanitla(413, {"hata": "resim çok büyük"})
+        veri = self.rfile.read(uzunluk)
+        if self.headers.get("Content-Type") != "image/jpeg" or not veri.startswith(b"\xff\xd8\xff"):
+            return self.yanitla(400, {"hata": "bu bir resim değil"})
+        GORSELLER.mkdir(exist_ok=True)
+        for eski in sorted(GORSELLER.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)[EN_COK_GORSEL - 1:]:
+            eski.unlink(missing_ok=True)
+        ad = secrets.token_hex(16) + ".jpg"
+        (GORSELLER / ad).write_bytes(veri)
+        self.yanitla(200, {"ad": ad})
 
     def durum(self):
         sonuc = {"hazir": False, "model": AYAR["model"], "model_adi": zihinler.ad(AYAR["model"]),
-                 "gpu": None, "inen": SECICI.inen()}
+                 "gpu": None, "inen": SECICI.inen(), "cizim": CIZER.durum()}
         try:
             with ollama_iste("/api/tags") as y:
                 adlar = {m["name"] for m in json.load(y)["models"]}
@@ -210,6 +299,8 @@ class Istek(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path.startswith("/v1/"):
             return self.api("POST")
+        if self.izinli() and self.path == "/api/gorsel":
+            return self.gorsel_al()
         if not self.izinli() or "application/json" not in self.headers.get("Content-Type", ""):
             return self.yanitla(403, {"hata": "izin yok"})
         try:
@@ -234,6 +325,13 @@ class Istek(BaseHTTPRequestHandler):
                 return self.yanitla(200, {"tamam": bool(bekleyen)})
             if self.path == "/api/model":
                 return self.model_isi(veri)
+            if self.path == "/api/cizim":
+                return self.cizim_isi(veri)
+            if self.path == "/api/gorsel-sil":
+                for ad in veri.get("adlar") or []:
+                    if GORSEL_ADI.fullmatch(str(ad)):
+                        (GORSELLER / ad).unlink(missing_ok=True)
+                return self.yanitla(200, {"tamam": True})
             if self.path != "/api/sohbet":
                 return self.yanitla(404, {"hata": "bulunamadı"})
             mesajlar = mesajlari_temizle(veri.get("mesajlar"))
@@ -254,7 +352,18 @@ class Istek(BaseHTTPRequestHandler):
         except OSError as h:
             print("Model işi olmadı:", h, file=sys.stderr, flush=True)
             return self.yanitla(502, {"hata": "Model motoruna ulaşılamadı. Biraz sonra yeniden dene."})
-        self.yanitla(200, SECICI.liste())
+        self.yanitla(200, modeller())
+
+    def cizim_isi(self, veri):
+        """{"is": "indir" | "durdur" | "sil"}: çizim parçalarını indirir, indirmeyi durdurur ya da siler."""
+        isler = {"indir": CIZER.indir, "durdur": CIZER.durdur, "sil": CIZER.sil}
+        try:
+            isler[veri.get("is")]()
+        except KeyError:
+            return self.yanitla(400, {"hata": "geçersiz istek"})
+        except ValueError as h:
+            return self.yanitla(409, {"hata": str(h)})
+        self.yanitla(200, modeller())
 
     def yolla(self, olay):
         self.wfile.write(json.dumps(olay, ensure_ascii=False).encode() + b"\n")
@@ -281,16 +390,24 @@ class Istek(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         try:
-            self.cevapla(mesajlar, sesli, self.yolla, araclar.TANIM, self.onay_iste)
+            self.cevapla(mesajlar, sesli, self.yolla, [*araclar.TANIM, RESIM_CIZ], self.onay_iste)
         except OSError:
             pass  # Kullanıcı durdurdu; bağlantı kapanınca model de durur.
 
     def cevapla(self, mesajlar, sesli, yolla, tanim, onay, ek_sistem=""):
         """Modeli araçlarıyla çalıştırır, her parçayı ve olayı yolla'ya verir."""
+        if CIZER.mesgul:  # Model yüklenirse kart ikisine yetmez.
+            return yolla({"message": {"content": f"Şu an resim çiziyorum, yüzde {CIZER.yuzde} bitti. Bitince konuşalım."}})
         sistem = AYAR["kisilik"] + time.strftime("\nBugünün tarihi: %d.%m.%Y, saat %H:%M.")
         if sesli:
             sistem += AYAR["sesli_kural"]
-        dusun = dusunsun_mu(mesajlar[-1]["content"])
+        yeni_gorsel = "gorsel" in mesajlar[-1]
+        dusun = not yeni_gorsel and dusunsun_mu(mesajlar[-1]["content"])
+        if yeni_gorsel:
+            tanim = []  # Araçlar açıkken küçük modeller resme bakmak yerine araç arıyor.
+        mesajlar, gorselli = gorselleri_ekle(mesajlar)
+        if gorselli:
+            sistem += AYAR["gorsel_kural"]
         if dusun:
             sistem += AYAR["dusunme_kural"]
         if ek_sistem:
@@ -299,7 +416,7 @@ class Istek(BaseHTTPRequestHandler):
         model = AYAR["model"]  # Cevabın ortasında model değişmesin.
         try:
             for tur in range(7):
-                sonuc = self.bir_tur(model, mesajlar, tanim if tur < 6 else [], dusun and tur == 0, yolla, onay)
+                sonuc = self.bir_tur(model, mesajlar, tanim if tur < 6 else [], dusun and tur == 0, yolla, onay, sesli)
                 if sonuc == "boş" and dusun and tur == 0:
                     continue  # Düşünürken sınıra takıldı; bir de hemen cevaplasın.
                 if sonuc != "devam":
@@ -333,6 +450,8 @@ class Istek(BaseHTTPRequestHandler):
             mesajlar = mesajlari_temizle(ham)
         except (ValueError, AttributeError, TypeError) as h:
             return self.api_hata(400, str(h))
+        if CIZER.mesgul:
+            return self.api_hata(503, "Tini şu an resim çiziyor. Biraz sonra yeniden dene.", "server_error")
         print(time.strftime("%H:%M:%S"), "API isteği:", self.client_address[0], file=sys.stderr, flush=True)
         # Ekrandan izin isteyen araçlar (komut, dosya yazma, Discord) API'de hiç yoktur.
         tanim = [t for t in araclar.TANIM if t["function"]["name"] not in araclar.ONAY]
@@ -384,7 +503,40 @@ class Istek(BaseHTTPRequestHandler):
                                         "message": {"role": "assistant", "content": "".join(metin)}}],
                            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}})
 
-    def bir_tur(self, model, mesajlar, tanim, dusun, yolla, onay):
+    def resim_ciz(self, tarif, yolla, onay, sesli):
+        """Resmi çizer, gerekirse önce indirmek için izin ister. Kullanıcıya söylenecek sözü döndürür."""
+        tarif = str(tarif or "").strip()[:1500]
+        if not tarif:
+            return "Ne çizeceğimi anlayamadım. Biraz daha anlatır mısın?"
+        d = CIZER.durum()
+        if d["hal"] == "iniyor":
+            return f"Çizim parçaları hâlâ iniyor, yüzde {d['yuzde']} oldu. Bitince haber veririm."
+        if d["hal"] == "yok":
+            if d["engel"]:
+                return d["engel"]
+            if onay(f"Resim çizmem için bir kez {d['boy_yazi']} indirmem gerekiyor. İndireyim mi?\n\n"
+                    "Resimler senin bilgisayarında çizilir, hiçbir yere gönderilmez. "
+                    "Sonra Model bölümünden silebilirsin.") != "evet":
+                return "Tamam, indirmedim. Fikrin değişirse yine iste."
+            try:
+                CIZER.indir()
+            except ValueError as h:
+                return str(h)
+            return (f"İndirmeye başladım, {d['boy_yazi']} inecek. Bitince haber veririm, o zaman yeniden iste. "
+                    "Bu arada sohbet edebiliriz.")
+        ek = ". Uygun ekran kartın olmadığı için dakikalar sürebilir" if CIZER.yavas else ""
+        try:
+            ad = CIZER.ciz(tarif, lambda yuzde: yolla({"olay": "arac", "metin": f"Çiziyorum, %{yuzde}{ek}"}))
+        except ValueError as h:
+            return str(h)
+        finally:
+            threading.Thread(target=modeli_isit, daemon=True).start()
+        yolla({"olay": "resim", "ad": ad, "tarif": tarif})
+        if sesli:
+            araclar.baslat("xdg-open", str(araclar.resim_klasoru() / ad))
+        return "Çizdim, işte burada! Resimler içindeki Tini klasörüne de kaydettim."
+
+    def bir_tur(self, model, mesajlar, tanim, dusun, yolla, onay, sesli=False):
         """Modelin bir cevabını iletir, istediği araçları çalıştırır. "devam", "bitti" veya "boş" döner."""
         soz, cagrilar = "", []
         with ollama_iste("/api/chat", {
@@ -404,10 +556,17 @@ class Istek(BaseHTTPRequestHandler):
         if not cagrilar:
             return "bitti" if soz.strip() else "boş"
         mesajlar.append({"role": "assistant", "content": soz, "tool_calls": cagrilar})
+        sunulan = {t["function"]["name"] for t in tanim}
         for c in cagrilar[:4]:
             ad, girdi = c["function"]["name"], c["function"].get("arguments") or {}
-            yolla({"olay": "arac", "metin": araclar.ANLAT.get(ad, "Yapıyorum")})
-            sonuc = araclar.calistir(ad, girdi, onay, {t["function"]["name"] for t in tanim})
+            if ad == "resim_ciz" and ad in sunulan:
+                sonuc = self.resim_ciz(girdi.get("tarif"), yolla, onay, sesli)
+                if len(cagrilar) == 1:  # Sonucu söylemek için modeli yeniden beklemeye gerek yok.
+                    yolla({"message": {"content": ("\n\n" if soz.strip() else "") + sonuc}})
+                    return "bitti"
+            else:
+                yolla({"olay": "arac", "metin": araclar.ANLAT.get(ad, "Yapıyorum")})
+                sonuc = araclar.calistir(ad, girdi, onay, sunulan)
             print(time.strftime("%H:%M:%S"), ad, json.dumps(girdi, ensure_ascii=False)[:200], "->",
                   sonuc[:80].replace("\n", " "), file=sys.stderr, flush=True)
             mesajlar.append({"role": "tool", "tool_name": ad, "content": sonuc})
@@ -431,6 +590,7 @@ def main():
         sunucu.serve_forever()
     finally:
         sunucu.server_close()
+        CIZER.kapat()
         motor.terminate()
         try:
             motor.wait(10)
