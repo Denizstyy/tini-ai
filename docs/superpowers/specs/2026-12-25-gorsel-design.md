@@ -38,7 +38,7 @@ anlatsın, "bana şunu çiz" deyince resim yapsın. Yeri kullanıcı seçti: ken
 ## Sınırlar
 
 - Program glibc 2.38 ister (Ubuntu 24.04, Debian 13, Fedora 39 ve sonrası). Eskisinde Tini bunu söyler, indirmez.
-- 4 çekirdekli, kartsız makinede 512 piksellik bir resim 8 dakika sürdü. Kartlı makinede ölçülmedi.
+- 4 çekirdekli, kartsız makinede 512 piksellik bir resim 4 ile 8 dakika arasında sürdü. Kartlı makinede ölçülmedi.
 - Çizim programı ağa bağlanmamalı (denemede bağlanmadı); kullanıcı veri yollayan bağlantıları istemiyor.
 
 ## Kapsam dışı

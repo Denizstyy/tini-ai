@@ -43,7 +43,7 @@ Küçük bir model kullandığı için yanlış bilgi verebilir.
 
 - Resimler senin bilgisayarında çizilir. Tini çizerken cevap veremez; durdurmak için Durdur'a bas ya da sesli konuşurken Tini'ye tıkla.
 - Ne çizileceğini seçtiğin model anlatır. Hafif model Türkçeyi sık karıştırır, istediğinden farklı bir şey çizdirebilir; resim için diğer modellerden birini seç.
-- 6 GB'lık bir ekran kartı önerilir (henüz böyle bir kartta ölçülmedi). Uygun kart yoksa işlemcide, daha küçük çizer: 4 çekirdekli bir sunucuda bir resim 8 dakika sürdü.
+- 6 GB'lık bir ekran kartı önerilir (henüz böyle bir kartta ölçülmedi). Uygun kart yoksa işlemcide, daha küçük çizer: 4 çekirdekli bir sunucuda bir resim 4 ile 8 dakika arasında sürdü.
 - En az 8 GB bellek ve Ubuntu 24.04, Debian 13, Fedora 39 ya da daha yenisi gerekir.
 - İndirilen parçaları Model penceresinin altındaki "Resim çizme" bölümünden silebilirsin; çizdiğin resimler kalır.
 
