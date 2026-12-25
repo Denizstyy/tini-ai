@@ -37,11 +37,12 @@ Küçük bir model kullandığı için yanlış bilgi verebilir.
 
 ## Resimler
 
-**Resme bakma:** Yazılı sohbetteki resim düğmesine bas ya da resmi yapıştır veya sürükleyip bırak, sonra sorunu yaz: "Bu ne?", "Bu fişte toplam ne kadar?" Seçtiğin model bakar, ek bir şey inmez. Küçük modeller yanılabilir; en zayıfı Hafif modeldir. Eklediğin resimler `~/tini-ai/gorseller` klasöründe durur, "Yeni sohbet" deyince silinir.
+**Resme bakma:** Yazılı sohbetteki resim düğmesine bas ya da resmi yapıştır veya sürükleyip bırak, sonra sorunu yaz: "Bu ne?", "Bu fişte toplam ne kadar?" Seçtiğin model bakar, ek bir şey inmez. Küçük modeller yanılabilir. Eklediğin resimler `~/tini-ai/gorseller` klasöründe durur, "Yeni sohbet" deyince silinir.
 
 **Resim çizme:** Yazarak ya da konuşarak iste. İlk seferde Tini izin ister ve bir kez 5,2 GB indirir. Resimler sohbette çıkar ve Resimler içindeki Tini klasörüne kaydedilir.
 
 - Resimler senin bilgisayarında çizilir. Tini çizerken cevap veremez; durdurmak için Durdur'a bas ya da sesli konuşurken Tini'ye tıkla.
+- Ne çizileceğini seçtiğin model anlatır. Hafif model Türkçeyi sık karıştırır, istediğinden farklı bir şey çizdirebilir; resim için Hızlı ya da Zeki modeli seç.
 - 6 GB'lık bir ekran kartı önerilir (henüz böyle bir kartta ölçülmedi). Uygun kart yoksa işlemcide, daha küçük çizer: 4 çekirdekli bir sunucuda bir resim 8 dakika sürdü.
 - En az 8 GB bellek ve Ubuntu 24.04, Debian 13, Fedora 39 ya da daha yenisi gerekir.
 - İndirilen parçaları Model penceresinin altındaki "Resim çizme" bölümünden silebilirsin; çizdiğin resimler kalır.

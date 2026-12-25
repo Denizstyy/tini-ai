@@ -137,12 +137,12 @@ IS = re.compile(r"\b(aç|açar|açsana|kapat\w*|oynat\w*|durdur\w*|çal|bul|buls
 CIZ = re.compile(r"\bçiz(?:sene|elim|in|iver|er mis\w+|ebilir mis\w+|men\w* ist\w+)?\b|"
                  r"\b(?:resi?m(?!en)\w*|görsel\w*|çizim\w*|logo\w*|afiş\w*|poster\w*|illüstrasyon\w*|karikatür\w*|avatar\w*)(?:\s+\w+){0,2}\s+"
                  r"(?:yap|yapsana|yapıver|yapar mıs\w+|yapabilir mis\w+|tasarla\w*|oluştur\w*|üret\w*|hazırla\w*)\b|"
-                 r"\bduvar kağıdı\b.*\b(?:tasarla\w*|oluştur\w*|üret\w*|hazırla\w*)\b", re.I)
-CIZ_DEGIL = re.compile(r"\bduvar kağıd\w* yap|\b(nasıl|klasör\w*|dosya\w*|göster\w*|indir\w*|sil|gönder\w*)\b", re.I)
+                 r"\bduvar kağıdı\b.*\b(?:yap|yapsana|yapar mıs\w+|tasarla\w*|oluştur\w*|üret\w*|hazırla\w*)\b", re.I)
+CIZ_DEGIL = re.compile(r"\b(?:bunu|şunu|onu|çizdiğin\w*|fotoğraf\w*)\b.*\bduvar kağıdı\b|\b(nasıl|klasör\w*|dosya\w*|göster\w*|indir\w*|sil|gönder\w*)\b", re.I)
 # "Duvar kağıdını deniz.jpg yap": resim zaten var, yenisi çizilmez.
 VAR_OLAN = re.compile(r"\.(?:jpe?g|png|webp|svg)\b|\bresmi(?:ni)? duvar kağıdı\b|\bduvar kağıd(?:ın|ım)\w+", re.I)
 KONUSUZ = re.compile(r"\b(tini|sen|bana|bir|şey|de|da|resim|resmi|çizim|görsel|lütfen|hadi|haydi|"
-                     r"tekrar|yeniden|daha|onu|bunu|şunu)\b", re.I)
+                     r"tekrar|yeniden|daha|onu|bunu|şunu|duvar kağıdı)\b", re.I)
 
 
 # Çizilen resimden hemen sonra: "kedi şapka taksın", "yanına köpek ekle", "yeniden yap".
@@ -154,7 +154,7 @@ DEGISTIR_DEGIL = re.compile(r"\b(?:alarm|hatırlat|sayaç|takvim|liste|ses|müzi
 
 
 AYNI = re.compile(r"\b(?:aynı|bu|o)\b", re.I)
-TARIF = {"type": "object", "properties": {"tarif": {"type": "string"}}, "required": ["tarif"]}
+TARIF = {"type": "object", "properties": {"english_description": {"type": "string"}}, "required": ["english_description"]}
 
 
 def degisiklik_mi(metin):
@@ -551,14 +551,14 @@ class Istek(BaseHTTPRequestHandler):
         """Ne çizileceği belliyse modele yalnızca tarifi yazdırır. eski: değiştirilecek resmin tarifi ya da boş."""
         tarif = istek
         if CIZER.durum()["hal"] == "hazir":
-            soru = f"Previous picture: {eski}\nChange wanted now: {istek}" if eski else istek
+            soru = f"Previous picture: {eski}\nChange wanted now: {istek}" if eski else f"Request in Turkish: {istek}"
             try:
                 with ollama_iste("/api/chat", {
                         "model": AYAR["model"], "stream": False, "think": False, "format": TARIF,
-                        "keep_alive": AYAR["bellekte_tut"], "options": AYAR["secenekler"] | {"num_predict": 400},
+                        "keep_alive": AYAR["bellekte_tut"], "options": AYAR["secenekler"] | {"num_predict": 400, "temperature": 0.4},
                         "messages": [{"role": "system", "content": AYAR["tarif_kural"]},
-                                     {"role": "user", "content": soru}]}, sure=300) as y:
-                    yazilan = json.loads(json.load(y)["message"]["content"])["tarif"]
+                                     {"role": "user", "content": soru + "\nWrite the description in English."}]}, sure=300) as y:
+                    yazilan = json.loads(json.load(y)["message"]["content"])["english_description"]
                 tarif = yazilan.strip() or istek
             except urllib.error.HTTPError as h:
                 return yolla({"error": h.read().decode(errors="replace")[:500]})
@@ -597,7 +597,7 @@ class Istek(BaseHTTPRequestHandler):
         except ValueError as h:
             return str(h)
         finally:
-            threading.Thread(target=modeli_isit, daemon=True).start()
+            threading.Thread(target=modeli_isit, name="isit", daemon=True).start()
         yolla({"olay": "resim", "ad": ad, "tarif": tarif})
         if sesli:
             araclar.baslat("xdg-open", str(araclar.resim_klasoru() / ad))
