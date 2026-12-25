@@ -3,6 +3,7 @@ package com.tini.ai
 import android.app.ActivityManager
 import android.app.DownloadManager
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.StatFs
 import kotlinx.coroutines.CoroutineScope
@@ -28,23 +29,40 @@ private const val SUPERTONIC = "$HF/csukuangfj2/sherpa-onnx-supertonic-3-tts-int
 /** Tini'nin düşünen modeli: kullanıcı telefonuna göre seçer. */
 enum class Zihinler(val ad: String, val aciklama: String, val dosya: ModelDosyasi, val rahatBellek: Long) {
     HIZLI(
-        "Hızlı", "Çoğu telefon için. 6 GB bellek önerilir.",
+        "Hızlı", "Çoğu telefon için. Güzel Türkçe konuşur, çabuk cevap verir. En az 6 GB bellek ister.",
+        ModelDosyasi(
+            "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
+            "$HF/unsloth/gemma-4-E2B-it-qat-GGUF/resolve/66a399f68ddd113b06dff02fca9523e55465d11d/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
+            2_620_370_976L, "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889",
+        ),
+        5_300_000_000L,
+    ),
+    ZEKI(
+        "Zeki", "Güçlü telefonlar için. Daha akıllı, biraz daha yavaş. En az 8 GB bellek ister, 12 GB'ta rahat eder.",
+        ModelDosyasi(
+            "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
+            "$HF/unsloth/gemma-4-E4B-it-qat-GGUF/resolve/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
+            4_215_695_776L, "df0fd4ee07072c607c29a0a1cb4f98918426cca12f45a2776bdd6ee6d09a4de3",
+        ),
+        7_200_000_000L,
+    ),
+    HAFIF(
+        "Hafif", "Belleği az telefonlar için. En küçüğü bu ama Türkçesi zayıf.",
         ModelDosyasi(
             "Qwen3.5-2B-Q4_K_M.gguf",
             "$HF/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf",
             1_280_835_840L, "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
         ),
-        5_300_000_000L,
+        3_300_000_000L,
     ),
-    ZEKI(
-        "Zeki", "Bilgisayardaki Tini'nin modeli. Daha iyi konuşur, daha yavaştır. 12 GB bellek önerilir.",
-        ModelDosyasi(
-            "Qwen3.5-4B-Q4_K_M.gguf",
-            "$HF/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf",
-            2_740_937_888L, "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
-        ),
-        10_500_000_000L,
-    ),
+    ;
+
+    companion object {
+        /** Önceki sürümün "Zeki"si: yenisi inene kadar kullanılır, sonra silinebilir. */
+        internal val ESKI = ModelDosyasi("Qwen3.5-4B-Q4_K_M.gguf", "", 2_740_937_888L, "")
+
+        fun uygun(toplamBellek: Long) = if (toplamBellek in 1 until 4_700_000_000L) HAFIF else HIZLI
+    }
 }
 
 /** Kulak (Whisper small) ve ses (Supertonic 3): bilgisayardaki Tini ile aynı modeller. */
@@ -64,7 +82,7 @@ object SesDosyalari {
 
 sealed interface ModelHali {
     data object Yok : ModelHali
-    data class Iniyor(val inen: Long, val toplam: Long, val bekliyor: Boolean) : ModelHali {
+    data class Iniyor(val inen: Long, val toplam: Long, /** Neden durduğu; iniyorsa boş. */ val bekleme: String = "") : ModelHali {
         val oran: Float get() = if (toplam > 0) (inen.toFloat() / toplam).coerceIn(0f, 1f) else 0f
     }
     data object Denetleniyor : ModelHali
@@ -87,15 +105,22 @@ class ModelDeposu(context: Context, private val kapsam: CoroutineScope, private 
     private val klasor: File? get() = app.getExternalFilesDir("modeller")
 
     fun yol(d: ModelDosyasi): File = File(klasor ?: app.filesDir, d.ad)
-    fun zihinYolu(): File = yol(ayarlar.simdi.zihin.dosya)
+    private val zihinDosyalari get() = Zihinler.entries.map { it.dosya } + Zihinler.ESKI
+    /** Seçilen zihin; o inene kadar telefonda duran başka bir zihin. Hiçbiri yoksa null. */
+    fun zihinYolu(): File? = (listOf(ayarlar.simdi.zihin.dosya) + zihinDosyalari).firstOrNull(::indiMi)?.let(::yol)
+    /** Tini şu an konuşabilir mi: bir zihni, kulağı ve sesi var. */
+    fun konusabilir(): Boolean = zihinYolu() != null && SesDosyalari.HEPSI.all(::indiMi)
     fun gerekenler(z: Zihinler = ayarlar.simdi.zihin): List<ModelDosyasi> = listOf(z.dosya) + SesDosyalari.HEPSI
     private fun indiMi(d: ModelDosyasi) = yol(d).let { it.isFile && it.length() == d.boy }
     fun eksikler(z: Zihinler = ayarlar.simdi.zihin) = gerekenler(z).filterNot(::indiMi)
 
-    val toplamBellek: Long by lazy {
-        val b = ActivityManager.MemoryInfo()
-        app.getSystemService(ActivityManager::class.java)?.getMemoryInfo(b)
-        b.totalMem
+    val toplamBellek: Long by lazy { toplamBellek(app) }
+
+    /** Bağlantı kotalı mı (mobil veri, kişisel erişim noktası). */
+    fun kotali(): Boolean = try {
+        app.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true
+    } catch (e: SecurityException) {
+        false
     }
 
     fun basla() {
@@ -108,7 +133,8 @@ class ModelDeposu(context: Context, private val kapsam: CoroutineScope, private 
         kayit.getLong(d.ad, -1).takeIf { it >= 0 }?.let { d to it }
     }.toMap()
 
-    fun indir() {
+    /** [kotaliDa]: mobil veriyle de insin; değilse Wi-Fi beklenir. */
+    fun indir(kotaliDa: Boolean = false) {
         val h = _hal.value
         if (h is ModelHali.Iniyor || h == ModelHali.Denetleniyor) return
         val k = klasor ?: return hata("Telefonun depolama alanına ulaşılamadı.")
@@ -124,23 +150,30 @@ class ModelDeposu(context: Context, private val kapsam: CoroutineScope, private 
         val e = kayit.edit()
         for (d in eksik) {
             if (kayit.getLong(d.ad, -1) >= 0) continue
-            parca(d).delete()
-            val istek = DownloadManager.Request(Uri.parse(d.adres))
-                .setTitle("Tini AI")
-                .setDescription(if (d.ad.endsWith(".gguf")) "Tini'nin zihni iniyor" else "Tini'nin kulağı ve sesi iniyor")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                .setDestinationUri(Uri.fromFile(parca(d)))
-                .setAllowedOverRoaming(false)
             try {
-                e.putLong(d.ad, indirici.enqueue(istek))
+                e.putLong(d.ad, sirala(d, kotaliDa))
             } catch (h2: RuntimeException) {
                 e.apply()
                 iptal()
                 return hata("İndirme başlatılamadı. Telefonda \"İndirme Yöneticisi\" uygulaması kapalı olabilir.")
             }
         }
-        e.apply()
+        e.putBoolean(KOTALI, kotaliDa).apply()
+        denemeler.clear()
         izle()
+    }
+
+    private fun sirala(d: ModelDosyasi, kotaliDa: Boolean): Long {
+        parca(d).delete()
+        return indirici.enqueue(
+            DownloadManager.Request(Uri.parse(d.adres))
+                .setTitle("Tini AI")
+                .setDescription(if (d.ad.endsWith(".gguf")) "Tini'nin zihni iniyor" else "Tini'nin kulağı ve sesi iniyor")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                .setDestinationUri(Uri.fromFile(parca(d)))
+                .setAllowedOverMetered(kotaliDa)
+                .setAllowedOverRoaming(false),
+        )
     }
 
     fun iptal() {
@@ -160,14 +193,17 @@ class ModelDeposu(context: Context, private val kapsam: CoroutineScope, private 
 
     /** Kullanılmayan zihni siler. */
     fun digerZihniSil() {
-        Zihinler.entries.filter { it != ayarlar.simdi.zihin }.forEach { yol(it.dosya).delete() }
+        if (indiMi(ayarlar.simdi.zihin.dosya)) digerleri().forEach { yol(it).delete() }
     }
 
-    fun digerZihinBoyu(): Long = Zihinler.entries.filter { it != ayarlar.simdi.zihin }.sumOf { yol(it.dosya).length() }
+    /** Silinebilecek zihinlerin yeri; seçilen henüz inmediyse 0, çünkü eskisi kullanılıyor. */
+    fun digerZihinBoyu(): Long = if (indiMi(ayarlar.simdi.zihin.dosya)) digerleri().sumOf { yol(it).length() } else 0
+
+    private fun digerleri() = zihinDosyalari.filter { it != ayarlar.simdi.zihin.dosya }
 
     fun hepsiniSil() {
         iptal()
-        (Zihinler.entries.map { it.dosya } + SesDosyalari.HEPSI).forEach { yol(it).delete() }
+        (zihinDosyalari + SesDosyalari.HEPSI).forEach { yol(it).delete() }
         _hal.value = ModelHali.Yok
     }
 
@@ -177,20 +213,45 @@ class ModelDeposu(context: Context, private val kapsam: CoroutineScope, private 
         _hal.value = ModelHali.Hata(metin)
     }
 
+    /** Bu indirişte her dosyanın kaç kez yeniden denendiği. */
+    private val denemeler = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /**
+     * İnişi izler. Bir dosya olmazsa ötekiler inmeyi sürdürür, olmayan biraz sonra kendiliğinden yeniden
+     * denenir; [DENEME] kez olmazsa söylenir ve "İndir" yalnızca kalanı indirir.
+     */
     private fun izle() {
         izleyen?.cancel()
         val hepsi = gerekenler()
         val toplam = hepsi.sumOf { it.boy }
-        _hal.value = ModelHali.Iniyor(hepsi.filter(::indiMi).sumOf { it.boy }, toplam, false)
+        _hal.value = ModelHali.Iniyor(hepsi.filter(::indiMi).sumOf { it.boy }, toplam)
         izleyen = kapsam.launch(Dispatchers.IO) {
+            val yeniden = HashMap<ModelDosyasi, Long>() // dosya -> ne zaman yeniden denenecek
+            var sorun = ""
+            fun olmadi(d: ModelDosyasi, metin: String) {
+                kayit.edit().remove(d.ad).apply()
+                sorun = metin
+                val n = (denemeler[d.ad] ?: 0) + 1
+                denemeler[d.ad] = n
+                if (n <= DENEME) yeniden[d] = System.nanoTime() + n * bekleNs
+            }
             while (isActive) {
+                for ((d, an) in yeniden.toMap()) if (System.nanoTime() >= an) {
+                    yeniden.remove(d)
+                    try {
+                        kayit.edit().putLong(d.ad, sirala(d, kayit.getBoolean(KOTALI, false))).apply()
+                    } catch (e: RuntimeException) {
+                        sorun = "İndirme yeniden başlatılamadı."
+                    }
+                }
                 val kalan = suren()
-                if (kalan.isEmpty()) {
-                    _hal.value = if (eksikler().isEmpty()) ModelHali.Hazir else ModelHali.Yok
+                if (kalan.isEmpty() && yeniden.isEmpty()) {
+                    _hal.value = if (eksikler().isEmpty()) ModelHali.Hazir else if (sorun.isEmpty()) ModelHali.Yok else ModelHali.Hata(sorun)
                     return@launch
                 }
                 var inen = hepsi.filter(::indiMi).sumOf { it.boy }
-                var bekleyen = 0
+                var suruyor = false
+                var bekleme = if (kalan.isEmpty()) "Bağlantı koptu, birazdan yeniden deneyeceğim" else ""
                 for ((d, no) in kalan) {
                     val s = sor(no)
                     when (s?.hal) {
@@ -198,42 +259,30 @@ class ModelDeposu(context: Context, private val kapsam: CoroutineScope, private 
                         DownloadManager.STATUS_SUCCESSFUL -> {
                             if (kalan.size == 1) _hal.value = ModelHali.Denetleniyor
                             val sonuc = yerlestir(d)
-                            kayit.edit().remove(d.ad).apply()
-                            indirici.remove(no) // Dosya taşındıktan sonra: remove() indirdiğini de siler.
-                            if (sonuc != null) {
-                                durdur(sonuc)
-                                return@launch
+                            if (sonuc == null) {
+                                kayit.edit().remove(d.ad).apply()
+                                inen += d.boy
+                            } else {
+                                olmadi(d, sonuc)
                             }
-                            inen += d.boy
+                            indirici.remove(no) // Dosya taşındıktan sonra: remove() indirdiğini de siler.
                         }
                         DownloadManager.STATUS_FAILED -> {
-                            kayit.edit().remove(d.ad).apply()
                             indirici.remove(no)
-                            durdur(sebep(s.neden))
-                            return@launch
+                            if (s.neden == DownloadManager.ERROR_INSUFFICIENT_SPACE) denemeler[d.ad] = DENEME // Yeniden denemek yer açmaz.
+                            olmadi(d, sebep(s.neden))
                         }
                         else -> {
                             inen += s.inen
-                            if (s.hal == DownloadManager.STATUS_PAUSED) bekleyen++
+                            if (s.hal != DownloadManager.STATUS_PAUSED) suruyor = true
+                            else bekleme = if (s.neden == DownloadManager.PAUSED_QUEUED_FOR_WIFI) "Wi-Fi bekleniyor" else "İnternet bekleniyor"
                         }
                     }
                 }
-                if (suren().isNotEmpty()) _hal.value = ModelHali.Iniyor(inen, toplam, bekleyen == suren().size)
+                if (suren().isNotEmpty() || yeniden.isNotEmpty()) _hal.value = ModelHali.Iniyor(inen, toplam, if (suruyor) "" else bekleme)
                 delay(700)
             }
         }
-    }
-
-    /** Bir dosya olmadıysa ötekiler inmeye devam etsin istemeyiz; inenler durur, "yeniden dene" kalanı indirir. */
-    private fun durdur(metin: String) {
-        val e = kayit.edit()
-        for ((d, no) in suren()) {
-            indirici.remove(no)
-            parca(d).delete()
-            e.remove(d.ad)
-        }
-        e.apply()
-        hata(metin)
     }
 
     /** Biten dosyayı denetleyip yerine koyar; olmadıysa nedenini döner. */
@@ -272,6 +321,16 @@ class ModelDeposu(context: Context, private val kapsam: CoroutineScope, private 
 
     companion object {
         private const val PAY = 300L * 1024 * 1024
+        private const val DENEME = 4
+        /** Yeniden denemeden önceki bekleme; denemelerde kısaltılır. */
+        internal var bekleNs = 8_000_000_000L
+        private const val KOTALI = "kotaliDa"
+
+        fun toplamBellek(c: Context): Long {
+            val b = ActivityManager.MemoryInfo()
+            c.getSystemService(ActivityManager::class.java)?.getMemoryInfo(b)
+            return b.totalMem
+        }
 
         fun gb(b: Long): String = String.format(TR, "%.1f GB", b / 1e9)
 

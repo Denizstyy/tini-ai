@@ -12,7 +12,7 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /** Where a running model answers: an OpenAI-style chat API on this phone only. */
-data class MotorAdresi(val baseUrl: String, val apiKey: String)
+data class MotorAdresi(val baseUrl: String, val apiKey: String, /** Çalışan model dosyasının adı. */ val model: String = "")
 
 class MotorHatasi(message: String) : Exception(message)
 
@@ -84,7 +84,7 @@ class Motor(
         }
         process = p
         model = modelFile
-        val ep = MotorAdresi("http://127.0.0.1:$port", key)
+        val ep = MotorAdresi("http://127.0.0.1:$port", key, modelFile.name)
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(START_TIMEOUT_S)
         while (true) {
             if (!p.isAlive) {
@@ -184,7 +184,7 @@ class Motor(
             "failed to allocate" in tail || "out of memory" in tail.lowercase() || "bad_alloc" in tail ->
                 "Telefonda model için yeterli bellek yok. Diğer uygulamaları kapatıp yeniden dene."
             "failed to load model" in tail || "gguf" in tail.lowercase() && "error" in tail.lowercase() ->
-                "Model dosyası okunamadı. Ayarlardan modeli silip yeniden indir."
+                "Model dosyası okunamadı. Ayarlar'dan inen dosyaları silip yeniden indir."
             else -> "Tini'nin motoru beklenmedik biçimde kapandı."
         }
     }

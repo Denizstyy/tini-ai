@@ -66,18 +66,99 @@ class EkranTest {
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun bos_sohbet() = ekran("2-bos") { modeller(); app.ayarlar.degistir { it.copy(kurulduMu = true, isim = "Deniz") } }
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun sohbet() = ekran("3-sohbet") { sohbetli() }
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-night-420dpi") fun sohbet_gece() = ekran("4-sohbet-gece") { sohbetli() }
-    @Test @Config(sdk = [35], qualifiers = "w411dp-h2400dp-420dpi") fun ayarlar() {
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h2900dp-420dpi") fun ayarlar() {
         modeller()
         app.ayarlar.degistir { it.copy(kurulduMu = true, isim = "Deniz", sehir = "Bandırma") }
-        ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java).putExtra("nere", "ayarlar")).use { s -> bekle(); s.onActivity { cek(it.window.decorView, "5-ayarlar", 1080, 6000) } }
+        app.hatirlaticilar.ekle(java.time.LocalDateTime.now().plusDays(1).withHour(9).withMinute(0), "ilacımı almayı")
+        app.notlar.yaz(listOf("süt alınacak")); app.hafiza.yaz(listOf("kahveyi şekersiz severim"))
+        ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java).putExtra("nere", "ayarlar")).use { s -> bekle(); s.onActivity { cek(it.window.decorView, "5-ayarlar", 1080, 7600) } }
     }
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun eski_zihinle_konusur_yenisini_onerir() = ekran("10-yeni-zihin") {
+        // 1.0'dan güncellenen telefon: eski model duruyor, yenisi henüz inmedi.
+        modeller()
+        app.modeller.yol(Zihinler.HIZLI.dosya).renameTo(app.modeller.yol(Zihinler.HAFIF.dosya))
+        java.io.RandomAccessFile(app.modeller.yol(Zihinler.HAFIF.dosya), "rw").use { it.setLength(Zihinler.HAFIF.dosya.boy) }
+        app.ayarlar.degistir { it.copy(kurulduMu = true, isim = "Deniz") }
+        app.modeller.basla()
+        assertEquals(ModelHali.Yok, app.modeller.hal.value)
+        assertTrue(app.modeller.konusabilir())
+        assertEquals(Zihinler.HAFIF.dosya.ad, app.modeller.zihinYolu()!!.name)
+        assertEquals(0L, app.modeller.digerZihinBoyu())
+    }
+
+    @Test @Config(sdk = [26, 33, 35]) fun hatirlatici_calar_ertelenir_yeniden_kurulur() {
+        val saatler = shadowOf(app.getSystemService(android.app.AlarmManager::class.java))
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val d = app.hatirlaticilar
+        assertTrue(d.ekle(java.time.LocalDateTime.now().minusSeconds(1), "ilacımı"))
+        assertTrue(d.ekle(java.time.LocalDateTime.now().plusDays(1), "faturayı"))
+        assertEquals(2, saatler.scheduledAlarms.size)
+        assertEquals(2, HatirlaticiDeposu(app).hepsi().size) // Dosyadan okunur.
+        HatirlaticiAlici().onReceive(app, Intent(HatirlaticiAlici.CAL)); bekle(10)
+        val b = shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications.single()
+        assertEquals("Ilacımı".length, b.extras.getString("android.title")!!.length)
+        assertEquals(1, b.actions.size)
+        assertEquals("Hatırlatayım: ilacımı.", app.sohbet.mesajlar.value.last().metin)
+        assertEquals(listOf("faturayı"), d.hepsi().map { it.metin })
+        HatirlaticiAlici().onReceive(app, Intent(HatirlaticiAlici.ERTELE).putExtra("no", 1).putExtra("metin", "ilacımı"))
+        assertEquals(listOf("ilacımı", "faturayı"), d.hepsi().map { it.metin })
+        for (a in saatler.scheduledAlarms.toList()) a.operation?.let { app.getSystemService(android.app.AlarmManager::class.java).cancel(it) }
+        HatirlaticiAlici().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals(2, saatler.scheduledAlarms.size)
+        d.hepsi().forEach { d.sil(it.no) }
+        assertEquals(0, saatler.scheduledAlarms.size)
+    }
+
+    @Test @Config(sdk = [34]) fun mikrofonsuz_maskot_uygulamayi_acar() {
+        ShadowSettings.setCanDrawOverlays(true)
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        app.ayarlar.degistir { it.copy(ekranda = true) }
+        // Telefon açılınca başlar: Android mikrofonu vermez.
+        HatirlaticiAlici().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        val i = shadowOf(app).nextStartedService
+        assertEquals(MaskotServisi::class.java.name, i.component!!.className)
+        val k = Robolectric.buildService(MaskotServisi::class.java, i).create().startCommand(0, 1)
+        bekle(10)
+        org.robolectric.util.ReflectionHelpers.getField<MaskotGorunumu>(k.get(), "maskot").performClick()
+        assertEquals("konus", shadowOf(app).nextStartedActivity.getStringExtra("nere"))
+        assertEquals(Hal.BOS, app.sohbet.durum.value.hal)
+        k.destroy()
+    }
+
+    @Test @Config(sdk = [35]) fun bozulan_indirme_yalniz_kendini_yeniler() {
+        val y = app.getSystemService(android.app.DownloadManager::class.java)
+        val s = shadowOf(y)
+        ModelDeposu.bekleNs = 300_000_000
+        org.robolectric.shadows.ShadowStatFs.registerStats(app.getExternalFilesDir("modeller")!!.path, 10_000_000, 9_000_000, 9_000_000)
+        app.modeller.indir()
+        assertTrue(app.modeller.hal.value.toString(), app.modeller.hal.value is ModelHali.Iniyor)
+        assertEquals(11, s.requestCount)
+        fun istek(no: Long) = shadowOf(s.getRequest(no))
+        for (n in 0L..10L) istek(n).setStatus(android.app.DownloadManager.STATUS_RUNNING)
+        istek(3).setStatus(android.app.DownloadManager.STATUS_FAILED)
+        val son = System.nanoTime() + 8_000_000_000
+        while (System.nanoTime() < son && (0L..40L).none { it > 10 && s.getRequest(it) != null }) bekle(5)
+        assertEquals("ötekiler durmaz, bozulan yeniden sıraya girer", 11, s.requestCount)
+        assertTrue(s.getRequest(3) == null && s.getRequest(11) != null && s.getRequest(2) != null)
+        assertTrue(app.modeller.hal.value.toString(), app.modeller.hal.value is ModelHali.Iniyor)
+        app.modeller.iptal()
+        assertEquals(0, s.requestCount)
+        assertEquals(ModelHali.Yok, app.modeller.hal.value)
+    }
+
+    @Test @Config(sdk = [35]) fun sinama_modelsiz_de_cokmez() {
+        val l = ArrayList<String>()
+        app.sinama().calistir { l += it }
+        assertTrue("$l", l.any { it == "Zihin: inmemiş" } && l.any { it.startsWith("Ses: OLMADI") } && l.last() == "Bitti.")
+    }
+
     @Test @Config(sdk = [26]) fun eski_android() = ekran("6-android8")
 
     @Test @Config(sdk = [26, 30, 34, 35], qualifiers = "w411dp-h891dp-420dpi") fun maskot_gezer_dinler_menusu_acilir() {
         ShadowSettings.setCanDrawOverlays(true)
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
         app.ayarlar.degistir { it.copy(ekranda = true) }
-        val k = Robolectric.buildService(MaskotServisi::class.java, Intent(app, MaskotServisi::class.java)).create().startCommand(0, 1)
+        val k = Robolectric.buildService(MaskotServisi::class.java, Intent(app, MaskotServisi::class.java).putExtra("onde", true)).create().startCommand(0, 1)
         bekle(60)
         val pencereler = org.robolectric.util.ReflectionHelpers.getField<Any>(k.get(), "pencereler")
         assertTrue(pencereler is android.view.WindowManager)
@@ -105,6 +186,8 @@ class EkranTest {
         assertEquals(3, bildirim.actions.size)
         k.get().onStartCommand(Intent(app, MaskotServisi::class.java).setAction("gizle"), 0, 2); bekle(4)
         assertTrue(!alan<Boolean>("eklendi"))
+        app.gizli.value = false; bekle(4)
+        assertTrue("ekrana gel", alan<Boolean>("eklendi"))
         k.get().onStartCommand(Intent(app, MaskotServisi::class.java).setAction("kapat"), 0, 3); bekle(4)
         assertTrue(!app.ayarlar.simdi.ekranda && shadowOf(k.get()).isStoppedBySelf)
         k.destroy()

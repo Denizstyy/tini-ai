@@ -35,12 +35,27 @@ Küçük bir model kullandığı için yanlış bilgi verebilir.
 
 Tini'nin telefonda tek başına çalışan hâli `android/` klasöründe. Bilgisayar gerekmez; zihni, kulağı ve sesi telefonun içindedir.
 
-**[Tini AI 1.0.0 APK'sını indir](apk/Tini-AI-1.0.0.apk)**, aç ve kur. Android "bilinmeyen kaynak" izni isterse ver.
+**[Tini AI 1.1.0 APK'sını indir](apk/Tini-AI-1.1.0.apk)**, aç ve kur. Android "bilinmeyen kaynak" izni isterse ver. Eskisinin üstüne kurulur; sohbetin ve ayarların kalır.
 
 - Ekranda, diğer uygulamaların üstünde dolaşır. **Dokun:** konuş ya da sustur. **Sürükle:** taşı. **Basılı tut:** menü.
 - Uygulamayı açınca sohbet ekranı gelir: yaz ya da mikrofona dokun. Sesli konuşmalar da burada görünür.
-- Yapabildikleri: uygulama, site ve YouTube açmak, alarm ve sayaç kurmak, hava durumu, internette arama, harita, müzik ve ses, fener, pil durumu, hesap, not, rehberden numara açmak (aramayı sen başlatırsın).
-- Android 8 ve üstü, 64 bit ARM işlemci ister. İlk açılışta yaklaşık 1,8 GB iner (Zeki zihinle 3,3 GB). En az 6 GB bellek önerilir.
+- Yapabildikleri:
+  - uygulama, site ve YouTube açmak; harita; müzik, ses ve fener; pil durumu; hesap
+  - alarm ("hafta içi her sabah yediye alarm kur"), sayaç ve hatırlatıcı ("yarın dokuzda ilacımı hatırlat")
+  - hava durumu, döviz, internette arama, Vikipedi'den bilgi
+  - rehberden arama, SMS ve WhatsApp mesajı hazırlamak (arama ve gönderme tuşuna sen basarsın)
+  - not almak, söylediğini aklında tutmak ("şunu unutma: kahveyi şekersiz severim"), fıkra ve bilmece
+- "Neler yapabilirsin?" diye sor, kendisi anlatır. "Gizlen", "dolaşma", "daha yavaş konuş" gibi sözlerle onu da yönetirsin.
+- Hızlı ayarlara "Tini ile konuş" kutusu eklenebilir; telefon ayarlarından dijital asistan olarak da seçilebilir.
+- Android 8 ve üstü, 64 bit ARM işlemci ister. Üç zihinden birini seçersin, ilk açılışta iner:
+
+| Zihin | İndirme | Bellek | Kime göre |
+| --- | --- | --- | --- |
+| Hızlı (Gemma 4 E2B) | 3,1 GB | en az 6 GB | çoğu telefon için |
+| Zeki (Gemma 4 E4B) | 4,7 GB | en az 8 GB | daha akıllı, biraz yavaş |
+| Hafif (Qwen3.5 2B) | 1,8 GB | en az 4 GB | Türkçesi zayıf |
+
+- Bir sorun olursa Ayarlar'daki "Tini'yi sına" neyin çalışmadığını söyler.
 - Bilgisayardaki komut çalıştırma, dosya, Discord, Launcher ve API özellikleri telefonda yoktur.
 
 APK'yı kendin üretmek için Android SDK, NDK 29.0.14206865 ve CMake 3.31.6 gerekir:
@@ -67,7 +82,7 @@ OpenAI kütüphaneleri de çalışır: adres olarak `http://127.0.0.1:3939/v1`, 
 
 ## Gizlilik
 
-Konuşmaların bilgisayarında ya da telefonunda kalır. İnternet araması DuckDuckGo'ya, hava durumu sorgusu Open-Meteo'ya gider.
+Konuşmaların bilgisayarında ya da telefonunda kalır. İnternet araması DuckDuckGo'ya, hava durumu sorgusu Open-Meteo'ya gider. Telefonda döviz sorusu Frankfurter'a (Avrupa Merkez Bankası kurları), "nedir, kimdir" gibi bilgi soruları Vikipedi'ye gider; Ayarlar'dan hepsi kapatılabilir.
 
 ## Ayarlar
 
@@ -79,4 +94,4 @@ Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üret
 
 ## Kullanılanlar
 
-[Ollama](https://ollama.com), [Qwen 3.5](https://ollama.com/library/qwen3.5), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Supertonic](https://github.com/supertone-inc/supertonic), [Open-Meteo](https://open-meteo.com). Android'de: [llama.cpp](https://github.com/ggml-org/llama.cpp), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Whisper](https://github.com/openai/whisper), [Silero VAD](https://github.com/snakers4/silero-vad). Bunlar kurulumda kendi kaynaklarından iner ve kendi lisanslarına bağlıdır.
+[Ollama](https://ollama.com), [Qwen 3.5](https://ollama.com/library/qwen3.5), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Supertonic](https://github.com/supertone-inc/supertonic), [Open-Meteo](https://open-meteo.com). Android'de: [Gemma 4](https://huggingface.co/google/gemma-4-E2B-it) ([unsloth](https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF) paketi), [llama.cpp](https://github.com/ggml-org/llama.cpp), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Whisper](https://github.com/openai/whisper), [Silero VAD](https://github.com/snakers4/silero-vad). Bunlar kurulumda kendi kaynaklarından iner ve kendi lisanslarına bağlıdır.

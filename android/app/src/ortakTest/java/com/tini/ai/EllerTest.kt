@@ -1,0 +1,197 @@
+package com.tini.ai
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDateTime
+import kotlin.random.Random
+
+class SahteTelefon : Telefon {
+    val olan = ArrayList<String>()
+    var kisiler: List<Kisi>? = listOf(Kisi("Annem", "111"), Kisi("Ahmet Yılmaz", "222"), Kisi("Ahmet Kaya", "333"), Kisi("Can", "444"))
+    override fun uygulamalar() = listOf(
+        "WhatsApp", "YouTube", "Kamera", "Ayarlar", "Spotify", "Google Haritalar", "Chrome", "Saat", "X", "Galeri", "Instagram", "Hesap Makinesi", "Telefon", "Müzik",
+    ).map { Uygulama(it, it) }
+    override fun ac(uygulama: Uygulama): Boolean = olan.add("ac:${uygulama.ad}")
+    override fun adresAc(adres: String): Boolean = olan.add("adres:$adres")
+    override fun alarmKur(saat: Int, dakika: Int, gunler: List<DayOfWeek>): Boolean = olan.add("alarm:$saat:$dakika" + if (gunler.isEmpty()) "" else ":" + gunler.joinToString("") { "${it.value}" })
+    override fun alarmlar(): Boolean = olan.add("alarmlar")
+    override fun mesajYaz(numara: String, metin: String, whatsapp: Boolean): Boolean = olan.add("${if (whatsapp) "whatsapp" else "sms"}:$numara:$metin")
+    override fun ayarSayfasi(sayfa: AyarSayfasi): Boolean = olan.add("ayar:$sayfa")
+    override fun anaEkran(): Boolean = olan.add("anaekran")
+    override fun maskot(gez: Boolean): Boolean = olan.add("maskot:$gez")
+    override fun sayacKur(saniye: Int, not: String): Boolean = olan.add("sayac:$saniye:$not")
+    override fun fener(acik: Boolean): Boolean = olan.add("fener:$acik")
+    override var ses: Int = 50
+    override fun medya(tus: Tus) { olan.add("medya:$tus") }
+    override fun durum() = "Pil yüzde 80."
+    override fun rehber(ad: String) = kisiler?.filter { " ${sade(it.ad)} ".contains(" ${sade(ad)} ") }
+    override fun numaraCevir(numara: String): Boolean = olan.add("ara:$numara")
+}
+
+class BellekNot : Notlar {
+    var l = emptyList<String>()
+    override fun oku() = l
+    override fun yaz(notlar: List<String>) { l = notlar }
+}
+
+class BellekHatirlatici : Hatirlaticilar {
+    val l = ArrayList<Hatirlatma>()
+    var izin = true
+    override fun hepsi() = l.toList()
+    override fun ekle(zaman: LocalDateTime, metin: String): Boolean { l += Hatirlatma((l.maxOfOrNull { it.no } ?: 0) + 1, zaman, metin); return izin }
+    override fun sil(no: Int) { l.removeAll { it.no == no } }
+}
+
+class EllerTest {
+    private val t = SahteTelefon()
+    private val n = BellekNot()
+    private val hafiza = BellekNot()
+    private val h = BellekHatirlatici()
+    private var ayar = Ayar()
+    private var saat = LocalDateTime.of(2026, 12, 24, 15, 5) // Perşembe
+    private val yok = "http://127.0.0.1:1"
+    private val eller = Eller(t, Internet(yok, yok, yok, yok, yok), n, hafiza, h, { ayar }, { f -> ayar = f(ayar) }, { "Son sözüm." }, Eglence(Random(1))) { saat }
+
+    /** Hatırlatıcı kurar mı: zamanı ve sözü. */
+    private fun kurar(soz: String, zaman: String, metin: String) {
+        h.l.clear()
+        val c = eller.yap(soz)
+        assertEquals("$soz -> $c", listOf("$zaman $metin"), h.l.map { "${it.zaman} ${it.metin}" })
+    }
+    private fun olur(soz: String, is_: String) {
+        t.olan.clear()
+        val c = eller.yap(soz)
+        assertEquals("$soz -> $c", listOf(is_), t.olan)
+    }
+    private fun der(soz: String, metin: String) {
+        t.olan.clear()
+        val c = (eller.yap(soz) as? ElSonucu.Cevap)?.metin
+        assertTrue("$soz -> $c", c?.contains(metin) == true)
+    }
+
+    @Test fun uygulama_acar() {
+        olur("WhatsApp'ı aç", "ac:WhatsApp"); olur("Kamerayı aç.", "ac:Kamera"); olur("Tini, lütfen YouTube'u açar mısın?", "ac:YouTube")
+        olur("müziği aç", "ac:Müzik"); olur("whatsapp aç", "ac:WhatsApp"); olur("ayarları aç", "ac:Ayarlar"); olur("Haritayı aç", "ac:Google Haritalar")
+        olur("Spotify uygulamasını aç", "ac:Spotify"); olur("hesap makinesini aç", "ac:Hesap Makinesi"); olur("Twitter'ı aç", "ac:X")
+        olur("instagrama gir", "ac:Instagram"); olur("Tarayıcıyı aç", "ac:Chrome"); olur("galeriyi açsana", "ac:Galeri"); olur("Telefonu aç", "ac:Telefon")
+        der("Whatsap'ı aç", "WhatsApp açıldı"); der("Netflix'i aç", "uygulama yok"); der("Instagrm'ı aç", "Instagram?")
+        assertNull(eller.yap("ışığı aç")); assertNull(eller.yap("sana bir sır vereyim mi")); assertNull(eller.yap("yeni bir konu aç"))
+    }
+
+    @Test fun site_arama_harita() {
+        olur("trendyol.com'u aç", "adres:https://trendyol.com"); olur("wikipedia.org aç", "adres:https://wikipedia.org")
+        olur("YouTube'da Barış Manço aç", "adres:https://www.youtube.com/results?search_query=Bar%C4%B1%C5%9F+Man%C3%A7o")
+        olur("Tarkan şarkısı çal", "adres:https://www.youtube.com/results?search_query=Tarkan+%C5%9Fark%C4%B1lar%C4%B1")
+        olur("Google'da kedi maması aç", "adres:https://www.google.com/search?q=kedi+mamasi")
+        olur("Taksim'e nasıl giderim", "adres:https://www.google.com/maps/dir/?api=1&destination=Taksim")
+        olur("Bandırma'ya yol tarifi ver", "adres:https://www.google.com/maps/dir/?api=1&destination=Band%C4%B1rma")
+    }
+
+    @Test fun alarm_ve_sayac() {
+        olur("Yediye alarm kur", "alarm:7:0"); olur("sabah yedi buçuğa alarm kur", "alarm:7:30"); olur("akşam 8'e alarm kur", "alarm:20:0")
+        olur("Alarmı 06:45'e kur", "alarm:6:45"); olur("beni yarın sekize çeyrek kala uyandır", "alarm:7:45"); olur("dokuzu yirmi geçe alarm kur", "alarm:9:20")
+        olur("On buçuğa alarm kurar mısın", "alarm:10:30"); olur("gece on bire alarm kur", "alarm:23:0"); olur("saat ona alarm kur", "alarm:10:0")
+        olur("20 dakika sonraya alarm kur", "alarm:15:25"); olur("bire çeyrek kala alarm kur", "alarm:0:45"); olur("7.15'e alarm kur", "alarm:7:15")
+        olur("Yarın sabah 7.30'u alan kurarmısın?", "alarm:7:30"); olur("Yarın sabah 7.30 ağlarım kurar mısın?", "alarm:7:30"); assertNull(eller.yap("Bana bir cümle kur"))
+        der("alarm kur", "Saat kaça"); olur("yedi buçuğa", "alarm:7:30"); der("alarm kur", "Saat kaça"); olur("sekize", "alarm:8:0")
+        olur("10 dakika sonra haber ver", "sayac:600:Tini"); olur("yarım saatlik sayaç kur", "sayac:1800:Tini")
+        olur("1 saat 20 dakika zamanlayıcı kur", "sayac:4800:Tini"); olur("bir buçuk dakika say", "sayac:90:Tini"); der("zamanlayıcı kur", "Kaç dakika"); olur("beş", "sayac:300:Tini"); der("sayaç kur", "Kaç dakika"); olur("on beş dakika", "sayac:900:Tini")
+    }
+
+    @Test fun telefon_isleri() {
+        olur("Feneri aç", "fener:true"); olur("el fenerini kapat", "fener:false")
+        olur("müziği durdur", "medya:DURAKLAT"); olur("sonraki şarkı", "medya:SONRAKI"); olur("önceki şarkıya dön", "medya:ONCEKI"); olur("müziği devam ettir", "medya:OYNAT")
+        der("sesi aç", "yüzde 70"); der("sesi yüzde otuz yap", "yüzde 30"); der("Sesi kıs", "yüzde 10"); der("sesi kapat", "kapattım"); der("sesi sonuna kadar aç", "yüzde 100")
+        der("şarjım ne kadar", "80"); der("pil kaç", "80"); der("telefonda ne kadar yer kaldı", "80")
+        olur("Annemi ara", "ara:111"); olur("Can'ı ara", "ara:444"); olur("Ahmet Kaya'yı arar mısın?", "ara:333"); der("Ahmet'i ara", "Hangisi"); olur("Kaya", "ara:333"); der("Ahmet'i ara", "Hangisi"); olur("ilki", "ara:222"); der("Ahmet'i ara", "Hangisi"); der("vazgeç", "vazgeçtim"); der("Zeynep'i ara", "bulamadım")
+        olur("0532 123 45 67'yi ara", "ara:05321234567")
+        t.kisiler = null; der("annemi ara", "izni")
+        der("anneme mesaj at", "izni")
+    }
+
+    @Test fun alarm_gunleri() {
+        olur("her gün yediye alarm kur", "alarm:7:0:1234567"); olur("hafta içi her sabah 6.30'a alarm kur", "alarm:6:30:12345"); olur("her pazartesi sekize alarm kur", "alarm:8:0:1")
+        // Saat uygulaması bugün çalardı: yarın akşam için Tini hatırlatır.
+        h.l.clear(); t.olan.clear(); der("yarın akşam 8'e alarm kur", "hatırlatıcı"); assertEquals("2026-12-25T20:00", h.l.single().zaman.toString()); assertTrue(t.olan.isEmpty())
+        h.l.clear(); der("cumartesi dokuza alarm kur", "cumartesi günü saat 9.00"); assertEquals("2026-12-26T09:00", h.l.single().zaman.toString())
+        olur("yarın sabah dokuza alarm kur", "alarm:9:0"); olur("alarmı kapat", "alarmlar"); olur("alarmlarımı göster", "alarmlar")
+    }
+
+    @Test fun hatirlatici() {
+        kurar("Yarın dokuzda ilacımı hatırlat", "2026-12-25T09:00", "ilacımı"); kurar("on dakika sonra çayı hatırlat", "2026-12-24T15:15", "çayı")
+        kurar("Akşam sekizde annemi aramamı hatırlat", "2026-12-24T20:00", "annemi aramamı"); kurar("Bana yarın sabah 7.30'da toplantıyı hatırlatır mısın?", "2026-12-25T07:30", "toplantıyı")
+        kurar("Cuma günü saat onda faturayı ödemeyi hatırlat", "2026-12-25T10:00", "faturayı ödemeyi"); kurar("15 Ocak'ta doğum gününü hatırlat", "2027-01-15T09:00", "doğum gününü")
+        kurar("beşte marketi hatırlat", "2026-12-24T17:00", "marketi"); kurar("yarım saat sonra fırını kapatmamı hatırlat", "2026-12-24T15:35", "fırını kapatmamı")
+        kurar("iki ekmek almayı yarın hatırlat", "2026-12-25T09:00", "iki ekmek almayı"); kurar("haftaya salı üçte dişçiyi hatırlat", "2026-12-29T03:00", "dişçiyi")
+        kurar("Bir saat sonra bana su içmemi hatırlat", "2026-12-24T16:05", "su içmemi"); kurar("gece on birde kapıyı kilitlemeyi hatırlat", "2026-12-24T23:00", "kapıyı kilitlemeyi")
+        h.l.clear(); der("çöpü atmamı hatırlat", "Ne zaman"); der("yarın akşam yedide", "yarın saat 19.00"); assertEquals("çöpü atmamı", h.l.single().metin)
+        der("hatırlatıcılarım neler", "yarın saat 19.00, çöpü atmamı"); der("hatırlatıcıları sil", "sildim"); assertTrue(h.l.isEmpty()); der("hatırlatıcılarım neler", "yok")
+        h.izin = false; der("yarın dokuzda ilacımı hatırlat", "bildirim iznim yok"); der("bugün sabah dokuzda ilacımı hatırlat", "geçti")
+        assertNull(eller.yap("bu şarkı bana seni hatırlatıyor"))
+    }
+
+    @Test fun mesaj_ve_ayarlar() {
+        olur("anneme mesaj at geç kalacağım", "sms:111:geç kalacağım"); olur("Can'a WhatsApp'tan mesaj gönder: yoldayım", "whatsapp:444:yoldayım")
+        der("Can'a mesaj yaz", "ne yazayım"); olur("Akşama gel, yemek var.", "sms:444:Akşama gel, yemek var.")
+        t.olan.clear(); der("Ahmet'e mesaj at selam", "Hangisi"); der("Yılmaz olan", "hazırladım"); assertEquals(listOf("sms:222:selam"), t.olan)
+        der("Zeynep'e mesaj at", "bulamadım"); der("Ali'ye mail gönder", "gönderemiyorum")
+        olur("Wifi'yi kapat", "ayar:WIFI"); olur("bluetooth'u aç", "ayar:BLUETOOTH"); olur("uçak modunu aç", "ayar:UCAK"); olur("mobil veriyi kapat", "ayar:MOBIL_VERI"); olur("telefonu sessize al", "ayar:SES"); olur("parlaklığı artır", "ayar:EKRAN")
+        olur("YouTube'u kapat", "anaekran"); olur("ana ekrana dön", "anaekran")
+    }
+
+    @Test fun ikisi_birden() {
+        t.olan.clear(); t.ses = 50; der("Feneri aç ve sesi yüzde otuz yap", "yüzde 30"); assertEquals(listOf("fener:true"), t.olan)
+        t.olan.clear(); der("müziği durdur, feneri kapat", "eneri"); assertEquals(listOf("medya:DURAKLAT", "fener:false"), t.olan)
+        assertNull(eller.yap("Ali ve Ayşe geldi")); olur("feneri aç", "fener:true")
+    }
+
+    @Test fun tini_kendisi() {
+        der("Neler yapabilirsin?", "Alarm"); der("sen ne yapabiliyorsun", "Alarm"); der("yardım", "Alarm"); der("tekrar et", "Son sözüm"); der("ne dedin", "Son sözüm")
+        der("Bana Deniz de", "Deniz"); assertEquals("Deniz", ayar.isim); der("adım ne", "Deniz"); der("benim adım Ayşe Nur", "Ayşe Nur"); assertEquals("Ayşe Nur", ayar.isim)
+        der("dolaşma", "duruyorum"); assertEquals(false, ayar.dolas); der("dolaş", "gezinti"); assertEquals(true, ayar.dolas); der("büyü", "büyük"); assertEquals(Boy.BUYUK, ayar.boy); der("büyü", "Daha fazla")
+        der("daha hızlı konuş", "Böyle"); assertEquals(1.2f, ayar.hiz, .001f); der("erkek sesiyle konuş", "sesle"); assertEquals(5, ayar.ses); der("sesini değiştir", "Erkek 2"); assertEquals(6, ayar.ses)
+        olur("gizlen", "maskot:false"); olur("ekrana gel", "maskot:true")
+        der("Şunu unutma: kahveyi şekersiz severim", "unutmam"); assertEquals(listOf("kahveyi şekersiz severim"), hafiza.l); der("Kedimin adı Pamuk, aklında tut", "unutmam"); assertEquals(2, hafiza.l.size)
+        der("hakkımda ne biliyorsun", "Pamuk"); der("hafızanı sil", "sildim"); assertTrue(hafiza.l.isEmpty())
+        der("bana bir fıkra anlat", ""); der("Bir fıkra daha", ""); der("yazı tura at", "geldi"); der("zar at", "geldi"); der("1 ile 10 arasında sayı tut", ".")
+        val (soru, yanit) = Eglence(Random(1)).also { it.fikra() }.bilmece(); der("bilmece sor", soru.take(10)); der("bence $yanit", "Bildin"); der("bir bilmece sor", "nedir"); der("bilmiyorum", "Cevap"); der("bilmece sor", "nedir"); olur("feneri aç", "fener:true")
+    }
+
+    @Test fun yarim_kalan_soru_unutulur() {
+        der("alarm kur", "Saat kaça"); saat = saat.plusMinutes(10); assertNull(eller.yap("on ikiye"))
+        der("not al", "Ne yazayım"); der("ekmek alınacak", "Not aldım"); assertEquals(listOf("ekmek alınacak"), n.l)
+        der("Instagrm'ı aç", "Instagram?"); olur("evet", "ac:Instagram"); der("Instagrm'ı aç", "Instagram?"); olur("Kamerayı aç", "ac:Kamera")
+        assertNull(eller.yap("evet"))
+    }
+
+    @Test fun zaman_sozleri() {
+        val b = saat.toLocalDate()
+        for ((s, g) in listOf("yarin" to "2026-12-25", "obur gun" to "2026-12-26", "pazartesi" to "2026-12-28", "haftaya pazartesi" to "2026-12-28", "haftaya cuma" to "2027-01-01", "3 gun sonra" to "2026-12-27", "2 mart" to "2027-03-02", "hafta sonu" to "2026-12-26"))
+            assertEquals(s, g, Zaman.gunBul(s, b).toString())
+        assertNull(Zaman.gunBul("nasilsin", b)); assertNull(Zaman.gunBul("30 subat", b))
+        assertEquals("9.20", Zaman.saatBul("9 u 20 gece")!!.yazi); assertEquals("14.00", Zaman.saatBul("ogleden sonra 2 de")!!.yazi); assertNull(Zaman.saatBul("2 ekmek", kesin = true))
+    }
+
+    @Test fun saat_hesap_not() {
+        der("Saat kaç?", "15.05"); der("bugün günlerden ne", "24 Aralık 2026, Perşembe"); der("yarın günlerden ne", "Cuma"); der("10 gün sonra ayın kaçı", "3 Ocak")
+        der("12 kere 12 kaç eder", "144"); der("Yirmi beş artı on yedi kaç?", "42"); der("100 bölü 8", "12,5"); der("(2+3)*4", "20"); der("200'ün yüzde 15'i kaç", "30"); der("5 bölü 0", "bölünmez")
+        der("yedi çarpı sekiz", "56"); der("bir artı bir kaç eder", "2")
+        der("not al: yarın süt alınacak", "Not aldım"); assertEquals(listOf("yarın süt alınacak"), n.l); der("notlarımı oku", "süt"); der("notlarımı sil", "sildim"); assertEquals(emptyList<String>(), n.l)
+        der("kendimi öldürmek istiyorum", "112")
+    }
+
+    @Test fun hava_ve_internet() {
+        der("hava nasıl", "Hangi şehirdesin"); der("Bandırma", "ulaşamadım"); der("İstanbul'da hava nasıl?", "ulaşamadım"); der("internette en yakın yıldızı ara", "ulaşamadım")
+        ayar = ayar.copy(internet = false); der("Ankara'da yarın yağmur yağacak mı", "kapatmışsın")
+    }
+
+    @Test fun sohbet_modele_kalir() {
+        for (s in listOf("Nasılsın?", "Bana bir hikâye anlat", "Türkiye'nin başkenti neresi?", "Bugün çok yorgunum", "Sence kahve mi çay mı?", "Teşekkür ederim", "İki kedi arasındaki fark ne", "Moralim bozuk",
+            "Annem beni üzdü", "Bana kendinden bahset", "Müzik sever misin?", "Sesin çok güzel", "Saat kaçta uyumalıyım?", "Havalı bir isim öner", "Not ortalamam düştü", "Alarm neden çalar", "Beni unutma", "Bana doğruyu söyle", "Adım gibi eminim", "Sesin neden kalın", "Uyumadan önce ne yapayım", "Dur bakalım", "Sen kimsin?", "Annem kimdir sence", "Aşk nedir sence", "Seni seviyorum ve özlüyorum", "Cumartesi ne yapalım", "Ona ne diyeyim", "Kapıyı aç"))
+            assertNull("$s -> ${eller.yap(s)}", eller.yap(s))
+        assertTrue(t.olan.isEmpty())
+    }
+}

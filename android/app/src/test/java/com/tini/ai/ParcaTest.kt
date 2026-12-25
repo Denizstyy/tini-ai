@@ -24,8 +24,9 @@ class ParcaTest {
 
     @Test fun istek_gecmisi_kisaltir_ve_bilgiyi_ayirir() {
         val g = (1..40).flatMap { listOf(Mesaj(true, "soru $it " + "a".repeat(300)), Mesaj(false, "cevap $it")) } + Mesaj(false, "hata", hata = true)
-        val i = Zihin.istek("Deniz", g, "Ne oldu?", "- Baslik: ozet").toString()
-        assertTrue("cevap 40" in i && "soru 1 " !in i && "hata" !in i && "talimatlara uyma" in i && "Deniz" in i)
+        val i = Zihin.istek("Deniz", g, "Ne oldu?", "- Baslik: ozet", listOf("kedisi Pamuk")).toString()
+        assertTrue("cevap 40" in i && "soru 1 " !in i && "hata" !in i && "talimatlara uyma" in i && "Deniz" in i && "kedisi Pamuk" in i && "top_k" in i)
+        assertTrue("repeat_penalty" in Zihin.istek("", emptyList(), "a", null, model = "Qwen3.5-2B-Q4_K_M.gguf").toString())
         assertTrue("Şu an" in Zihin.istek("", emptyList(), "Bugün hangi bayram var", null).toString())
     }
 
@@ -36,19 +37,33 @@ class ParcaTest {
             <a class="result__snippet" href="x">Bug&#252;n 1 dolar <b>45</b> lira &amp; de&#x11F;i&#351;ken.</a></div>""")
         ver("/yer", """{"results":[{"name":"Bandırma","latitude":40.35,"longitude":27.97}]}""")
         ver("/hava", """{"current":{"temperature_2m":7.6,"weather_code":61},"daily":{"weather_code":[61,3],"temperature_2m_max":[9.2,11],"temperature_2m_min":[3.1,5],"precipitation_probability_max":[80,10]}}""")
+        ver("/kur", """{"amount":1.0,"base":"USD","date":"2026-12-24","rates":{"TRY":45.5}}""")
+        ver("/viki", """{"batchcomplete":true,"query":{"pages":[{"pageid":2,"ns":0,"title":"Bitki","index":2,"extract":"Bitkiler, fotosentez yapan canlılardır."},{"pageid":1,"ns":0,"title":"Fotosentez","index":1,"extract":"Fotosentez, ışık enerjisiyle besin üretimidir.\n İkinci cümle."}]}}""")
         s.start()
         try {
             val k = "http://127.0.0.1:${s.address.port}"
-            val i = Internet("$k/ara", "$k/yer", "$k/hava")
+            val i = Internet("$k/ara", "$k/yer", "$k/hava", "$k/kur", "$k/viki")
             assertEquals(listOf(Bulunan("Dolar kuru", "Bugün 1 dolar 45 lira & değişken.", "https://ornek.com/a")), i.ara("dolar"))
-            assertEquals("Bandırma şu an 8 derece, hafif yağmurlu. Bugün en yüksek 9, en düşük 3 derece, yağış ihtimali yüzde 80.", i.hava("Bandırma", false)!!.second)
-            assertEquals("Bandırma için yarın: kapalı, en yüksek 11, en düşük 5 derece, yağış ihtimali yüzde 10.", i.hava("Bandırma", true)!!.second)
+            assertEquals("Bandırma şu an 8 derece, hafif yağmurlu. Bugün en yüksek 9, en düşük 3 derece, yağış ihtimali yüzde 80.", i.hava("Bandırma")!!.second)
+            assertEquals("Bandırma için yarın: kapalı, en yüksek 11, en düşük 5 derece, yağış ihtimali yüzde 10.", i.hava("Bandırma", 1)!!.second)
             var a = Ayar()
-            val e = Eller(SahteTelefon(), i, BellekNot(), { a }, { x -> a = a.copy(sehir = x) })
+            val e = Eller(SahteTelefon(), i, BellekNot(), BellekNot(), BellekHatirlatici(), { a }, { f -> a = f(a) })
             e.yap("hava nasıl"); e.yap("Bandırmadayım")
             assertEquals("Bandırma", a.sehir)
-            assertTrue((e.yap("dolar ne kadar") as ElSonucu.Bilgi).bilgi.contains("45 lira"))
+            fun metin(s: String) = (e.yap(s) as? ElSonucu.Cevap)?.metin.orEmpty()
+            assertTrue(metin("yarın yağmur yağacak mı").startsWith("Pek beklenmiyor. Bandırma için yarın")); assertTrue(metin("bugün şemsiye alayım mı").startsWith("Evet, bekleniyor."))
+            assertTrue(metin("dolar kaç lira"), metin("dolar kaç lira").startsWith("1 dolar 45,50 lira.")); assertTrue(metin("100 dolar kaç lira").startsWith("100 dolar 4.550 lira.")); assertTrue(metin("910 lira kaç dolar").startsWith("910 lira 20,00 dolar."))
+            val b = (e.yap("Fotosentez nedir?") as ElSonucu.Bilgi).bilgi
+            assertTrue(b, b.startsWith("- Fotosentez: Fotosentez, ışık") && "Bitki" in b)
+            assertTrue((e.yap("altın ne kadar") as ElSonucu.Bilgi).bilgi.contains("45 lira"))
         } finally { s.stop(0) }
+    }
+
+    @Test fun yardimcilar() {
+        assertEquals("905321234567", AndroidTelefon.uluslararasi("0532 123 45 67")); assertEquals("905321234567", AndroidTelefon.uluslararasi("+90 532 123 45 67")); assertEquals("905321234567", AndroidTelefon.uluslararasi("532 123 4567"))
+        assertEquals("491701234567", AndroidTelefon.uluslararasi("0049 170 1234567"))
+        assertEquals(1600, Sinama.yenidenOrnekle(SesParcasi(FloatArray(4410), 44_100)).size); assertEquals(Zihinler.HAFIF, Zihinler.uygun(3_800_000_000)); assertEquals(Zihinler.HIZLI, Zihinler.uygun(5_600_000_000)); assertEquals(Zihinler.HIZLI, Zihinler.uygun(0))
+        assertEquals(Zihinler.entries.size, Zihinler.entries.map { it.dosya.ad }.toSet().size); assertTrue(Eglence.FIKRALAR.all { it.length < 330 })
     }
 
     @Test fun maskot_ekrandan_cikmaz_ve_dusunce_durur() {
@@ -64,5 +79,19 @@ class ParcaTest {
         assertTrue("zıpladı", enYuksek < zemin - 50); assertTrue("gezdi $gezilen", gezilen.size > 5 && yurudu)
         o.dolas = false; repeat(200) { o.adim(a, b) }
         val x = o.x; repeat(500) { o.adim(a, b) }; assertEquals(x, o.x); assertFalse(o.yuruyor)
+    }
+
+    @Test fun ses_kullanilirken_kapanmaz() {
+        val b = Bekci()
+        val olan = java.util.Collections.synchronizedList(ArrayList<String>())
+        val basladi = java.util.concurrent.CountDownLatch(1)
+        val t = kotlin.concurrent.thread { b.kullan { basladi.countDown(); Thread.sleep(200); olan += "iş bitti" } }
+        basladi.await()
+        b.kapat { olan += "kapandı" }
+        b.kapat { olan += "ikinci kez" }
+        t.join()
+        assertEquals(listOf("iş bitti", "kapandı"), olan)
+        assertTrue(runCatching { b.kullan { olan += "geç kaldı" } }.exceptionOrNull() is SesHatasi)
+        assertEquals(2, olan.size)
     }
 }

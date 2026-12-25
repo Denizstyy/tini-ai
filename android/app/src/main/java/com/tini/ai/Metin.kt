@@ -78,7 +78,7 @@ object Sayilar {
             val belirsiz = s in BELIRSIZ && !(s == "bir" && toplam >= 10) &&
                 !(s == "bir" && sozler.getOrNull(i + 1)?.let { it.startsWith("bucu") || it.startsWith("saat") || it.startsWith("dakika") || it in ISLEM } == true) &&
                 !(s == "bir" && sozler.getOrNull(i - 1) in ISLEM) &&
-                !(s in setOf("bire", "ona") && (toplam >= 10 || sozler.getOrNull(i + 1)?.let { it == "alarm" || it.startsWith("kur") || it in GECE } == true))
+                !(s in SAAT_EKLI && (toplam >= 10 || sozler.getOrNull(i - 1) in SAAT_ONCE || s in setOf("bire", "ona") && sozler.getOrNull(i + 1)?.let { it == "alarm" || it.startsWith("kur") || it in GECE } == true))
             if (m == null || belirsiz) {
                 bosalt()
                 cikis += s
@@ -98,6 +98,9 @@ object Sayilar {
         bosalt()
         return cikis.joinToString(" ")
     }
+    /** "Saat onda", "on birde": önünde saat sözü ya da onluk varsa saattir. */
+    internal val SAAT_EKLI = setOf("bire", "ona", "onda", "onu", "birde", "biri")
+    internal val SAAT_ONCE = setOf("saat", "sabah", "aksam", "gece")
     private val ISLEM = setOf("arti", "eksi", "carpi", "bolu")
     private val GECE = setOf("ceyrek", "kala", "gece")
 }

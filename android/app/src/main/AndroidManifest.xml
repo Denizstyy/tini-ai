@@ -12,6 +12,12 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Modelleri indirmek, internette aramak, hava durumu -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Mobil veriyle indirmeden önce sormak -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- "Yarın dokuzda ilacımı hatırlat": tam zamanında çalar, telefon yeniden başlasa da unutulmaz -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- "Yediye alarm kur" -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- "Annemi ara": numarayı bulur, arama tuşuna kullanıcı basar -->
@@ -54,7 +60,34 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Asistan olarak seçilirse güç/ana ekran tuşuna basılı tutunca dinler -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
         </activity>
+
+        <receiver android:name=".HatirlaticiAlici" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".KonusKutusu"
+            android:exported="true"
+            android:icon="@drawable/bildirim"
+            android:label="@string/konus"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <service
             android:name=".MaskotServisi"

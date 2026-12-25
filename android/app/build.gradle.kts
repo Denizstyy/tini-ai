@@ -15,6 +15,9 @@ val imza = Properties().apply {
     rootProject.file("imza.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
 }
 
+// Telefonlar arm64'tür; bilgisayardaki öykünücüde denemek için: ./gradlew installDebug -Pabi=x86_64
+val abi: String = providers.gradleProperty("abi").getOrElse("arm64-v8a")
+
 android {
     namespace = "com.tini.ai"
     compileSdk {
@@ -27,9 +30,10 @@ android {
         applicationId = "com.tini.ai"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
-        ndk.abiFilters += "arm64-v8a"
+        versionCode = 2
+        versionName = "1.1.0"
+        ndk.abiFilters += abi
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -55,8 +59,11 @@ android {
 
     // Tini's model server is built from the llama.cpp submodule (see buildLlamaServer below).
     ndkVersion = "29.0.14206865"
-    sourceSets["main"].jniLibs.directories += layout.buildDirectory.dir("llama/jniLibs").get().asFile.path
-    sourceSets["main"].jniLibs.directories += layout.buildDirectory.dir("sherpa/jniLibs").get().asFile.path
+    sourceSets["main"].jniLibs.directories += layout.buildDirectory.dir("llama/jniLibs-$abi").get().asFile.path
+    sourceSets["main"].jniLibs.directories += layout.buildDirectory.dir("sherpa/jniLibs-$abi").get().asFile.path
+    // Tini'nin elleri iki yerde denenir: bilgisayarda ve gerçek Android'de (düzenli ifadeleri farklı işler).
+    sourceSets["test"].kotlin.directories += "src/ortakTest/java"
+    sourceSets["androidTest"].kotlin.directories += "src/ortakTest/java"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -103,6 +110,7 @@ val sherpaOzet = "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905e
 val sherpaDir = layout.buildDirectory.dir("sherpa")
 val sherpaGetir by tasks.registering {
     description = "sherpa-onnx'i indirir, özetini denetler ve açar"
+    inputs.property("abi", abi)
     outputs.dir(sherpaDir)
     doLast {
         val dir = sherpaDir.get().asFile.apply { mkdirs() }
@@ -120,7 +128,7 @@ val sherpaGetir by tasks.registering {
             }
             cikar("classes.jar", dir.resolve("sherpa.jar"))
             for (so in listOf("libonnxruntime.so", "libsherpa-onnx-jni.so")) {
-                cikar("jni/arm64-v8a/$so", dir.resolve("jniLibs/arm64-v8a/$so"))
+                cikar("jni/$abi/$so", dir.resolve("jniLibs-$abi/$abi/$so"))
             }
         }
     }
@@ -151,20 +159,22 @@ dependencies {
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.7.0")
 }
 
 // --- Tini: llama.cpp's server for arm64 phones -------------------------------------------------
 // Built with the NDK's CMake into build/llama; ninja only rebuilds what changed. The executable is
 // renamed lib*.so so that Android installs it next to the libraries, where it may be run.
 val llamaSource = rootProject.file("llama.cpp")
-val llamaBuildDir = layout.buildDirectory.dir("llama/arm64-v8a")
-val llamaJniDir = layout.buildDirectory.dir("llama/jniLibs/arm64-v8a")
+val llamaBuildDir = layout.buildDirectory.dir("llama/$abi")
+val llamaJniDir = layout.buildDirectory.dir("llama/jniLibs-$abi/$abi")
 
 val sdkDir = androidComponents.sdkComponents.sdkDirectory
 val ndkDir = androidComponents.sdkComponents.ndkDirectory
 
 val buildLlamaServer by tasks.registering {
-    description = "Builds llama-server and its libraries for arm64-v8a"
+    description = "Builds llama-server and its libraries for $abi"
     doLast {
         val sdk = sdkDir.get().asFile
         val ndk = ndkDir.get().asFile
@@ -183,7 +193,7 @@ val buildLlamaServer by tasks.registering {
                 cmakeBin.resolve("cmake").path, "-S", llamaSource.path, "-B", out.path, "-G", "Ninja",
                 "-DCMAKE_MAKE_PROGRAM=" + cmakeBin.resolve("ninja").path,
                 "-DCMAKE_TOOLCHAIN_FILE=" + ndk.resolve("build/cmake/android.toolchain.cmake").path,
-                "-DANDROID_ABI=arm64-v8a", "-DANDROID_PLATFORM=android-26", "-DCMAKE_BUILD_TYPE=Release",
+                "-DANDROID_ABI=$abi", "-DANDROID_PLATFORM=android-26", "-DCMAKE_BUILD_TYPE=Release",
                 "-DBUILD_SHARED_LIBS=ON", "-DGGML_NATIVE=OFF", "-DGGML_BACKEND_DL=ON", "-DGGML_CPU_ALL_VARIANTS=ON",
                 "-DGGML_OPENMP=OFF", "-DGGML_LLAMAFILE=OFF", "-DGGML_CCACHE=OFF", "-DLLAMA_OPENSSL=OFF",
                 "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF", "-DLLAMA_BUILD_TOOLS=ON", "-DLLAMA_BUILD_SERVER=ON",

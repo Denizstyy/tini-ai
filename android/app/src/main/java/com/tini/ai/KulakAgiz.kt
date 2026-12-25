@@ -20,6 +20,9 @@ import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import java.io.Closeable
 import java.io.File
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 import kotlin.math.abs
 
 class SesHatasi(metin: String) : Exception(metin)
@@ -86,8 +89,30 @@ private const val HIZ = 16_000
 /** Silero'nun baktığı ses parçası: 32 milisaniye. */
 private const val PENCERE = 512
 
+/**
+ * Ses modelleri yerel kodda durur: kullanılırken kapatılırsa uygulama çöker. [kapat] süren işlerin bitmesini
+ * bekler; kapandıktan sonra gelen iş yerel koda hiç ulaşmaz.
+ */
+internal class Bekci {
+    private val kilit = ReentrantReadWriteLock()
+    private var kapandi = false
+
+    fun <T> kullan(is_: () -> T): T = kilit.read {
+        if (kapandi) throw SesHatasi("Sesim kapanmıştı. Yeniden dokun.")
+        is_()
+    }
+
+    fun kapat(is_: () -> Unit) = kilit.write {
+        if (!kapandi) {
+            kapandi = true
+            is_()
+        }
+    }
+}
+
 /** Tini'nin kulağı: konuşmanın başını ve sonunu bulur, yazıya çevirir. */
 class Kulak(dosya: (ModelDosyasi) -> File, vad: File, isParcacigi: Int) : Closeable {
+    private val bekci = Bekci()
     private val sezgi = Vad(
         null,
         VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(model = vad.path, windowSize = PENCERE), sampleRate = HIZ, numThreads = 1, provider = "cpu"),
@@ -111,7 +136,9 @@ class Kulak(dosya: (ModelDosyasi) -> File, vad: File, isParcacigi: Int) : Closea
     )
 
     /** Konuşma bitene kadar dinler; kimse konuşmazsa ya da [aktif] kapanırsa null. */
-    fun dinle(mikrofon: Mikrofon, aktif: () -> Boolean, konusuyor: () -> Unit = {}): FloatArray? {
+    fun dinle(mikrofon: Mikrofon, aktif: () -> Boolean, konusuyor: () -> Unit = {}): FloatArray? = bekci.kullan { duy(mikrofon, aktif, konusuyor) }
+
+    private fun duy(mikrofon: Mikrofon, aktif: () -> Boolean, konusuyor: () -> Unit): FloatArray? {
         sezgi.reset()
         val pencere = FloatArray(PENCERE)
         val hepsi = ArrayList<FloatArray>()
@@ -150,18 +177,18 @@ class Kulak(dosya: (ModelDosyasi) -> File, vad: File, isParcacigi: Int) : Closea
         return null
     }
 
-    fun yaziyaCevir(ses: FloatArray): String {
+    fun yaziyaCevir(ses: FloatArray): String = bekci.kullan {
         val akis = cevirici.createStream()
         try {
             akis.acceptWaveform(ses, HIZ)
             cevirici.decode(akis)
-            return temizle(cevirici.getResult(akis).text)
+            temizle(cevirici.getResult(akis).text)
         } finally {
             akis.release()
         }
     }
 
-    override fun close() {
+    override fun close() = bekci.kapat {
         sezgi.release()
         cevirici.release()
     }
@@ -204,12 +231,14 @@ class Agiz(dosya: (ModelDosyasi) -> File, isParcacigi: Int) : Closeable {
         ),
     )
 
-    fun seslendir(metin: String, ses: Int, hiz: Float): SesParcasi {
+    private val bekci = Bekci()
+
+    fun seslendir(metin: String, ses: Int, hiz: Float): SesParcasi = bekci.kullan {
         val s = motor.generateWithConfig(metin, GenerationConfig(sid = ses, speed = hiz, numSteps = 6, extra = mapOf("lang" to "tr")))
-        return SesParcasi(s.samples, s.sampleRate)
+        SesParcasi(s.samples, s.sampleRate)
     }
 
-    override fun close() = motor.release()
+    override fun close() = bekci.kapat { motor.release() }
 }
 
 /** Hoparlör; denemelerde sahtesi kullanılır. */

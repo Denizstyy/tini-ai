@@ -13,11 +13,14 @@ import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.provider.AlarmClock
+import android.provider.Settings
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.view.KeyEvent
+import java.time.DayOfWeek
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -38,10 +41,52 @@ class AndroidTelefon(private val c: Context) : Telefon {
 
     override fun adresAc(adres: String): Boolean = baslat(Intent(Intent.ACTION_VIEW, Uri.parse(adres)))
 
-    override fun alarmKur(saat: Int, dakika: Int): Boolean = baslat(
+    override fun alarmKur(saat: Int, dakika: Int, gunler: List<DayOfWeek>): Boolean = baslat(
         Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, saat).putExtra(AlarmClock.EXTRA_MINUTES, dakika)
-            .putExtra(AlarmClock.EXTRA_MESSAGE, "Tini").putExtra(AlarmClock.EXTRA_SKIP_UI, true),
+            .putExtra(AlarmClock.EXTRA_MESSAGE, "Tini").putExtra(AlarmClock.EXTRA_SKIP_UI, true).apply {
+                // Android haftayı pazardan (1) sayar.
+                if (gunler.isNotEmpty()) putIntegerArrayListExtra(AlarmClock.EXTRA_DAYS, ArrayList(gunler.map { it.value % 7 + 1 }))
+            },
     )
+
+    override fun alarmlar(): Boolean = baslat(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+
+    override fun mesajYaz(numara: String, metin: String, whatsapp: Boolean): Boolean {
+        if (!whatsapp) return baslat(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", numara, null)).putExtra("sms_body", metin))
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${uluslararasi(numara)}?text=${Uri.encode(metin)}"))
+        return baslat(Intent(i).setPackage("com.whatsapp")) || baslat(Intent(i).setPackage("com.whatsapp.w4b")) || baslat(i)
+    }
+
+    override fun ayarSayfasi(sayfa: AyarSayfasi): Boolean {
+        val panel = Build.VERSION.SDK_INT >= 29
+        return baslat(
+            Intent(
+                when (sayfa) {
+                    AyarSayfasi.WIFI -> if (panel) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS
+                    AyarSayfasi.BLUETOOTH -> Settings.ACTION_BLUETOOTH_SETTINGS
+                    AyarSayfasi.MOBIL_VERI -> if (panel) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_DATA_ROAMING_SETTINGS
+                    AyarSayfasi.UCAK -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
+                    AyarSayfasi.KONUM -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
+                    AyarSayfasi.EKRAN -> Settings.ACTION_DISPLAY_SETTINGS
+                    AyarSayfasi.SES -> Settings.ACTION_SOUND_SETTINGS
+                },
+            ),
+        )
+    }
+
+    override fun anaEkran(): Boolean = baslat(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+
+    override fun maskot(gez: Boolean): Boolean {
+        if (!gez) {
+            c.tini.gizli.value = true
+            return true
+        }
+        if (!Settings.canDrawOverlays(c)) return false
+        c.tini.gizli.value = false
+        c.tini.ayarlar.degistir { it.copy(ekranda = true) }
+        if (!MaskotServisi.calisiyor) MaskotServisi.basla(c, onde = c.tini.onde.value)
+        return true
+    }
 
     override fun sayacKur(saniye: Int, not: String): Boolean = baslat(
         Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, saniye).putExtra(AlarmClock.EXTRA_MESSAGE, not).putExtra(AlarmClock.EXTRA_SKIP_UI, true),
@@ -115,5 +160,19 @@ class AndroidTelefon(private val c: Context) : Telefon {
             }
         }
         return cikan
+    }
+
+    companion object {
+        /** WhatsApp ülke koduyla ister: "0532 123 45 67" -> "905321234567". */
+        fun uluslararasi(numara: String): String {
+            val n = numara.filter { it.isDigit() }
+            return when {
+                numara.trim().startsWith("+") -> n
+                n.startsWith("00") -> n.drop(2)
+                n.length == 11 && n.startsWith("0") -> "9$n"
+                n.length == 10 && n.startsWith("5") -> "90$n"
+                else -> n
+            }
+        }
     }
 }

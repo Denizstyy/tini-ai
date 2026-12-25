@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="konus" android:enabled="true" android:icon="@mipmap/simge" android:shortcutShortLabel="@string/konus_kisa" android:shortcutLongLabel="@string/konus">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.tini.ai" android:targetClass="com.tini.ai.AnaEkran">
+            <extra android:name="nere" android:value="konus" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="ayarlar" android:enabled="true" android:icon="@mipmap/simge" android:shortcutShortLabel="@string/ayarlar">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.tini.ai" android:targetClass="com.tini.ai.AnaEkran">
+            <extra android:name="nere" android:value="ayarlar" />
+        </intent>
+    </shortcut>
+</shortcuts>

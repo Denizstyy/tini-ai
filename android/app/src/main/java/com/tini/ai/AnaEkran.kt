@@ -32,18 +32,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class AnaEkran : ComponentActivity() {
     private var istenen by mutableStateOf<String?>(null)
+    /** Kutu, kısayol ya da asistan tuşu "konuş" dedi; sohbet ekranı dinlemeye başlar. */
+    private var konusIstendi by mutableStateOf(false)
     /** İzin ekranından dönünce arttırılır ki kartlar yeniden baksın. */
     private var tazele by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) istenen = intent.getStringExtra("nere")
+        if (savedInstanceState == null) nereye(intent)
         setContent {
             TiniTemasi {
                 val a by tini.ayarlar.ayar.collectAsStateWithLifecycle()
                 var ayarlarda by rememberSaveable { mutableStateOf(false) }
-                istenen?.let { ayarlarda = it == "ayarlar"; istenen = null }
+                istenen?.let { ayarlarda = it == "ayarlar"; konusIstendi = it == "konus"; istenen = null }
                 val izinler = izinleriOku(this, tazele)
                 Surface(color = MaterialTheme.colorScheme.background) {
                     when {
@@ -52,7 +54,7 @@ class AnaEkran : ComponentActivity() {
                             BackHandler { ayarlarda = false }
                             AyarEkrani(izinler) { ayarlarda = false }
                         }
-                        else -> SohbetEkrani(izinler.ustte) { ayarlarda = true }
+                        else -> SohbetEkrani(izinler.ustte, konusIstendi, { konusIstendi = false }) { ayarlarda = true }
                     }
                 }
             }
@@ -61,7 +63,11 @@ class AnaEkran : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        istenen = intent.getStringExtra("nere")
+        nereye(intent)
+    }
+
+    private fun nereye(i: Intent) {
+        istenen = if (i.action == Intent.ACTION_ASSIST || i.action == Intent.ACTION_VOICE_COMMAND) "konus" else i.getStringExtra("nere")
     }
 
     override fun onResume() {

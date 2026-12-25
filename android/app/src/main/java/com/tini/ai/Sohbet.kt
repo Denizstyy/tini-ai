@@ -82,6 +82,20 @@ class Sohbet(
         defter.yaz(emptyList())
     }
 
+    /** Tini'nin sohbetteki son sözü. */
+    val sonSoz: String? get() = _mesajlar.value.lastOrNull { !it.ben && !it.hata }?.metin
+
+    /** Tini kendiliğinden bir şey söyler (hatırlatıcı). Konuşma sürüyorsa bölmez, yalnızca sohbete yazar. */
+    fun seslen(metin: String, sesli: Boolean) {
+        ekle(Mesaj(false, metin))
+        if (!sesli || mesgul) return
+        baslat { aktif ->
+            val t = ses()
+            t.odak(true)
+            try { oku(aktif) { it(metin) } } finally { t.odak(false) }
+        }
+    }
+
     /** Seçilen sesle kısa bir örnek okur. */
     fun sesDene() = baslat { aktif ->
         _durum.value = Durum(Hal.UYAN, "Sesimi değiştiriyorum…")

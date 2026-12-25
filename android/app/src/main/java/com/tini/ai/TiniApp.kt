@@ -37,6 +37,12 @@ class TiniApp : Application() {
     lateinit var sohbet: Sohbet private set
     private lateinit var motor: Motor
     lateinit var ses: SesDolabi private set
+    lateinit var hatirlaticilar: HatirlaticiDeposu private set
+    lateinit var notlar: NotDosyasi private set
+    lateinit var hafiza: NotDosyasi private set
+
+    /** Ekranda gezen Tini açık ama kenara çekildi; bildirimden ya da "ekrana gel" deyince döner. */
+    val gizli = MutableStateFlow(false)
 
     /** Uygulamanın kendisi ekranda mı; öyleyse gezen Tini kenara çekilir. */
     private val _onde = MutableStateFlow(false)
@@ -44,17 +50,20 @@ class TiniApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        ayarlar = AyarDeposu(this)
+        CokmeKaydi.kur(this)
+        ayarlar = AyarDeposu(this, Zihinler.uygun(ModelDeposu.toplamBellek(this)))
         modeller = ModelDeposu(this, kapsam, ayarlar).apply { basla() }
         motor = Motor(this)
         ses = SesDolabi(this, modeller, kapsam)
-        val eller = Eller(AndroidTelefon(this), Internet(), NotDosyasi(File(filesDir, "notlar.json")), { ayarlar.simdi }, { s -> ayarlar.degistir { it.copy(sehir = s) } })
+        hatirlaticilar = HatirlaticiDeposu(this)
+        notlar = NotDosyasi(File(filesDir, "notlar.json"))
+        hafiza = NotDosyasi(File(filesDir, "hafiza.json"))
+        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz })
         val adres = { aktif: () -> Boolean ->
-            if (modeller.hal.value != ModelHali.Hazir) throw MotorHatasi("Önce modelimi indirmen gerekiyor. Tini uygulamasını aç.")
-            motor.ensureRunning(modeller.zihinYolu(), aktif)
+            motor.ensureRunning(modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç."), aktif)
         }
         sohbet = Sohbet(
-            kapsam, { ayarlar.simdi }, eller, Zihin(adres) { motor.done() }, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")),
+            kapsam, { ayarlar.simdi }, eller, Zihin(adres, { hafiza.oku() }) { motor.done() }, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")),
             isit = {
                 try { adres { true } } catch (e: MotorHatasi) { /* Cevap verirken yine denenir ve orada söylenir. */ } finally { motor.done() }
             },
@@ -70,6 +79,11 @@ class TiniApp : Application() {
             override fun onActivityDestroyed(a: Activity) = Unit
         })
     }
+
+    /** Tini kendiliğinden konuşur; ekranda değilse yalnızca sohbete yazar, bildirim zaten çalar. */
+    fun seslen(metin: String) = sohbet.seslen(metin, sesli = (onde.value || MaskotServisi.calisiyor) && modeller.konusabilir())
+
+    fun sinama() = Sinama(this, motor, modeller::zihinYolu, ses::ver) { ayarlar.simdi }
 
     /** Zihin ya da modeller değişti: açık motor kapanır, sıradaki söz yenisiyle başlar. */
     fun zihniBirak() {
@@ -149,7 +163,7 @@ class SesDolabi(private val app: Context, private val modeller: ModelDeposu, pri
     }
 }
 
-private fun yazDosya(f: File, metin: String) = try {
+internal fun yazDosya(f: File, metin: String) = try {
     val gecici = File(f.path + ".yeni")
     gecici.writeText(metin)
     gecici.renameTo(f)
@@ -161,6 +175,7 @@ private fun yazDosya(f: File, metin: String) = try {
 
 class NotDosyasi(private val f: File) : Notlar {
     override fun oku(): List<String> = try { Json.parseToJsonElement(f.readText()).jsonArray.map { it.jsonPrimitive.content } } catch (e: Exception) { emptyList() }
+    @Synchronized
     override fun yaz(notlar: List<String>) = yazDosya(f, JsonArray(notlar.map { JsonPrimitive(it) }).toString())
 }
 

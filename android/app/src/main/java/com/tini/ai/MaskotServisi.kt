@@ -65,7 +65,9 @@ class MaskotServisi : Service() {
     private lateinit var balon: BalonGorunumu
     private var menu: View? = null
     private val oyun = MaskotOyunu()
-    private var gizli = false
+    private val gizli get() = tini.gizli.value
+    /** Android bu çalışmada mikrofonu verdi mi. Arka planda (telefon açılınca) başladıysa vermez. */
+    private var mikrofonVar = false
     private var ekranAcik = true
     private var eklendi = false
     private var balonEklendi = false
@@ -84,6 +86,7 @@ class MaskotServisi : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        calisiyor = true
         pencereler = getSystemService(WindowManager::class.java)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(KANAL, "Ekranda gezen Tini", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
@@ -118,6 +121,7 @@ class MaskotServisi : Service() {
             }
         }
         kapsam.launch { app.onde.collect { yerlestir() } }
+        kapsam.launch { app.gizli.collect { yerlestir(); bildirimYenile() } }
         kapsam.launch { app.ayarlar.ayar.map { it.ekranda }.distinctUntilChanged().collect { if (!it) stopSelf() } }
     }
 
@@ -130,10 +134,10 @@ class MaskotServisi : Service() {
         }
         // Mikrofon türü yalnızca izin varken ve uygulama öndeyken alınabilir; olmazsa Tini yine gezer.
         // Bildirim düğmeleri yeniden istemez: arka planda istemek var olan mikrofonu da kaybettirir.
-        if (i?.action == null) one(checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+        if (i?.action == null) one((i?.getBooleanExtra(ONDE, false) == true || Build.VERSION.SDK_INT < 30) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
         when (i?.action) {
-            KONUS -> { gizli = false; tini.sohbet.konusYaDaSus() }
-            GIZLE -> { gizli = !gizli; if (gizli) tini.sohbet.dur() }
+            KONUS -> { tini.gizli.value = false; konus() }
+            GIZLE -> { tini.gizli.value = !gizli; if (gizli) tini.sohbet.dur() }
             KAPAT -> kapat()
         }
         yerlestir()
@@ -144,16 +148,24 @@ class MaskotServisi : Service() {
 
     private fun one(mikrofon: Boolean) {
         val b = bildirim()
+        mikrofonVar = mikrofon
         if (Build.VERSION.SDK_INT < 30) return startForeground(BILDIRIM, b)
         val ozel = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE
         try {
             startForeground(BILDIRIM, b, if (mikrofon) ozel or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else ozel)
         } catch (e: RuntimeException) { // SecurityException ya da ForegroundServiceStartNotAllowedException
+            mikrofonVar = false
             try { startForeground(BILDIRIM, b, ozel) } catch (e2: RuntimeException) { stopSelf() }
         }
     }
 
+    /** Dokununca: konuşur ya da susar. Mikrofonu yoksa uygulama açılır; Android onu ancak öndeyken verir. */
+    private fun konus() {
+        if (tini.sohbet.mesgul || mikrofonVar) tini.sohbet.konusYaDaSus() else ekranAc("konus")
+    }
+
     override fun onDestroy() {
+        calisiyor = false
         kapsam.cancel()
         saat.removeCallbacksAndMessages(null)
         unregisterReceiver(ekranDinleyici)
@@ -255,9 +267,11 @@ class MaskotServisi : Service() {
         dongu()
     }
 
+    private var kacAdim = 1
     private val adim = object : Runnable {
         override fun run() {
-            oyun.adim(alan, piksel)
+            // Yerinde dururken ekran saniyede 25 yerine 8 kez yenilenir; oyunun saati aynı hızda işler.
+            repeat(kacAdim) { oyun.adim(alan, piksel) }
             yerlestir()
             maskot.invalidate()
             dongu()
@@ -267,7 +281,8 @@ class MaskotServisi : Service() {
     /** Görünmüyorken ya da ekran kapalıyken hiç çalışmaz; pil harcamaz. */
     private fun dongu() {
         saat.removeCallbacks(adim)
-        if (eklendi && ekranAcik) saat.postDelayed(adim, 40)
+        kacAdim = if (oyun.duruyor) 3 else 1
+        if (eklendi && ekranAcik) saat.postDelayed(adim, 40L * kacAdim)
     }
 
     private fun mutluOl() {
@@ -324,8 +339,8 @@ class MaskotServisi : Service() {
             }
             true
         }
-        maskot.setOnClickListener { tini.sohbet.konusYaDaSus() }
-        balon.setOnClickListener { if (tini.sohbet.mesgul) tini.sohbet.dur() else { balon.metin = ""; yerlestir() } }
+        maskot.setOnClickListener { konus() }
+        balon.setOnClickListener { tini.sohbet.dur() }
     }
 
     // --- menü ---
@@ -334,11 +349,11 @@ class MaskotServisi : Service() {
         val s = tini.sohbet
         val a = tini.ayarlar
         val ogeler = listOf<Pair<String, () -> Unit>>(
-            (if (s.mesgul) "Sus" else "Konuş") to { s.konusYaDaSus() },
+            (if (s.mesgul) "Sus" else "Konuş") to { konus() },
             (if (a.simdi.dolas) "Olduğun yerde dur" else "Dolaş") to { a.degistir { it.copy(dolas = !it.dolas) } },
             "Yazılı sohbeti aç" to { ekranAc("sohbet") },
             "Ses ve ayarlar" to { ekranAc("ayarlar") },
-            "Gizle" to { gizli = true; s.dur(); yerlestir(); bildirimYenile() },
+            "Gizle" to { s.dur(); tini.gizli.value = true },
             "Kapat" to { kapat() },
         )
         val kutu = LinearLayout(this).apply {
@@ -379,6 +394,7 @@ class MaskotServisi : Service() {
 
     private fun kapat() {
         tini.sohbet.dur()
+        tini.gizli.value = false
         tini.ayarlar.degistir { it.copy(ekranda = false) }
         stopSelf()
     }
@@ -421,13 +437,18 @@ class MaskotServisi : Service() {
         private const val KONUS = "konus"
         private const val GIZLE = "gizle"
         private const val KAPAT = "kapat"
+        private const val ONDE = "onde"
+
+        /** Maskot hizmeti şu an ayakta mı. */
+        @Volatile var calisiyor = false
+            private set
         internal const val KOYU = 0xFF24123D.toInt()
         internal const val KAGIT = 0xFFFFF8EC.toInt()
 
-        /** Uygulama öndeyken çağrılır; Android mikrofonu ancak o zaman verir. */
-        fun basla(c: Context) {
+        /** [onde]: uygulama ekranda; Android mikrofonu ancak o zaman verir. */
+        fun basla(c: Context, onde: Boolean = true) {
             try {
-                c.startForegroundService(Intent(c, MaskotServisi::class.java))
+                c.startForegroundService(Intent(c, MaskotServisi::class.java).putExtra(ONDE, onde))
             } catch (e: IllegalStateException) {
                 android.util.Log.w("Tini", "Maskot başlatılamadı", e)
             }

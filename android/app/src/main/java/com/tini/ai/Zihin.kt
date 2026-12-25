@@ -21,6 +21,8 @@ class ZihinHatasi(metin: String) : Exception(metin)
 /** Telefondaki modelle konuşur. [adres] motoru gerekirse başlatır ve bekler. */
 class Zihin(
     private val adres: (aktif: () -> Boolean) -> MotorAdresi,
+    /** Kullanıcının "bunu unutma" dedikleri. */
+    private val hafiza: () -> List<String> = { emptyList() },
     private val bitti: () -> Unit = {},
 ) {
     /**
@@ -28,7 +30,8 @@ class Zihin(
      * [bilgi]: internette bulunanlar.
      */
     fun cevapla(isim: String, gecmis: List<Mesaj>, soz: String, bilgi: String?, aktif: () -> Boolean, parca: (String) -> Unit): String {
-        try {
+        var basladi = false
+        fun dene(): String {
             val a = adres(aktif)
             val c = URL(a.baseUrl + "/v1/chat/completions").openConnection() as HttpURLConnection
             c.requestMethod = "POST"
@@ -38,11 +41,23 @@ class Zihin(
             c.setRequestProperty("Authorization", "Bearer ${a.apiKey}")
             c.setRequestProperty("Content-Type", "application/json")
             try {
-                c.outputStream.use { it.write(istek(isim, gecmis, soz, bilgi).toString().toByteArray()) }
+                c.outputStream.use { it.write(istek(isim, gecmis, soz, bilgi, hafiza(), a.model).toString().toByteArray()) }
                 if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
-                return oku(c, aktif, parca)
+                return oku(c, aktif) { basladi = true; parca(it) }
             } finally {
                 c.disconnect() // Bağlantı kapanınca model de durur.
+            }
+        }
+        try {
+            return try {
+                dene()
+            } catch (e: SocketTimeoutException) {
+                throw e
+            } catch (e: IOException) {
+                // Android belleği geri almak için motoru kapatmış olabilir: söz başlamadıysa bir kez daha açılır.
+                if (basladi || !aktif()) throw e
+                bitti()
+                dene()
             }
         } catch (e: MotorHatasi) {
             throw ZihinHatasi(e.message ?: "Uyanamadım.")
@@ -81,23 +96,26 @@ class Zihin(
         private const val GECMIS_HARF = 6_000
 
         /** Hep aynı kalır ki model onu her seferinde yeniden okumasın; saat sözün yanına yazılır. */
-        internal fun kisilik(isim: String): String = """
-            Sen Tini'sin: kullanıcının telefonunda yaşayan sıcak, zeki ve biraz şakacı bir arkadaş.${if (isim.isBlank()) "" else " Kullanıcının adı ${isim.trim().take(40)}."}
-            Kurallar:
-            - Doğru ve doğal Türkçe konuş, 'sen' de. En fazla iki üç kısa cümle yaz. Liste ve başlık kullanma.
-            - Önce kullanıcının son mesajını anla, yalnızca ona cevap ver. Mesajlar ses tanımadan geçebilir, yanlış yazılmış kelimeleri anlamdan çöz.
-            - Bilgi sorusuna doğrudan cevap ver. Emin değilsen emin olmadığını söyle, uydurma.
-            - Yapmadığın bir işi yaptım deme.
-            - Üzgün ya da dertliyse önce onu anladığını söyle, sonra ne olduğunu sor.
-            Örnekler:
-            Kullanıcı: İtalya'nın başkenti neresi? Tini: İtalya'nın başkenti Roma.
-            Kullanıcı: Teşekkürler! Tini: Rica ederim, ne zaman istersen buradayım! 😊
-            Kullanıcı: Çok yorgunum. Tini: Zor bir gün olmuş gibi, kendine biraz zaman ayır. Seni en çok ne yordu?
-        """.trimIndent()
+        internal fun kisilik(isim: String, hafiza: List<String> = emptyList()): String {
+            val ad = isim.trim().take(40)
+            val bilinen = hafiza.joinToString("") { "\n- ${it.replace('\n', ' ')}" }
+            return """
+                Adın Tini. ${if (ad.isEmpty()) "Kullanıcının" else "$ad adlı arkadaşının"} telefonunda yaşayan küçük, mor bir yapay zekâ arkadaşısın: sıcak, zeki, biraz şakacı. Onunla sesli konuşuyorsun.
+                - Doğal ve doğru Türkçe konuş, 'sen' diye hitap et. Bir ile üç kısa cümle söyle. Liste, başlık, yıldız işareti kullanma.
+                - Bilgi sorularını (tarih, coğrafya, bilim) kendi bilginle doğrudan cevapla. Emin değilsen tahmin ettiğini söyle.
+                - "Sence" diye sorulursa kararsız kalma: bir taraf seç, nedenini söyle.
+                - ${if (ad.isEmpty()) "Kullanıcının" else "$ad adlı arkadaşının"} kendi hayatını yalnızca anlattığı kadar bilirsin. En sevdiği şey gibi anlatmadığı bir şeyi sorarsa uydurma, henüz söylemediğini söyle.
+                - Dertleşirse onu anladığını hissettir ve bir öneri ver ya da ne olduğunu sor. Her cevabı soruyla bitirme.
+                - Yapmadığın bir işi yaptım deme.
+                - Sözler ses tanımadan geçer, yanlış yazılmış kelimeleri anlamdan çöz.
+            """.trimIndent() + if (bilinen.isEmpty()) "" else "\nOnun hakkında bildiklerin:$bilinen"
+        }
 
-        internal fun istek(isim: String, gecmis: List<Mesaj>, soz: String, bilgi: String?, simdi: ZonedDateTime = ZonedDateTime.now()): JsonObject {
+        internal fun istek(
+            isim: String, gecmis: List<Mesaj>, soz: String, bilgi: String?, hafiza: List<String> = emptyList(), model: String = "", simdi: ZonedDateTime = ZonedDateTime.now(),
+        ): JsonObject {
             val son = ArrayDeque<Mesaj>()
-            var harf = soz.length + (bilgi?.length ?: 0)
+            var harf = soz.length + (bilgi?.length ?: 0) + hafiza.sumOf { it.length }
             for (m in gecmis.filterNot { it.hata }.asReversed()) {
                 harf += m.metin.length
                 if (harf > GECMIS_HARF || son.size >= 16) break
@@ -113,11 +131,17 @@ class Zihin(
             return buildJsonObject {
                 put("model", "tini")
                 put("stream", true)
-                put("temperature", 0.3)
-                put("top_p", 0.9)
-                put("repeat_penalty", 1.1)
+                if (model.startsWith("Qwen")) {
+                    put("temperature", 0.3)
+                    put("top_p", 0.9)
+                    put("repeat_penalty", 1.1)
+                } else {
+                    put("temperature", 0.5)
+                    put("top_p", 0.95)
+                    put("top_k", 64)
+                }
                 put("max_tokens", 350)
-                put("messages", JsonArray(listOf(mesaj("system", kisilik(isim))) + son.map { mesaj(if (it.ben) "user" else "assistant", it.metin) } + mesaj("user", soru)))
+                put("messages", JsonArray(listOf(mesaj("system", kisilik(isim, hafiza))) + son.map { mesaj(if (it.ben) "user" else "assistant", it.metin) } + mesaj("user", soru)))
             }
         }
     }

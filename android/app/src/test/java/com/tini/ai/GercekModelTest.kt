@@ -51,7 +51,7 @@ class GercekModelTest {
             val bas0 = System.nanoTime()
             var sira = 0
             val sohbet = Sohbet(
-                CoroutineScope(SupervisorJob() + Dispatchers.Default), { Ayar(isim = "Deniz") }, Eller(telefon, Internet("http://127.0.0.1:1"), BellekNot(), { Ayar() }, {}),
+                CoroutineScope(SupervisorJob() + Dispatchers.Default), { Ayar(isim = "Deniz") }, Eller(telefon, Internet("http://127.0.0.1:1"), BellekNot(), BellekNot(), BellekHatirlatici(), { Ayar() }, {}),
                 Zihin({ a -> motor.ensureRunning(File(m!!), a) }) { motor.done() },
                 { object : SesTakimi {
                     override val kulak = kulak
@@ -65,11 +65,19 @@ class GercekModelTest {
             sohbet.konusYaDaSus()
             val son = System.nanoTime() + 150_000_000_000L
             while (sohbet.mesgul && System.nanoTime() < son) Thread.sleep(50)
+            assertTrue("${f.name}: süre yetmedi", !sohbet.mesgul)
             val l = sohbet.mesajlar.value
             println("SES ${f.name}: ${l.joinToString(" | ") { (if (it.ben) "DUYDU: " else "TINI: ") + it.metin }}  [ilk ses ${(ilk - bas0) / 100_000_000 / 10.0} sn, ${"%.1f".format(konusulan)} sn konuştu] ${sohbet.durum.value}")
             assertTrue("$l", l.size == 2 && l[0].ben && !l[1].ben && !l[1].hata && konusulan > .5f)
         }
         println("TELEFON: ${telefon.olan}")
-        motor.stop(); kulak.close(); agiz.close()
+        motor.stop(); kulak.close()
+        // Konuşurken kapatılırsa çökmez: önce cümle biter.
+        var bitti: SesParcasi? = null
+        val okuyan = kotlin.concurrent.thread { bitti = agiz.seslendir("Bu cümle bitmeden kapatılmak isteniyor ama önce sonuna kadar okunması gerekiyor.", 2, 1f) }
+        Thread.sleep(150)
+        agiz.close()
+        okuyan.join()
+        assertTrue(bitti!!.ornekler.isNotEmpty())
     }
 }

@@ -29,7 +29,8 @@ data class Ayar(
     val kurulduMu: Boolean = false,
 )
 
-class AyarDeposu(context: Context) {
+/** [ilkZihin]: kullanıcı seçmediyse telefonuna uyan zihin. */
+class AyarDeposu(context: Context, private val ilkZihin: Zihinler = Zihinler.HIZLI) {
     private val p = context.getSharedPreferences("ayarlar", Context.MODE_PRIVATE)
     private val _ayar = MutableStateFlow(oku())
     val ayar: StateFlow<Ayar> = _ayar.asStateFlow()
@@ -41,7 +42,7 @@ class AyarDeposu(context: Context) {
             isim = p.getString("isim", v.isim)!!,
             ses = p.getInt("ses", v.ses).coerceIn(0, SESLER.lastIndex),
             hiz = p.getFloat("hiz", v.hiz),
-            zihin = Zihinler.entries.find { it.name == p.getString("zihin", null) } ?: v.zihin,
+            zihin = Zihinler.entries.find { it.name == p.getString("zihin", null) } ?: ilkZihin,
             boy = Boy.entries.find { it.name == p.getString("boy", null) } ?: v.boy,
             dolas = p.getBoolean("dolas", v.dolas),
             ekranda = p.getBoolean("ekranda", v.ekranda),

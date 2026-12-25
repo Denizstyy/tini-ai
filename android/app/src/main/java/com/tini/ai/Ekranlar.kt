@@ -1,6 +1,7 @@
 package com.tini.ai
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -62,8 +63,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,6 +78,12 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -89,7 +98,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // ---------------------------------------------------------------- Tini'nin sahnesi
 
@@ -154,20 +166,36 @@ private fun halYazisi(d: Durum): String = when (d.hal) {
 
 // ---------------------------------------------------------------- sohbet
 
-private val ONERILER = listOf("Hava nasıl?", "10 dakika sonra haber ver", "Bana kısa bir fıkra anlat", "YouTube'u aç")
+private val ONERILER = listOf("Neler yapabilirsin?", "Hava nasıl?", "10 dakika sonra çayı hatırlat", "Bir fıkra anlat", "YouTube'u aç")
 
 @Composable
-fun SohbetEkrani(ustte: Boolean, ayarlaraGit: () -> Unit) {
+fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () -> Unit = {}, ayarlaraGit: () -> Unit) {
     val c = LocalContext.current
     val sohbet = c.tini.sohbet
     val durum by sohbet.durum.collectAsStateWithLifecycle()
     val mesajlar by sohbet.mesajlar.collectAsStateWithLifecycle()
     val ayar by c.tini.ayarlar.ayar.collectAsStateWithLifecycle()
     val model by c.tini.modeller.hal.collectAsStateWithLifecycle()
-    val hazir = model == ModelHali.Hazir
+    val konusabilir = remember(model, ayar.zihin) { c.tini.modeller.konusabilir() }
     var metin by rememberSaveable { mutableStateOf("") }
     val mesgul = durum.hal != Hal.BOS
     val konus = izinIsteyici(Manifest.permission.RECORD_AUDIO) { sohbet.konusYaDaSus() }
+    LaunchedEffect(konusIstendi) {
+        if (konusIstendi) {
+            konusuldu()
+            if (!sohbet.mesgul) konus()
+        }
+    }
+    var siliniyor by remember { mutableStateOf(false) }
+    if (siliniyor) {
+        AlertDialog(
+            onDismissRequest = { siliniyor = false },
+            title = { Text("Yeni sohbet açılsın mı?") },
+            text = { Text("Bu sohbet silinir. Notların, hatırlatıcıların ve aklımda tuttuklarım kalır.") },
+            confirmButton = { TextButton({ siliniyor = false; sohbet.yeniSohbet() }) { Text("Yeni sohbet") } },
+            dismissButton = { TextButton({ siliniyor = false }) { Text("Vazgeç") } },
+        )
+    }
     val gonder = {
         if (metin.isNotBlank()) {
             sohbet.yaz(metin)
@@ -181,7 +209,7 @@ fun SohbetEkrani(ustte: Boolean, ayarlaraGit: () -> Unit) {
                     Text("Tini", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
                     Text(halYazisi(durum), fontSize = 14.sp, maxLines = 2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
-                TextButton(onClick = { sohbet.yeniSohbet() }) { Text("Yeni sohbet", color = MaterialTheme.colorScheme.onPrimaryContainer) }
+                if (mesajlar.isNotEmpty()) TextButton(onClick = { siliniyor = true }) { Text("Yeni sohbet", color = MaterialTheme.colorScheme.onPrimaryContainer) }
                 TextButton(onClick = ayarlaraGit) { Text("Ayarlar", color = MaterialTheme.colorScheme.onPrimaryContainer) }
             }
             // Klavye açıkken sahne küçülür ki yazılanlar görünsün.
@@ -189,10 +217,19 @@ fun SohbetEkrani(ustte: Boolean, ayarlaraGit: () -> Unit) {
             CanliTini(durum, Modifier.fillMaxWidth().height(if (klavye) 72.dp else 168.dp)) { }
         }
         NotaSeridi(mesajlar.lastOrNull { !it.ben }?.metin.orEmpty(), mesgul)
-        if (!hazir) ModelKarti(model, Modifier.padding(16.dp))
+        if (model != ModelHali.Hazir) ModelKarti(model, Modifier.padding(16.dp))
         val liste = rememberLazyListState()
         LaunchedEffect(mesajlar.size, mesajlar.lastOrNull()?.metin?.length) {
             if (mesajlar.isNotEmpty()) liste.scrollToItem(mesajlar.lastIndex, 100_000)
+        }
+        // Klavye açılınca liste kısalır; son söz klavyenin üstünde kalsın.
+        LaunchedEffect(liste) {
+            var once = 0
+            snapshotFlow { liste.layoutInfo.viewportSize.height }.collect { boy ->
+                val son = liste.layoutInfo.totalItemsCount - 1
+                if (boy < once && son >= 0) liste.scrollToItem(son, 100_000)
+                once = boy
+            }
         }
         if (mesajlar.isEmpty()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
@@ -200,7 +237,7 @@ fun SohbetEkrani(ustte: Boolean, ayarlaraGit: () -> Unit) {
                 Text("Mikrofona dokunup konuş ya da yaz.", Modifier.padding(top = 4.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ayar.ekranda && ustte) Text("Uygulamadan çıkınca ekranında gezerim.", Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (o in ONERILER) {
-                    Text(o, Modifier.fillMaxWidth().clickable(role = Role.Button, enabled = hazir) { sohbet.yaz(o) }.heightIn(min = 48.dp).padding(vertical = 13.dp), fontSize = 17.sp)
+                    Text(o, Modifier.fillMaxWidth().clickable(role = Role.Button, enabled = konusabilir) { sohbet.yaz(o) }.heightIn(min = 48.dp).padding(vertical = 13.dp), fontSize = 17.sp)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 2.dp)
                 }
             }
@@ -214,7 +251,12 @@ fun SohbetEkrani(ustte: Boolean, ayarlaraGit: () -> Unit) {
         }
         Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
-                metin, { metin = it }, Modifier.weight(1f), placeholder = { Text("Tini'ye yaz") }, maxLines = 5, shape = RoundedCornerShape(16.dp),
+                metin, { metin = it },
+                // Fiziksel klavyede Enter gönderir, Shift+Enter alt satıra geçer.
+                Modifier.weight(1f).onPreviewKeyEvent { e ->
+                    if (e.key != Key.Enter || e.isShiftPressed) false else { if (e.type == KeyEventType.KeyDown) gonder(); true }
+                },
+                placeholder = { Text("Tini'ye yaz") }, maxLines = 5, shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { gonder() }),
             )
@@ -284,18 +326,32 @@ fun ModelKarti(hal: ModelHali, modifier: Modifier = Modifier) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 is ModelHali.Iniyor -> {
-                    val oran = if (hal.toplam > 0) hal.inen.toFloat() / hal.toplam else 0f
-                    Text(if (hal.bekliyor) "İnternet bekleniyor" else "İniyor: yüzde ${(oran * 100).toInt()}", fontWeight = FontWeight.SemiBold)
-                    LinearProgressIndicator({ oran }, Modifier.fillMaxWidth())
+                    Text(hal.bekleme.ifEmpty { "İniyor: yüzde ${(hal.oran * 100).toInt()}" }, fontWeight = FontWeight.SemiBold)
+                    LinearProgressIndicator({ hal.oran }, Modifier.fillMaxWidth())
                     Text("${ModelDeposu.gb(hal.inen)} / ${ModelDeposu.gb(hal.toplam)}. Uygulamadan çıkabilirsin, indirme sürer.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton({ m.iptal() }) { Text("İndirmeyi durdur") }
                 }
                 else -> {
-                    if (hal is ModelHali.Hata) Text(hal.metin, color = MaterialTheme.colorScheme.error)
-                    Text("Tini'nin zihni, kulağı ve sesi telefona bir kez iner. Wi-Fi kullan; sonrasında internetsiz de konuşur.", fontSize = 15.sp)
                     val ayar by c.tini.ayarlar.ayar.collectAsStateWithLifecycle()
-                    Button({ m.indir() }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                        Text("İndir (${ModelDeposu.gb(m.eksikler(ayar.zihin).sumOf { it.boy })})", fontWeight = FontWeight.Bold)
+                    val boy = ModelDeposu.gb(m.eksikler(ayar.zihin).sumOf { it.boy })
+                    var kotaliSoruluyor by remember { mutableStateOf(false) }
+                    if (hal is ModelHali.Hata) Text(hal.metin, color = MaterialTheme.colorScheme.error)
+                    if (m.konusabilir()) {
+                        val iyilesecek = ayar.zihin != Zihinler.HAFIF && m.zihinYolu()?.name.orEmpty().startsWith("Qwen")
+                        Text(if (iyilesecek) "Yeni zihnim hazır, inmeyi bekliyor." else "Seçtiğin zihin inmeyi bekliyor.", fontWeight = FontWeight.SemiBold)
+                        Text(if (iyilesecek) "Türkçem çok daha iyi olacak. İnene kadar eskisiyle konuşurum." else "İnene kadar şimdikiyle konuşurum.", fontSize = 15.sp)
+                    } else {
+                        Text("Tini'nin zihni, kulağı ve sesi telefona bir kez iner. Sonrasında internetsiz de konuşur.", fontSize = 15.sp)
+                    }
+                    Button({ if (m.kotali()) kotaliSoruluyor = true else m.indir() }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("İndir ($boy)", fontWeight = FontWeight.Bold) }
+                    if (kotaliSoruluyor) {
+                        AlertDialog(
+                            onDismissRequest = { kotaliSoruluyor = false },
+                            title = { Text("Mobil veriyle insin mi?") },
+                            text = { Text("Şu an Wi-Fi'de değilsin. İndirme internet paketinden $boy harcar.") },
+                            confirmButton = { TextButton({ kotaliSoruluyor = false; m.indir() }) { Text("Wi-Fi'yi bekle") } },
+                            dismissButton = { TextButton({ kotaliSoruluyor = false; m.indir(kotaliDa = true) }) { Text("Mobil veriyle indir") } },
+                        )
                     }
                 }
             }
@@ -315,8 +371,8 @@ private fun ZihinSecimi() {
                         app.sohbet.dur()
                         app.modeller.iptal()
                         app.ayarlar.degistir { it.copy(zihin = z) }
-                        app.zihniBirak()
                         app.modeller.basla()
+                        app.zihniBirak()
                     }
                 }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -344,7 +400,7 @@ fun KurulumEkrani(izinler: Izinler) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp)) {
         CanliTini(Durum(), Modifier.fillMaxWidth().height(170.dp)) { }
         Text("Merhaba, ben Tini.", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp).semantics { heading() })
-        Text("Telefonunun içinde yaşarım. Konuştukların telefondan çıkmaz; yalnızca arama ve hava durumu için internete bakarım.", Modifier.padding(top = 6.dp), fontSize = 17.sp, lineHeight = 25.sp)
+        Text("Telefonunun içinde yaşarım. Konuştukların telefondan çıkmaz; yalnızca hava, kur, arama ve bilgi soruları için internete bakarım.", Modifier.padding(top = 6.dp), fontSize = 17.sp, lineHeight = 25.sp)
 
         Baslik("Sana ne diyeyim?")
         IsimAlani(ayar.isim)
@@ -394,9 +450,9 @@ private fun IzinKartlari(izinler: Izinler, rehber: Boolean) = Column(verticalArr
         TextButton({ uygulamaBilgisi(c) }) { Text("Uygulama bilgisini aç") }
     }
     if (Build.VERSION.SDK_INT >= 33) {
-        IzinKarti("Bildirim", "Beni bildirimden gizleyip kapatabilmen için.", izinler.bildirim, izinIsteyici(Manifest.permission.POST_NOTIFICATIONS))
+        IzinKarti("Bildirim", "Hatırlatıcılarını duyurmak ve beni bildirimden gizleyip kapatabilmen için.", izinler.bildirim, izinIsteyici(Manifest.permission.POST_NOTIFICATIONS))
     }
-    if (rehber) IzinKarti("Rehber", "\"Annemi ara\" dediğinde numarayı bulmak için. Aramayı sen başlatırsın.", izinler.rehber, izinIsteyici(Manifest.permission.READ_CONTACTS))
+    if (rehber) IzinKarti("Rehber", "\"Annemi ara\" ya da \"Anneme mesaj at\" dediğinde numarayı bulmak için. Aramayı ve göndermeyi sen yaparsın.", izinler.rehber, izinIsteyici(Manifest.permission.READ_CONTACTS))
 }
 
 @Composable
@@ -461,7 +517,9 @@ fun AyarEkrani(izinler: Izinler, geri: () -> Unit) {
                 keyboardActions = KeyboardActions(onDone = { app.ayarlar.degistir { it.copy(sehir = sehir.trim()) }; defaultKeyboardAction(ImeAction.Done) }),
                 trailingIcon = if (sehir.trim() == ayar.sehir) null else ({ TextButton({ app.ayarlar.degistir { it.copy(sehir = sehir.trim()) } }) { Text("Kaydet") } }),
             )
-            Anahtar("İnternete bakabilsin", "Hava durumu ve arama için. Kapalıyken hiçbir şey sormam.", ayar.internet) { v -> app.ayarlar.degistir { it.copy(internet = v) } }
+            Anahtar("İnternete bakabilsin", "Hava durumu, döviz, arama ve bilgi soruları (Vikipedi) için. Kapalıyken hiçbir şey sormam.", ayar.internet) { v -> app.ayarlar.degistir { it.copy(internet = v) } }
+
+            Aklimdakiler()
 
             Baslik("Zihni")
             ZihinSecimi()
@@ -470,11 +528,114 @@ fun AyarEkrani(izinler: Izinler, geri: () -> Unit) {
 
             Baslik("İzinler")
             IzinKartlari(izinler, rehber = true)
+            Baslik("Sorun mu var?")
+            SinamaBolumu()
+
+            Baslik("Sürüm")
+            GuncellemeBolumu()
             Text(
-                "Tini AI ${BuildConfig.VERSION_NAME}. Zihin: Qwen3.5 (llama.cpp). Kulak: Whisper. Ses: Supertonic 3 (sherpa-onnx).",
-                Modifier.padding(top = 26.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                "Zihin: ${if (ayar.zihin == Zihinler.HAFIF) "Qwen3.5" else "Gemma 4"} (llama.cpp). Kulak: Whisper. Ses: Supertonic 3 (sherpa-onnx). Hava: Open-Meteo. Kur: Avrupa Merkez Bankası. Bilgi: Vikipedi.",
+                Modifier.padding(top = 14.dp), fontSize = 13.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/** Hatırlatıcılar, notlar ve "bunu unutma" denenler: görülür ve tek tek silinir. */
+@Composable
+private fun Aklimdakiler() {
+    val app = LocalContext.current.tini
+    val hatirlatmalar by app.hatirlaticilar.liste.collectAsStateWithLifecycle()
+    var notlar by remember { mutableStateOf(app.notlar.oku()) }
+    var hafiza by remember { mutableStateOf(app.hafiza.oku()) }
+    val bugun = java.time.LocalDate.now()
+    Baslik("Aklımdakiler")
+    if (hatirlatmalar.isEmpty() && notlar.isEmpty() && hafiza.isEmpty()) {
+        Text(
+            "Henüz bir şey yok. \"Yarın dokuzda ilacımı hatırlat\", \"Not al: süt alınacak\" ya da \"Şunu unutma: kahveyi şekersiz severim\" diyebilirsin.",
+            lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    for (h in hatirlatmalar) AkilSatiri(h.metin, Zaman.anYaz(h.zaman, bugun)) { app.hatirlaticilar.sil(h.no) }
+    notlar.forEachIndexed { i, n -> AkilSatiri(n, "Not") { app.notlar.yaz(notlar.filterIndexed { k, _ -> k != i }); notlar = app.notlar.oku() } }
+    hafiza.forEachIndexed { i, n -> AkilSatiri(n, "Aklımda") { app.hafiza.yaz(hafiza.filterIndexed { k, _ -> k != i }); hafiza = app.hafiza.oku() } }
+}
+
+@Composable
+private fun AkilSatiri(metin: String, tur: String, sil: () -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+        Text(metin, fontSize = 17.sp)
+        Text(tur, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    TextButton(sil, Modifier.semantics { contentDescription = "Sil: $metin" }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
+}
+
+/** Zihni, sesi, kulağı ve mikrofonu tek tek dener; raporu kullanıcı isterse paylaşır. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SinamaBolumu() {
+    val c = LocalContext.current
+    val app = c.tini
+    val kapsam = rememberCoroutineScope()
+    var rapor by rememberSaveable { mutableStateOf("") }
+    var suruyor by remember { mutableStateOf(false) }
+    Text("Kendimi baştan sona denerim ve neyin çalışmadığını söylerim. Yaklaşık bir dakika sürer.", lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(
+            {
+                suruyor = true
+                rapor = ""
+                app.sohbet.dur()
+                kapsam.launch {
+                    try {
+                        withContext(Dispatchers.IO) { app.sinama().calistir { satir -> kapsam.launch { rapor += (if (rapor.isEmpty()) "" else "\n") + satir } } }
+                    } finally {
+                        suruyor = false
+                    }
+                }
+            },
+            enabled = !suruyor,
+        ) { Text(if (suruyor) "Sınanıyor…" else "Tini'yi sına") }
+        if (rapor.isNotEmpty() && !suruyor) {
+            OutlinedButton({
+                val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, rapor)
+                c.startActivity(Intent.createChooser(i, "Raporu paylaş"))
+            }) { Text("Raporu paylaş") }
+        }
+    }
+    if (rapor.isNotEmpty()) {
+        SelectionContainer {
+            Text(
+                rapor, Modifier.fillMaxWidth().padding(top = 10.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).padding(14.dp),
+                fontSize = 14.sp, lineHeight = 21.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GuncellemeBolumu() {
+    val c = LocalContext.current
+    val kapsam = rememberCoroutineScope()
+    var yazi by remember { mutableStateOf("Tini AI ${BuildConfig.VERSION_NAME}") }
+    var adres by remember { mutableStateOf("") }
+    Text(yazi)
+    if (adres.isEmpty()) {
+        OutlinedButton({
+            kapsam.launch {
+                yazi = "Bakıyorum…"
+                yazi = try {
+                    val (kod, ad, a) = withContext(Dispatchers.IO) { Internet().sonSurum() }
+                    if (kod > BuildConfig.VERSION_CODE && a.startsWith("https://github.com/")) { adres = a; "Yeni sürüm var: $ad. Sende ${BuildConfig.VERSION_NAME} yüklü." } else "Tini AI ${BuildConfig.VERSION_NAME}. En yenisi sende."
+                } catch (e: java.io.IOException) {
+                    "Tini AI ${BuildConfig.VERSION_NAME}. Bakamadım, internet var mı?"
+                } catch (e: RuntimeException) {
+                    "Tini AI ${BuildConfig.VERSION_NAME}. Sürüm bilgisi okunamadı."
+                }
+            }
+        }, Modifier.padding(top = 6.dp)) { Text("Güncelleme var mı bak") }
+    } else {
+        Button({ AndroidTelefon(c).adresAc(adres) }, Modifier.padding(top = 6.dp)) { Text("Yeni sürümü indir") }
     }
 }
 
