@@ -73,11 +73,22 @@ class AnaEkran : ComponentActivity() {
         istenen = when (i.action) {
             Intent.ACTION_ASSIST, Intent.ACTION_VOICE_COMMAND -> "konus"
             Intent.ACTION_SEND -> {
-                IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.let(tini::resimAl)
+                val resim = IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
+                if (resim != null) tini.resimAl(resim) else yaziAl(i.getCharSequenceExtra(Intent.EXTRA_TEXT))
+                "sohbet"
+            }
+            // Başka uygulamada seçilen yazının menüsünden.
+            Intent.ACTION_PROCESS_TEXT -> {
+                yaziAl(i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT))
                 "sohbet"
             }
             else -> i.getStringExtra("nere")
         }
+    }
+
+    /** Yazı yalnızca yazı alanına konur; göndermek kullanıcıya kalır. */
+    private fun yaziAl(yazi: CharSequence?) {
+        if (!yazi.isNullOrBlank()) tini.gelenYazi.value = yazi.toString().trim().take(20_000)
     }
 
     override fun onResume() {

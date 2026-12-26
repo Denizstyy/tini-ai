@@ -1,5 +1,7 @@
 package com.tini.ai
 
+import java.util.Locale
+
 /** Çizim isteğini sözden tanır. Buradaki [t]ler [sade] ve [Sayilar.rakamla]dan geçmiş sözdür. */
 object Cizim {
     /** KONULU: "uzayda bir kedi çiz". KONUSUZ: "resim çizer misin"; ne çizileceği sorulur. */
@@ -41,8 +43,9 @@ object Cizim {
     private val CIZ_SOZU = Regex(" ?(?<!\\p{L})[çÇ][iİ]z(?:sene|sen|elim|in|iver|er m[iİ]s\\p{L}+|ebilir m[iİ]s\\p{L}+|men\\p{L}* ist\\p{L}+)?(?!\\p{L})", RegexOption.IGNORE_CASE)
 
     // --- çizilen resimden hemen sonra ---
-    private const val YAPSIN = "olsun|taksin|giysin|tutsun|dursun|otursun|baksin|gulsun|gulumsesin|ucsun|binsin|uyusun|kossun|ziplasin|yuzsun|yesin|icsin|yatsin|oynasin|sarilsin|aglasin|kalksin|insin|ciksin|gitsin|gelsin|tasisin|surusun|" +
-        "okusun|yurusun|parlasin|yagsin|batsin|dogsun|essin|yansin|acsin|kaplasin|dans etsin"
+    private const val HAREKET = "taksin|giysin|tutsun|dursun|otursun|baksin|gulsun|gulumsesin|ucsun|binsin|uyusun|kossun|ziplasin|yuzsun|yesin|icsin|yatsin|oynasin|sarilsin|aglasin|kalksin|insin|ciksin|gitsin|gelsin|tasisin|surusun|" +
+        "okusun|yurusun|parlasin|yagsin|yagmasin|batsin|dogsun|essin|yansin|acsin|kaplasin|kaplansin|dans etsin"
+    private const val YAPSIN = "olsun|$HAREKET"
     private const val NITELIK = "(?:mavi|kirmizi|sari|yesil|mor|pembe|turuncu|siyah|beyaz|gri|kahverengi|lacivert|renkli|renksiz|buyuk|kucuk|uzun|kisa|gece|gunduz|karli|yagmurlu|komik|sirin|korkunc|gercekci|parlak|karanlik|aydinlik|yakin|uzak)\\w*"
     private const val YAP_CIZ = "(?:yap|ciz)(?:sana|sene|iver|ar misin|er misin|abilir misin|ebilir misin)?"
     /** Renk ve sıfat ancak hemen "yap"ın önündeyse değişikliktir: "kediyi mavi yap"; "kırmızı araba yap" yeni bir resimdir. */
@@ -55,11 +58,19 @@ object Cizim {
     private val DEGISTIR_DEGIL = Regex(
         "\\b(?:alarm|hatirlat|sayac|zamanlayici|takvim|liste|not|ses|muzi|sarki|tema|telefon|uygulama|rehber|mesaj|kutlu|hayirli|sag ol|gecmis olsun|afiyet|kolay gelsin|razi|canin|ad(?:i|in|im)\\b|(?:oyle|boyle) olsun|saat \\d)|^olsun(?: \\w+)?$|\\bmi(?:sin)?$",
     )
+    private const val VAKIT = "kis|yaz|ilkbahar|sonbahar|bahar|gece|gunduz|sabah|aksam|gun batimi|gun dogumu"
+    /** Yalnız havayı, mevsimi ya da vakti söyleyen söz: "kar yağdır", "hava karlı olsun", "kar yağarken çiz". Ne çizileceği söylenmediğinden az önceki resme söylenmiştir. */
+    private val SAHNE = Regex(
+        "(?:(?:simdi|bir|1|de|da|bu|sefer|kez|kere|ama|biraz|guzel|bunu|onu|ayni\\w*|resmi\\w*|resimde|disarida) )*(?:" +
+            "(?:kar|yagmur|dolu)(?: da| de)? yagdir(?:sana|ir misin|abilir misin|iver)?|(?:mevsim |vakit )?(?:$VAKIT) olsun|hava(?:si)?(?: da)? (?:\\w+ )?\\w+(?:li|lu|siz|suz|acik|kapali) olsun|" +
+            "(?:(?:kar|yagmur|dolu) yagarken|(?:kar|yagmur|yildizlar|ay isigi) altinda|\\w+ (?:(?:bir|1) )?havada|karda|yagmurda|kisin|yazin|(?:ilk|son)?baharda|geceleyin|gece vakti|sabahleyin|aksamleyin|aksamustu|gun (?:batiminda|dogumunda)|gunes (?:batarken|dogarken))" +
+            "(?: (?:onu|bunu|resmi\\w*|ayni\\w*|yeniden|tekrar|(?:bir|1) daha))* (?:$CIZ|yap(?:sana|iver|ar misin|abilir misin)?))",
+    )
     private val AYNI = Regex("\\b(?:ayni\\w*|bu|o|onu|bunu|sunu|onun|bunun)\\b")
 
     /** Tini az önce bir resim çizdiyse: "şapka taksın", "arka plan mavi olsun", "yeniden çiz". */
     fun degisiklikMi(t: String): Boolean =
-        DEGISTIR.containsMatchIn(t) && !DEGISTIR_DEGIL.containsMatchIn(t.replace(Regex("(?:ar|er|ir|abilir|ebilir|yebilir) misin$"), "")) && !DEGIL.containsMatchIn(t) && !VAR_OLAN.containsMatchIn(t) &&
+        SAHNE.matches(t) || DEGISTIR.containsMatchIn(t) && !DEGISTIR_DEGIL.containsMatchIn(t.replace(Regex("(?:ar|er|ir|abilir|ebilir|yebilir) misin$"), "")) && !DEGIL.containsMatchIn(t) && !VAR_OLAN.containsMatchIn(t) &&
             (CIZLE_BITER.containsMatchIn(t) || !IS.containsMatchIn(t) && !SORU.containsMatchIn(t))
 
     /** Hiçbir şey değişmeden bir daha mı denensin: "beğenmedim, yeniden çiz". */
@@ -71,6 +82,42 @@ object Cizim {
 
     /** Çizim isteği az önceki resme mi dayanıyor: "aynı kediyi denizde çiz". */
     fun ayniMi(t: String): Boolean = AYNI.containsMatchIn(t) || degisiklikMi(t)
+
+    // --- değişiklikte önceki konuyu korumak ---
+    /** Resme bir şey ekleyen ya da havasını değiştiren söz: çizilen şey aynı kalmalı. */
+    private val EKLER = Regex(
+        "\\b(?:(?:$HAREKET)|(?:$VAKIT|\\w+li|\\w+lu) olsun|(?:gece|gunduz|karli|yagmurlu) $YAP_CIZ|arka plan\\w*|ekle\\w*|(?:yanina|arkasina|onune|ustune|uzerine|altina|basina|eline|icine)\\b.*\\b(?:koy|yap|ciz)\\w*)\\b",
+    )
+    /** "Kedi yerine köpek olsun", "kediyi köpek yap": çizilen şeyin kendisi değişiyor. */
+    private val KONU_DEGISIR = Regex("\\b(?:yerine|degil|baska|cikar\\w*|kaldir\\w*|donustur\\w*|donussun|cevir\\w*|gitsin)\\b|^(?!.*\\barka plan)(?:.* )?\\w+[iu] (?!$NITELIK $YAP_CIZ)(?:\\w+ ){1,3}yap\\w*\\b")
+
+    /**
+     * Küçük zihin "kar yağsın" denince evi unutup yalnız karı anlatabiliyor. Konu düştüyse [eski]sinden geri konur;
+     * söz konunun kendisini değiştiriyorsa zihnin yazdığına dokunulmaz.
+     */
+    fun konuyuKoru(soz: String, eski: Tarif, yeni: Tarif): Tarif {
+        val t = sade(soz)
+        if (KONU_DEGISIR.containsMatchIn(t) || !SAHNE.matches(t) && !EKLER.containsMatchIn(t)) return yeni
+        // Uygulama yeniden açıldıysa eski konu bilinmez, tarifin başındaki ada bakılır: "An orange cat floats in space."
+        val adlar = if (eski.konu.isEmpty()) basAdlar(eski.aciklama, 2) else eski.konu.split(AYRAC).flatMap { basAdlar(it, 1) }
+        if (adlar.isEmpty()) return yeni
+        val konu = if (yeni.konu.split(AYRAC).any { k -> basAdlar(k, 1).any { it in adlar } }) yeni.konu else eski.konu
+        val sozler = INGILIZCE.findAll(yeni.aciklama.lowercase(Locale.ROOT)).map { kok(it.value) }.toSet()
+        if (adlar.any { it in sozler }) return Tarif(konu, yeni.aciklama)
+        val bas = eski.aciklama.let { if (it.length <= EN_COK_ESKI) it else it.take(EN_COK_ESKI).substringBeforeLast(' ') }.trimEnd('.', ' ', ',')
+        return Tarif(konu, "$bas. ${yeni.aciklama}")
+    }
+    private const val EN_COK_ESKI = 250
+    private val INGILIZCE = Regex("[a-z]+")
+    private val AYRAC = Regex(",| and ", RegexOption.IGNORE_CASE)
+    private val AD_BITER = Regex("in|on|with|of|by|at|under|near|over|from|through|behind|beside|next|above|inside|is|are|that|who|(?!(?:build|k|r|w|str|duckl|sibl)ing$)\\w+ing")
+    private val AD_DEGIL = Regex("a|an|the|and|small|little|big|large|tiny|cute|old|red|blue|green|yellow|orange|purple|pink|black|white|gr[ae]y|brown|golden|colorful")
+
+    /** İngilizce bir sözün anlattığı şeyin adı: "small red house by a lake" -> house. [n]: ilk ilgeçten önceki son kaç söz. */
+    private fun basAdlar(metin: String, n: Int): List<String> =
+        INGILIZCE.findAll(metin.lowercase(Locale.ROOT)).map { it.value }.toList().let { l -> l.dropWhile(AD_DEGIL::matches).takeWhile { !AD_BITER.matches(it) } }
+            .filterNot(AD_DEGIL::matches).takeLast(n).map(::kok)
+    private fun kok(ad: String) = if (ad.length > 3 && !ad.endsWith("ss")) ad.removeSuffix("s") else ad
 
     /** Tini'yi çocuklar da kullanır. Söz de, zihnin yazdığı İngilizce tarif de buradan geçer. */
     fun uygunsuz(metin: String): Boolean = UYGUNSUZ.containsMatchIn(sade(metin))

@@ -101,13 +101,30 @@ object Zaman {
         else -> Regex("\\bher ($GUN_SOZU)\\b|\\b($GUN_SOZU)(?:leri|lari)\\b").findAll(t).map { m -> GUNLER.getValue(m.groupValues.drop(1).first { it.isNotEmpty() }) }.distinct().toList()
     }
 
-    /** Gün ve saatten gelecekteki anı bulur. Sabah mı akşam mı belli değilse en yakın olanı seçer. */
+    /** Tekrar günleri sözle: "her gün", "hafta içi her gün", "her pazartesi ve cuma". */
+    fun tekrarYaz(g: List<DayOfWeek>): String = when {
+        g.size == 7 -> "her gün"
+        g == DayOfWeek.entries.take(5) -> "hafta içi her gün"
+        else -> g.joinToString(" ve ", "her ") { it.getDisplayName(java.time.format.TextStyle.FULL, TR).lowercase(TR) }
+    }
+
+    /** [simdi]den sonra, [gunler]den birine ve [saat]e denk gelen ilk an. */
+    fun siradaki(gunler: List<DayOfWeek>, saat: LocalTime, simdi: LocalDateTime): LocalDateTime =
+        (0L..7L).map { simdi.toLocalDate().plusDays(it).atTime(saat) }.first { it > simdi && it.dayOfWeek in gunler }
+
+    /** "Yarın üçte" gece üç değildir: hangi vakit olduğu söylenmemiş 1-5 arası öğleden sonradır. */
+    fun gunduz(s: Saat): Saat = if (!s.belli && s.saat in 1..5) s.copy(saat = s.saat + 12, belli = true) else s
+
+    /** Gün ve saatten gelecekteki anı bulur. Sabah mı akşam mı belli değilse bugün için en yakın olanı, başka gün için gündüzü seçer. */
     fun an(gun: LocalDate?, saat: Saat, simdi: LocalDateTime): LocalDateTime {
-        val g = gun ?: simdi.toLocalDate()
+        if (gun != null && gun != simdi.toLocalDate()) return gunduz(saat).let { gun.atTime(it.saat, it.dakika) }
+        val g = simdi.toLocalDate()
         val ilk = g.atTime(LocalTime.of(saat.saat, saat.dakika))
         if (ilk > simdi) return ilk
         if (!saat.belli && saat.saat in 1..11 && ilk.plusHours(12) > simdi) return ilk.plusHours(12)
-        return if (gun == null) ilk.plusDays(1) else ilk
+        if (gun != null) return ilk
+        // Akşam geç saatte "ikide" bu gecedir; gündüz söylenirse yarın öğleden sonra.
+        return (if (simdi.hour < 21) gunduz(saat) else saat).let { g.plusDays(1).atTime(it.saat, it.dakika) }
     }
 
     fun gunAdi(g: LocalDate, bugun: LocalDate): String = when (java.time.temporal.ChronoUnit.DAYS.between(bugun, g)) {
@@ -120,7 +137,7 @@ object Zaman {
     fun anYaz(a: LocalDateTime, bugun: LocalDate): String = gunAdi(a.toLocalDate(), bugun) + " saat " + "%d.%02d".format(a.hour, a.minute)
 
     private val ZAMAN_SOZU = Regex(
-        "yarin\\w*|bugun|bu|aksam\\w*|sabah\\w*|gece|ogle|ogleden|oglen|ogleyin|sonra|saat|saatte|obur|ertesi|gun|gunu|haftaya|hafta|sonu|gelecek|onumuzdeki|" +
+        "yarin\\w*|bugun|bu|hergun|sonlari|aksam\\w*|sabah\\w*|gece|ogle|ogleden|oglen|ogleyin|sonra|saat|saatte|obur|ertesi|gun|gunu|haftaya|hafta|sonu|gelecek|onumuzdeki|" +
             "bucuk\\w*|bucug\\w*|dakika\\w*|dk|saniye\\w*|yarim|ceyrek|kala|bana|beni|tini|lutfen|hatirlat\\w*|hatirlatici\\w*|kur|kurar|misin|($GUN_SOZU)$GUN_EKI|" +
             "(${AYLAR.joinToString("|")})(ta|te|da|de|in|a|e)?|de|da|te|ta|diye|icin",
     )
@@ -133,10 +150,10 @@ object Zaman {
         val at = BooleanArray(parca.size)
         for (i in parca.indices.reversed()) {
             val s = sadeler[i]
-            val saatEkli = s in Sayilar.SAAT_EKLI && i > 0 && (sadeler[i - 1] in Sayilar.SAAT_ONCE || Sayilar.rakamla(sadeler[i - 1]).first().isDigit())
+            val saatEkli = s in Sayilar.SAAT_EKLI && i > 0 && (Sayilar.saatOncesi(sadeler[i - 1], s) || Sayilar.rakamla(sadeler[i - 1]).first().isDigit())
             val sayi = saatEkli || Regex("[\\d.:]+( ?\\w{1,3})?").matches(s) || Sayilar.rakamla(s).matches(Regex("\\d+( \\w{1,3})?"))
             val birSure = s == "bir" && at.getOrElse(i + 1) { false } && Regex("(saat|dakika|hafta|gun|bucuk).*").matches(sadeler[i + 1])
-            at[i] = if (birSure) {
+            at[i] = if (birSure || s == "her" && at.getOrElse(i + 1) { false } || s.startsWith("ici") && sadeler.getOrNull(i - 1) == "hafta") {
                 true
             } else if (sayi) {
                 val sonraki = sadeler.getOrNull(i + 1)

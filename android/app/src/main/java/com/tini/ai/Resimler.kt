@@ -41,6 +41,14 @@ class Resimler(private val app: Context) {
 
     fun ac(ad: String): Bitmap? = yol(ad)?.let { BitmapFactory.decodeFile(it.path) }
 
+    /** Zihnin bakacağı hâli; silinmiş ya da bozulmuşsa null. */
+    fun oku(ad: String): ByteArray? {
+        val f = yol(ad) ?: return null
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.path, o)
+        return if (o.outWidth <= 0) null else try { f.readBytes() } catch (e: IOException) { null }
+    }
+
     /** Hazır bir dosyayı klasöre taşır, yeni adını döner. */
     fun al(f: File): String {
         val ad = "${System.currentTimeMillis()}-${sira.incrementAndGet()}.${f.extension}"
@@ -121,7 +129,12 @@ class Resimler(private val app: Context) {
         return s
     }
 
-    /** Sohbette adı geçmeyen resimleri siler. */
+    fun sil(adlar: Set<String>) = adlar.forEach { yol(it)?.delete() }
+
+    /**
+     * [kalanlar] dışındaki her şeyi siler. Yalnız uygulama açılırken: sonrasında klasörde, çizilmiş ya da gönderilmiş
+     * ama henüz sohbete yazılmamış resim bulunabilir.
+     */
     fun temizle(kalanlar: Set<String>) {
         klasor.listFiles()?.forEach { if (it.name !in kalanlar) it.delete() }
     }

@@ -17,6 +17,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
+/** Bağlantı var ama sorulan yer cevap vermedi. */
+class SunucuHatasi(val kod: Int) : IOException("HTTP $kod")
+
 data class Bulunan(val baslik: String, val ozet: String, val adres: String)
 
 /** Arama DuckDuckGo'ya, hava durumu Open-Meteo'ya, kur Frankfurter'a (Avrupa Merkez Bankası), bilgi soruları Vikipedi'ye gider. */
@@ -101,7 +104,7 @@ class Internet(
                 c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
                 c.outputStream.use { it.write(govde.toByteArray()) }
             }
-            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
+            if (c.responseCode != 200) throw SunucuHatasi(c.responseCode)
             return c.inputStream.use { g ->
                 val cikan = java.io.ByteArrayOutputStream()
                 val t = ByteArray(16_384)
@@ -138,8 +141,8 @@ class Internet(
 
         private val HAVA = mapOf(
             0 to "açık", 1 to "çoğunlukla açık", 2 to "parçalı bulutlu", 3 to "kapalı", 45 to "sisli", 48 to "sisli",
-            51 to "hafif çiseli", 53 to "çiseli", 55 to "yoğun çiseli", 61 to "hafif yağmurlu", 63 to "yağmurlu",
-            65 to "kuvvetli yağmurlu", 71 to "hafif karlı", 73 to "karlı", 75 to "yoğun karlı", 80 to "sağanak yağışlı",
+            51 to "hafif çiseli", 53 to "çiseli", 55 to "yoğun çiseli", 56 to "dondurucu çiseli", 57 to "dondurucu çiseli", 61 to "hafif yağmurlu", 63 to "yağmurlu",
+            65 to "kuvvetli yağmurlu", 66 to "dondurucu yağmurlu", 67 to "dondurucu yağmurlu", 71 to "hafif karlı", 73 to "karlı", 75 to "yoğun karlı", 77 to "kar taneli", 80 to "sağanak yağışlı",
             81 to "sağanak yağışlı", 82 to "kuvvetli sağanak", 85 to "kar sağanaklı", 86 to "kar sağanaklı",
             95 to "gök gürültülü fırtına", 96 to "dolulu fırtına", 99 to "dolulu fırtına",
         )

@@ -150,7 +150,7 @@ class Sinama(
             is_()
         } catch (e: Exception) {
             "OLMADI. ${e.message ?: e.javaClass.simpleName}"
-        } catch (e: UnsatisfiedLinkError) {
+        } catch (e: LinkageError) {
             "OLMADI. Bu telefonun işlemcisine uygun değil."
         },
     )

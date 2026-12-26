@@ -78,7 +78,7 @@ object Sayilar {
             val belirsiz = s in BELIRSIZ && !(s == "bir" && toplam >= 10) &&
                 !(s == "bir" && sozler.getOrNull(i + 1)?.let { it.startsWith("bucu") || it.startsWith("saat") || it.startsWith("dakika") || it in ISLEM } == true) &&
                 !(s == "bir" && sozler.getOrNull(i - 1) in ISLEM) &&
-                !(s in SAAT_EKLI && (toplam >= 10 || sozler.getOrNull(i - 1) in SAAT_ONCE || s in setOf("bire", "ona") && sozler.getOrNull(i + 1)?.let { it == "alarm" || it.startsWith("kur") || it in GECE } == true))
+                !(s in SAAT_EKLI && (toplam >= 10 || saatOncesi(sozler.getOrNull(i - 1), s) || s in setOf("bire", "ona") && sozler.getOrNull(i + 1)?.let { it == "alarm" || it.startsWith("kur") || it in GECE } == true))
             if (m == null || belirsiz) {
                 bosalt()
                 cikis += s
@@ -101,6 +101,9 @@ object Sayilar {
     /** "Saat onda", "on birde": önünde saat sözü ya da onluk varsa saattir. */
     internal val SAAT_EKLI = setOf("bire", "ona", "onda", "onu", "birde", "biri")
     internal val SAAT_ONCE = setOf("saat", "sabah", "aksam", "gece")
+    /** "Yarın onda", "her gün birde": günden sonra bulunma ekiyle söylenen de saattir; "yarın onu ara" değildir. */
+    private val GUN_ONCE = Regex("yarin|bugun|gun|gunu|ici|pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar")
+    internal fun saatOncesi(once: String?, s: String) = once in SAAT_ONCE || once != null && s in setOf("onda", "birde") && GUN_ONCE.matches(once)
     private val ISLEM = setOf("arti", "eksi", "carpi", "bolu")
     private val GECE = setOf("ceyrek", "kala", "gece")
 }

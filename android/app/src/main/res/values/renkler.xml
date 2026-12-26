@@ -4,6 +4,7 @@
     <color name="zemin">#FBE3C4</color>
     <string name="ad">Tini AI</string>
     <string name="konus">Tini ile konuş</string>
+    <string name="sor">Tini\'ye sor</string>
     <string name="konus_kisa">Konuş</string>
     <string name="ayarlar">Ayarlar</string>
     <style name="Tini" parent="android:Theme.Material.Light.NoActionBar">
