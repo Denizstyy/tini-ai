@@ -20,6 +20,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
@@ -47,6 +48,16 @@ class Resimler(private val app: Context) {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, o)
         return if (o.outWidth <= 0) null else try { f.readBytes() } catch (e: IOException) { null }
+    }
+
+    /** [oku]nun küçültülmüşü; aynı resimden hep aynı baytlar çıkar, yoksa motor resme baştan bakardı. */
+    fun kucukOku(ad: String): ByteArray? {
+        val b = ac(ad) ?: return null
+        val enCok = maxOf(b.width, b.height)
+        if (enCok <= KUCUK) return oku(ad)
+        val o = KUCUK / enCok.toDouble()
+        val k = Bitmap.createScaledBitmap(b, (b.width * o).toInt().coerceAtLeast(1), (b.height * o).toInt().coerceAtLeast(1), true)
+        return ByteArrayOutputStream().also { k.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
     }
 
     /** Hazır bir dosyayı klasöre taşır, yeni adını döner. */
@@ -185,6 +196,8 @@ class Resimler(private val app: Context) {
 
     companion object {
         const val EN_COK = 1024
+        /** Gemma'nın resme ayırdığı yerin yarısı kadarını doldurur. */
+        const val KUCUK = 672
         private const val ACILMADI = "Bu resmi açamadım. Başka bir resim dener misin?"
         private val AD = Regex("[0-9]+-[0-9a-z]+\\.(jpg|png)")
     }

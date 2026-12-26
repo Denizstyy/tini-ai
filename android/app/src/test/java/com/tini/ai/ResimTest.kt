@@ -71,6 +71,17 @@ class ResimTest {
         assertTrue("saydam yer beyaz: ${Integer.toHexString(k)}", Color.red(k) > 245 && Color.green(k) > 245 && Color.blue(k) > 245)
     }
 
+    @Test fun zihne_giden_kucuk_resim_hep_ayni_baytlardir() {
+        val ad = resimler.ekle(paylasilan(dosya("buyuk.png", ikiRenk(1500, 1000), Bitmap.CompressFormat.PNG)))
+        val k = resimler.kucukOku(ad)!!
+        val b = BitmapFactory.decodeByteArray(k, 0, k.size)
+        assertEquals("672x448", "${b.width}x${b.height}")
+        assertTrue(k.contentEquals(resimler.kucukOku(ad)!!))
+        val az = resimler.ekle(paylasilan(dosya("az.png", ikiRenk(300, 200), Bitmap.CompressFormat.PNG)))
+        assertTrue("küçük olana dokunulmaz", resimler.oku(az)!!.contentEquals(resimler.kucukOku(az)!!))
+        assertEquals(null, resimler.kucukOku("yok.jpg"))
+    }
+
     private fun olmaz(uri: Uri) {
         val once = File(app.filesDir, "resimler").list().orEmpty().toList()
         try {

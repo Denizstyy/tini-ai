@@ -51,7 +51,7 @@ class GozTest {
         assertEquals(ilk["messages"]!!.jsonArray.toList(), sonra["messages"]!!.jsonArray.take(2))
         val uzun = (1..20).flatMap { listOf(Mesaj(true, "u".repeat(400)), Mesaj(false, "k".repeat(200))) }
         val harf = { i: JsonObject -> icerik(i).drop(1).sumOf { yazi(it).length } }
-        assertTrue("resim yer kaplar, geçmiş kısalır", harf(istek(uzun, "Bu ne?", "b.jpg")) < 3_500 && harf(istek(uzun, "Bu ne?")) > 4_500)
+        assertTrue("resim yer kaplar, geçmiş kısalır", harf(istek(uzun, "Bu ne?", "b.jpg")) < 3_500 && harf(istek(uzun, "Bu ne?")) > 2_000)
     }
 
     @Test fun yazi_okutulunca_ve_cevirtince_hepsi_istenir() {
@@ -127,15 +127,12 @@ class GozTest {
         assertEquals(0, acik)
     }
 
-    @Test fun yazi_okunurken_gozler_ayrintili_acilir_uzun_satir_yinelenmez() {
+    @Test fun yazi_okunurken_uzun_satir_yinelenmez() {
         val uzun = "Bu satır bir kez yazıyor ama model onu iki kez okudu."
         SahteSunucu("$uzun\n$uzun\nEkmek 15,00\nEkmek 15,00\n", "Kedi.").use { s ->
-            var ince = 0; var duz = 0; var bitti = 0
-            val z = Zihin({ g, _ -> duz++; s.adres(g) }, resimOku = oku, okumaAdresi = { ince++; s.adres(true) }) { bitti++ }
+            val z = Zihin({ g, _ -> s.adres(g) }, resimOku = oku)
             val c = z.cevapla("", emptyList(), "Burada ne yazıyor?", null, { true }, "b.jpg") {}
             assertEquals(listOf(1, 2), listOf(uzun, "Ekmek 15,00").map { x -> c.lines().count { it == x } })
-            z.cevapla("", emptyList(), "Bu ne?", null, { true }, "b.jpg") {}
-            assertEquals(listOf(1, 1, 2), listOf(ince, duz, bitti))
         }
     }
 
@@ -152,6 +149,46 @@ class GozTest {
         val yok = istek(soru(1, "yok.jpg"), "Rengi ne?")
         assertTrue(yazi(icerik(yok).last()), "artık göremiyorsun" in yazi(icerik(yok).last()))
         assertTrue("göremiyorsun" !in istek(soru(1), "Rengi ne?").toString())
+    }
+
+    @Test fun uzun_yazismada_resim_bastan_okunmaz() {
+        // Motor, önceki isteğin aynen duran başını yeniden okumaz; resim o başın içinde kalmalı.
+        var g = (1..30).flatMap { soru(it) }
+        var once = icerik(istek(g, "soru 31", "b.jpg"))
+        assertEquals("eski yazışma resmi bekletmez: kişilik, bir soru, bir cevap, resim", 4, once.size)
+        g = g + soru(31, "b.jpg")
+        for (n in 32..33) {
+            val simdi = icerik(istek(g, "soru $n"))
+            assertEquals(once, simdi.take(once.size))
+            once = simdi; g = g + soru(n)
+        }
+    }
+
+    @Test fun yazi_okunmayacaksa_kucuk_resim_gider() = SahteSunucu("Kedi.", "Sarı.", "Miyav.", "Evet.").use { s ->
+        val z = Zihin({ _, _ -> s.adres(true) }, resimOku = oku, kucukOku = { "kucuk-$it".toByteArray() })
+        var g = emptyList<Mesaj>()
+        for ((soz, resim) in listOf("Bu ne?" to "b.jpg", "Rengi ne?" to null, "Burada ne yazıyor?" to null, "Emin misin?" to null)) {
+            z.cevapla("", g, soz, null, { true }, resim) {}
+            g = g + Mesaj(true, soz, resim = resim) + Mesaj(false, "Tamam.")
+        }
+        assertEquals("yazı okunduktan sonra ayrıntılısı kalır", listOf("kucuk-b.jpg", "kucuk-b.jpg", "b.jpg", "b.jpg"), s.gelen.map { i -> listOf("kucuk-b.jpg", "b.jpg").single { "base64," + b64(it) + "\"" in i } })
+    }
+
+    @Test fun yazismanin_basi_her_sozde_kaymaz() {
+        var g = emptyList<Mesaj>()
+        var bas: Mesaj? = null
+        var kaydi = 0
+        for (n in 1..40) {
+            val p = Zihin.pencere(g, 20, null, false, bas)
+            if (n > 1) {
+                if (p.first() !== bas) kaydi++
+                assertTrue("$n: ${p.size}", p.size <= 16 && p.first().ben && p.last() === g.last() && p.size >= minOf(8, g.size))
+            }
+            bas = p.firstOrNull(); g = g + soru(n)
+        }
+        assertTrue("$kaydi", kaydi in 1..9)
+        val uzun = g + soru(41) + Mesaj(true, "a".repeat(5_900)) + soru(42)
+        assertEquals("sığmayan söz ve öncesi atılır", soru(42), Zihin.pencere(uzun, 200, null, false, bas))
     }
 
     @Test fun uzun_yazinin_cevirisi_kisaltilmaz() {
@@ -230,12 +267,9 @@ http.server.HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])
             assertTrue(b.goz); assertNotEquals(a, b)
             assertEquals("gözlü motor düz soruya da bakar", b, m.ensureRunning(zihin))
             assertEquals(b, m.ensureRunning(zihin, goz))
-            val ince = m.ensureRunning(zihin, goz, ince = true)
-            assertNotEquals("yazı okumak için gözler yeniden açılır", b, ince)
-            assertEquals("ayrıntılı göz düz resme de bakar", ince, m.ensureRunning(zihin, goz))
             assertTrue(!m.ensureRunning(zihin2).goz)
             val acilislar = File(p.path + ".log").readLines()
-            assertEquals(listOf(false, true, true, false), acilislar.map { "--mmproj ${goz.path}" in it }); assertEquals(listOf(false, false, true, false), acilislar.map { "--image-min-tokens 560" in it })
+            assertEquals(listOf(false, true, false), acilislar.map { "--mmproj ${goz.path}" in it })
             val h = runCatching { m.ensureRunning(zihin, f("oldur.gguf")) }.exceptionOrNull()
             assertTrue("Android belleği geri aldıysa öyle denir: $h", h is MotorHatasi && "bellek" in h.message!!)
         } finally {

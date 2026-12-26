@@ -56,10 +56,13 @@ class Zihin(
     private val hafiza: () -> List<String> = { emptyList() },
     /** Adı verilen resmin JPEG'i; silinmişse null. */
     private val resimOku: (String) -> ByteArray? = { null },
-    /** Resimdeki yazı okunacakken [adres] yerine: gözler iki kat ayrıntıyla açılır. */
-    private val okumaAdresi: (aktif: () -> Boolean) -> MotorAdresi = { adres(true, it) },
+    /** Aynısının küçüğü: yazı okunmayacaksa yeter, bakması yarı sürer. */
+    private val kucukOku: (String) -> ByteArray? = resimOku,
     private val bitti: () -> Unit = {},
 ) {
+    /** Zihne giden yazışmanın ilk mesajı. Yerinde kaldıkça model eski sözleri ve resmi baştan okumaz. */
+    @Volatile private var bastaki: Mesaj? = null
+
     /** Motoru önceden açar; olmazsa susar, soru sorulunca yine denenir ve orada söylenir. */
     fun isit(gecmis: List<Mesaj>) {
         try { adres(bakilan(gecmis, null) != null) { true } } catch (e: Exception) { /* Yukarıda */ } finally { bitti() }
@@ -71,9 +74,10 @@ class Zihin(
      */
     fun cevapla(isim: String, gecmis: List<Mesaj>, soz: String, bilgi: String?, aktif: () -> Boolean, resim: String? = null, parca: (String) -> Unit): String {
         if (resim != null && resimOku(resim) == null) throw ZihinHatasi("Bu resmi bulamadım. Yeniden ekler misin?")
+        val ayrintili = ayrintili(gecmis, soz, resim)
         val govde = { a: MotorAdresi ->
             if (resim != null && !a.goz) throw ZihinHatasi("Resme bakabilmem için gözlerimi indirmen gerekiyor.")
-            istek(isim, gecmis, soz, bilgi, hafiza(), a.model, resim = resim) { if (a.goz) resimOku(it) else null }
+            istek(isim, gecmis, soz, bilgi, hafiza(), a.model, resim = resim, bastaki = bastaki, basladi = { bastaki = it }) { if (!a.goz) null else if (ayrintili) resimOku(it) else kucukOku(it) }
         }
         val bakilan = bakilan(gecmis, resim)?.takeIf { resimOku(it) != null }
         val okunacak = bakilan != null && bilgi == null && yaziIsi(soz) != null
@@ -81,7 +85,7 @@ class Zihin(
         val suzgec = SatirSuzgeci()
         val hepsi = StringBuilder()
         fun ver(s: String) { if (s.isNotEmpty()) { hepsi.append(s); parca(s) } }
-        sor(true, resim != null, aktif, govde, ince = true) { ver(suzgec.ekle(it)) }
+        sor(true, resim != null, aktif, govde) { ver(suzgec.ekle(it)) }
         if (aktif()) ver(suzgec.bitir())
         return hepsi.toString().trim()
     }
@@ -109,11 +113,11 @@ class Zihin(
      * İsteği yollar, cevabı akarken okur. Motor kapanmışsa söz başlamadan bir kez daha dener.
      * [goz]: resme bakılacak; [sart] değilse gözler açılamayınca (bellek yetmezse) gözsüz sorulur.
      */
-    private fun sor(goz: Boolean, sart: Boolean, aktif: () -> Boolean, istek: (MotorAdresi) -> JsonObject, ince: Boolean = false, parca: (String) -> Unit): String {
+    private fun sor(goz: Boolean, sart: Boolean, aktif: () -> Boolean, istek: (MotorAdresi) -> JsonObject, parca: (String) -> Unit): String {
         var basladi = false
         fun dene(): String {
             val a = try {
-                if (ince) okumaAdresi(aktif) else adres(goz, aktif)
+                adres(goz, aktif)
             } catch (e: MotorHatasi) {
                 if (!goz || sart || !aktif()) throw e
                 bitti()
@@ -187,14 +191,40 @@ class Zihin(
         private val JSON = Json { ignoreUnknownKeys = true }
         /** Türkçede kabaca 2.500 belirteç; 4.096'lık bağlamda cevaba yer kalır. */
         private const val GECMIS_HARF = 6_000
+        private const val GECMIS_ADET = 16
         /** Resim de yer kaplar. */
         private const val RESIMLI_GECMIS_HARF = 3_000
         /** Resimden sonraki kaç mesaj boyunca Tini ona yine bakar: üç soru, üç cevap. */
         private const val RESIM_SURER = 6
 
+        /** Resmin yazısı okunuyor ya da okundu mu; okunduysa sonraki sorularda da aynı resim gider ki baştan bakılmasın. */
+        internal fun ayrintili(gecmis: List<Mesaj>, soz: String, resim: String?): Boolean =
+            yaziIsi(soz) != null || resim == null && gecmis.drop(maxOf(0, gecmis.indexOfLast { it.ben && it.resim != null })).any { it.ben && !it.hata && yaziIsi(it.metin) != null }
+
         /** Zihnin bakacağı resim: şimdi gösterilen ya da az önceki. */
         internal fun bakilan(gecmis: List<Mesaj>, resim: String?): String? =
             resim ?: gecmis.filterNot { it.hata }.takeLast(RESIM_SURER).lastOrNull { it.ben && it.resim != null }?.resim
+
+        /**
+         * Zihne gidecek son mesajlar. Başı her sözde kaysaydı model bütün yazışmayı, resmi de, baştan okurdu; telefonda bu
+         * bir dakikayı bulur. O yüzden baş yerinde durur: resimde resmin bir soru öncesi, yazıda [bastaki]; yer dolunca yarısı birden atılır.
+         * [yer]: yeni sözün ve yanındakilerin harfi. [yeni]: [resim] şimdi gösteriliyor, yazışmada henüz yok.
+         */
+        internal fun pencere(gecmis: List<Mesaj>, yer: Int, resim: String?, yeni: Boolean, bastaki: Mesaj?): List<Mesaj> {
+            fun sigan(harf: Int, adet: Int): Int {
+                var kalan = harf - yer
+                return gecmis.size - gecmis.asReversed().take(adet).takeWhile { kalan -= it.metin.length; kalan >= 0 }.size
+            }
+            val enBas = sigan(if (resim == null) GECMIS_HARF else RESIMLI_GECMIS_HARF, GECMIS_ADET)
+            val bas = if (resim != null) {
+                val yeri = if (yeni) gecmis.size else gecmis.indexOfLast { it.ben && it.resim == resim }
+                (yeri - 2).coerceAtLeast(0)
+            } else {
+                val eski = gecmis.indexOfLast { it === bastaki }
+                if (eski >= enBas) eski else if (enBas == 0) 0 else sigan(GECMIS_HARF / 2, GECMIS_ADET / 2)
+            }
+            return gecmis.drop(maxOf(bas, enBas)).dropWhile { !it.ben }
+        }
 
         /** Hep aynı kalır ki model onu her seferinde yeniden okumasın; saat sözün yanına yazılır. */
         internal fun kisilik(isim: String, hafiza: List<String> = emptyList()): String {
@@ -207,6 +237,7 @@ class Zihin(
                 - "Sence" diye sorulursa kararsız kalma: bir taraf seç, nedenini söyle.
                 - ${if (ad.isEmpty()) "Kullanıcının" else "$ad adlı arkadaşının"} kendi hayatını yalnızca anlattığı kadar bilirsin. En sevdiği şey gibi anlatmadığı bir şeyi sorarsa uydurma, henüz söylemediğini söyle.
                 - Dertleşirse onu anladığını hissettir ve bir öneri ver ya da ne olduğunu sor. Her cevabı soruyla bitirme.
+                - Sorulanı tekrarlama; "istiyorsun" diye başlamadan doğrudan cevabı söyle.
                 - Yapmadığın bir işi yaptım deme.
                 - Sözler ses tanımadan geçer, yanlış yazılmış kelimeleri anlamdan çöz.
             """.trimIndent() + if (bilinen.isEmpty()) "" else "\nOnun hakkında bildiklerin:$bilinen"
@@ -214,19 +245,13 @@ class Zihin(
 
         internal fun istek(
             isim: String, gecmis: List<Mesaj>, soz: String, bilgi: String?, hafiza: List<String> = emptyList(), model: String = "", simdi: ZonedDateTime = ZonedDateTime.now(),
-            resim: String? = null, resimOku: (String) -> ByteArray? = { null },
+            resim: String? = null, bastaki: Mesaj? = null, basladi: (Mesaj?) -> Unit = {}, resimOku: (String) -> ByteArray? = { null },
         ): JsonObject {
             val bakilan = bakilan(gecmis, resim)?.let { ad -> resimOku(ad)?.let { ad to Base64.getEncoder().encodeToString(it) } }
-            val son = ArrayDeque<Mesaj>()
             // Resmi silinmiş ya da gözler açılamamış: zihin bilmezse görmediği resmi anlatıyor.
             val gorunmez = bakilan == null && bakilan(gecmis, resim) != null
-            var harf = soz.length + (bilgi?.length ?: 0) + hafiza.sumOf { it.length }
-            for (m in gecmis.filterNot { it.hata }.asReversed()) {
-                harf += m.metin.length
-                if (harf > (if (bakilan == null) GECMIS_HARF else RESIMLI_GECMIS_HARF) || son.size >= 16) break
-                son.addFirst(m)
-            }
-            while (son.firstOrNull()?.ben == false) son.removeFirst()
+            val son = pencere(gecmis.filterNot { it.hata }, soz.length + (bilgi?.length ?: 0) + hafiza.sumOf { it.length }, bakilan?.first, resim != null, bastaki)
+            basladi(son.firstOrNull())
             val ek = if (Regex("\\b(saat|tarih|bugun|yarin|dun|hangi (ay|yil|gun))").containsMatchIn(sade(soz))) {
                 " (Şu an: " + simdi.format(DateTimeFormatter.ofPattern("d MMMM yyyy EEEE, HH.mm", TR)) + ")"
             } else ""
