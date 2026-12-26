@@ -75,6 +75,21 @@ class SohbetTest {
         assertEquals("aradan sohbet geçti, artık resme söylenmiş sayılmaz", 3, ressam.istenen.size)
     }
 
+    @Test fun ayni_sozdeki_is_yapilir_soylenir_sonra_cizilir() {
+        de("Feneri aç ve uzayda bir kedi çiz")
+        assertEquals(listOf("fener:true"), telefon.olan)
+        assertEquals(listOf("Feneri aç ve uzayda bir kedi çiz", "Feneri açtım.", "İşte çizdim!"), sohbet.mesajlar.value.map { it.metin })
+        de("Kar yağsın ve feneri kapat")
+        assertEquals(listOf("uzayda bir kedi çiz|null", "Kar yağsın|a cat 1"), ressam.istenen)
+        ressam.hazir = false
+        de("Feneri aç ve bir ev çiz")
+        assertEquals("beklerken iş yeniden yapılmaz", ElSonucu.Ciz("bir ev çiz", null), sohbet.bekleyenCizim.value)
+        ressam.hazir = true
+        sohbet.bekleyeniCiz(); bekle()
+        assertEquals(listOf("fener:true", "fener:false", "fener:true"), telefon.olan)
+        assertEquals("bir ev çiz|null", ressam.istenen.last())
+    }
+
     @Test fun firca_yoksa_soyler_inince_bekleyeni_cizer() {
         ressam.hazir = false
         de("Uzayda bir kedi çiz")

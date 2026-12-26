@@ -127,6 +127,16 @@ echo "${'$'}tarif|${'$'}1|${'$'}3|${'$'}4" > "${'$'}2"
             assertTrue("Previous picture: A cat." in s.gelen[3])
         }
 
+    @Test fun zihin_konuyu_unutsa_da_kar_evin_ustune_yagar() = SahteSunucu(tarif("small red house", "A small red house by a lake."), tarif("snow", "Snow is falling."), tarif("night sky", "A dark night sky.")).use { s ->
+        val r = ressam(s)
+        val ev = r.ciz("göl kenarında kırmızı bir ev çiz", null, { true }) {}!!
+        val kar = r.ciz("kar yağsın", ev.tarif, { true }) {}!!
+        assertEquals("(small red house:1.3), A small red house by a lake. Snow is falling.", cizilen(kar)[0])
+        assertEquals("aynı tohum", cizilen(ev)[2], cizilen(kar)[2])
+        val gece = r.ciz("bir de gece olsun", kar.tarif, { true }) {}!!
+        assertEquals("(small red house:1.3), A small red house by a lake. Snow is falling. A dark night sky.", cizilen(gece)[0])
+    }
+
     @Test fun bellek_azsa_cizmeden_once_zihin_kapanir() = SahteSunucu(tarif("cat", "A cat.")).use { s ->
         bosBellek = 1_000_000_000L
         ressam(s).ciz("kedi çiz", null, { true }) {}
