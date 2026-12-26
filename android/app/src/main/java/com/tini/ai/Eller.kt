@@ -65,6 +65,8 @@ sealed interface ElSonucu {
     ) : ElSonucu
     /** Model cevaplasın; [bilgi] internetten bulunanlar. */
     data class Bilgi(val bilgi: String) : ElSonucu
+    /** Resim çizilecek; [eski]: değiştirilecek resmin tarifi. */
+    data class Ciz(val istek: String, val eski: String?) : ElSonucu
 }
 
 /**
@@ -84,6 +86,8 @@ class Eller(
     /** Tini'nin son cevabı: "tekrar et" için. */
     private val sonSoz: () -> String? = { null },
     private val eglence: Eglence = Eglence(),
+    /** Sohbetin son sözü Tini'nin çizdiği bir resimse tarifi. */
+    private val sonCizim: () -> String? = { null },
     private val simdi: () -> LocalDateTime = LocalDateTime::now,
 ) {
     /** Tini bir şey sordu; sıradaki söz onun cevabı olabilir. */
@@ -117,7 +121,7 @@ class Eller(
     }
 
     private fun tek(soz: String, t: String, anlat: (String) -> Unit): ElSonucu? =
-        saatTarih(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t) ?: hatirla(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
+        cizim(soz, t) ?: saatTarih(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t) ?: hatirla(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
             ?: durum(t) ?: havaSor(soz, t, anlat) ?: doviz(t, anlat) ?: hesap(t) ?: harita(soz, t) ?: youtube(soz, t) ?: arama(soz, t, anlat)
             ?: numara(t) ?: mesaj(soz) ?: kisiAra(soz, t) ?: telefonAyari(t) ?: ac(soz, t) ?: kapat(soz, t) ?: guncel(soz, t, anlat) ?: bilgi(soz, t, anlat)
 
@@ -130,6 +134,23 @@ class Eller(
     private fun cevap(metin: String) = ElSonucu.Cevap(metin)
     private fun yapildi(oldu: Boolean, metin: String, olmadi: String) = cevap(if (oldu) metin else olmadi)
     private fun acildi(oldu: Boolean, metin: String, olmadi: String = ACILMADI) = ElSonucu.Cevap(if (oldu) metin else olmadi, bitir = oldu)
+
+    // --- resim ---
+    private fun cizim(soz: String, t: String): ElSonucu? {
+        val eski = sonCizim()
+        val istek = Cizim.istek(t)
+        val degisiklik = eski != null && Cizim.degisiklikMi(t)
+        return when {
+            istek == null && !degisiklik -> if (Regex("\\bduvar kagi\\w+\\b.*\\b(yap|ayarla|koy|degistir)\\w*").containsMatchIn(t)) cevap("Duvar kağıdını ben değiştiremiyorum. Resmi galeriye kaydet, oradan duvar kağıdı yapabilirsin.") else null
+            Cizim.uygunsuz(soz) -> cevap("Bunu çizemem. Başka bir şey iste, onu çizeyim.")
+            degisiklik || istek == Cizim.Istek.KONULU -> ElSonucu.Ciz(soz, eski?.takeIf { Cizim.ayniMi(t) })
+            else -> sor("Çizerim! Ne çizeyim?") { c, ct ->
+                if (Regex("(?:bilm\\w+|fark ?etmez|sen (?:sec|bil)\\w*|ne istersen|surpriz|herhangi).*").matches(ct)) ElSonucu.Ciz(Cizim.FIKIRLER.random(), null)
+                else if (Cizim.uygunsuz(c)) cevap("Bunu çizemem. Başka bir şey iste, onu çizeyim.")
+                else ElSonucu.Ciz(c, null)
+            }
+        }
+    }
 
     // --- saat, tarih, hesap ---
     private fun saatTarih(t: String): ElSonucu? {

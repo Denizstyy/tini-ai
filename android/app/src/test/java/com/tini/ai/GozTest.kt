@@ -118,6 +118,7 @@ class GozTest {
         assertEquals("0", g["reasoning_budget_tokens"]!!.jsonPrimitive.content)
         assertEquals("A quiet lake morning.", z.tarif("sessiz olsun", "A lake.") { true }.cizim)
         assertTrue("A lake." in s.gelen[1] && "sessiz olsun" in s.gelen[1])
+        assertTrue("Dictionary" !in s.gelen[0] && "Dictionary: kaz = goose." in Zihin.tarifIstegi("kazlar çiz", null).toString())
         repeat(3) { n -> assertTrue("$n", runCatching { z.tarif("kedi çiz", null) { true } }.exceptionOrNull() is ZihinHatasi) }
     }
 

@@ -242,7 +242,8 @@ class Zihin(
                 addJsonObject { put("role", "system"); put("content", TARIF_KURAL) }
                 addJsonObject {
                     put("role", "user")
-                    put("content", (if (eski == null) "Request in Turkish: ${soz.take(500)}" else "Previous picture: $eski\nChange wanted now, in Turkish: ${soz.take(500)}") + "\nWrite the description in English.")
+                    put("content", (if (eski == null) "Request in Turkish: ${soz.take(500)}" else "Previous picture: $eski\nChange wanted now, in Turkish: ${soz.take(500)}") +
+                        Cizim.ipucu(soz).let { if (it.isEmpty()) "" else "\nDictionary: $it." } + "\nWrite the description in English.")
                 }
             }
         }
