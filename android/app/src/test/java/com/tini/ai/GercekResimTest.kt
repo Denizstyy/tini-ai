@@ -31,7 +31,7 @@ class GercekResimTest {
         val c = ApplicationProvider.getApplicationContext<android.app.Application>()
         val resimler = Resimler(c)
         val motor = Motor(c, File(s!!).parentFile!!, File(s), File("build/motor.log"), 4)
-        val zihin = Zihin({ goz, a -> motor.ensureRunning(File(m!!), if (goz) File(g!!) else null, a) }, { emptyList() }, { resimler.yol(it)?.readBytes() }) { motor.done() }
+        val zihin = Zihin({ goz, a -> motor.ensureRunning(File(m!!), if (goz) File(g!!) else null, a) }, { emptyList() }, { resimler.oku(it) }, { a -> motor.ensureRunning(File(m!!), File(g!!), ince = true, isActive = a) }) { motor.done() }
         val ressam = TelefonRessami(zihin, Firca(File(ciz!!).parentFile!!, File(ciz), 4), resimler, { File(f!!) }, { Long.MAX_VALUE }, motor::stop, c.cacheDir)
         val cizimler = File("build/cizimler").apply { deleteRecursively(); mkdirs() }
         val olmadi = mutableListOf<String>()
