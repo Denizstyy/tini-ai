@@ -41,6 +41,7 @@ class TiniApp : Application() {
     lateinit var modeller: ModelDeposu private set
     lateinit var sohbet: Sohbet private set
     private lateinit var motor: Motor
+    private lateinit var firca: Firca
     lateinit var ses: SesDolabi private set
     lateinit var hatirlaticilar: HatirlaticiDeposu private set
     lateinit var notlar: NotDosyasi private set
@@ -82,6 +83,7 @@ class TiniApp : Application() {
         ayarlar = AyarDeposu(this, Zihinler.uygun(ModelDeposu.toplamBellek(this)))
         modeller = ModelDeposu(this, kapsam, ayarlar).apply { basla() }
         motor = Motor(this)
+        firca = Firca(File(applicationInfo.nativeLibraryDir.orEmpty()))
         ses = SesDolabi(this, modeller, kapsam)
         hatirlaticilar = HatirlaticiDeposu(this)
         notlar = NotDosyasi(File(filesDir, "notlar.json"))
@@ -93,7 +95,7 @@ class TiniApp : Application() {
             motor.ensureRunning(z, if (goz) modeller.gozYolu() else null, aktif)
         }
         val zihin = Zihin(adres, { hafiza.oku() }, { resimler.yol(it)?.readBytes() }) { motor.done() }
-        val ressam = TelefonRessami(zihin, Firca(File(applicationInfo.nativeLibraryDir.orEmpty())), resimler, modeller::fircaYolu, { ModelDeposu.bosBellek(this) }, motor::stop, cacheDir)
+        val ressam = TelefonRessami(zihin, firca, resimler, modeller::fircaYolu, { ModelDeposu.bosBellek(this) }, motor::stop, cacheDir)
         sohbet = Sohbet(
             kapsam, { ayarlar.simdi }, eller, zihin, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")), ressam, ::resimleriTemizle,
             bitti = ses::kullanildi,
@@ -117,7 +119,7 @@ class TiniApp : Application() {
     /** Tini kendiliğinden konuşur; ekranda değilse yalnızca sohbete yazar, bildirim zaten çalar. */
     fun seslen(metin: String) = sohbet.seslen(metin, sesli = (onde.value || MaskotServisi.calisiyor) && modeller.konusabilir())
 
-    fun sinama() = Sinama(this, motor, modeller::zihinYolu, ses::ver) { ayarlar.simdi }
+    fun sinama() = Sinama(this, modeller::zihinYolu, modeller::gozYolu, modeller::fircaYolu, { zihin, goz -> motor.ensureRunning(zihin, goz) }, motor::done, motor::stop, firca, ses::ver) { ayarlar.simdi }
 
     /** Zihin ya da modeller değişti: açık motor kapanır, sıradaki söz yenisiyle başlar. */
     fun zihniBirak() {

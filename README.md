@@ -64,7 +64,7 @@ Küçük bir model kullandığı için yanlış bilgi verebilir.
 
 Tini'nin telefonda tek başına çalışan hâli `android/` klasöründe. Bilgisayar gerekmez; zihni, kulağı ve sesi telefonun içindedir.
 
-**[Tini AI 1.1.0 APK'sını indir](apk/Tini-AI-1.1.0.apk)**, aç ve kur. Android "bilinmeyen kaynak" izni isterse ver. Eskisinin üstüne kurulur; sohbetin ve ayarların kalır.
+**[Tini AI 1.2.0 APK'sını indir](apk/Tini-AI-1.2.0.apk)**, aç ve kur. Android "bilinmeyen kaynak" izni isterse ver. Eskisinin üstüne kurulur; sohbetin ve ayarların kalır.
 
 - Ekranda, diğer uygulamaların üstünde dolaşır. **Dokun:** konuş ya da sustur. **Sürükle:** taşı. **Basılı tut:** menü.
 - Uygulamayı açınca sohbet ekranı gelir: yaz ya da mikrofona dokun. Sesli konuşmalar da burada görünür.
@@ -74,6 +74,7 @@ Tini'nin telefonda tek başına çalışan hâli `android/` klasöründe. Bilgis
   - hava durumu, döviz, internette arama, Vikipedi'den bilgi
   - rehberden arama, SMS ve WhatsApp mesajı hazırlamak (arama ve gönderme tuşuna sen basarsın)
   - not almak, söylediğini aklında tutmak ("şunu unutma: kahveyi şekersiz severim"), fıkra ve bilmece
+- Resme bakar ve resim çizer; ayrıntısı aşağıda.
 - "Neler yapabilirsin?" diye sor, kendisi anlatır. "Gizlen", "dolaşma", "daha yavaş konuş" gibi sözlerle onu da yönetirsin.
 - Hızlı ayarlara "Tini ile konuş" kutusu eklenebilir; telefon ayarlarından dijital asistan olarak da seçilebilir.
 - Android 8 ve üstü, 64 bit ARM işlemci ister. Üç zihinden birini seçersin, ilk açılışta iner:
@@ -82,15 +83,23 @@ Tini'nin telefonda tek başına çalışan hâli `android/` klasöründe. Bilgis
 | --- | --- | --- | --- |
 | Hızlı (Gemma 4 E2B) | 3,1 GB | en az 6 GB | çoğu telefon için |
 | Zeki (Gemma 4 E4B) | 4,7 GB | en az 8 GB | daha akıllı, biraz yavaş |
-| Hafif (Qwen3.5 2B) | 1,8 GB | en az 4 GB | Türkçesi zayıf |
+| Hafif (Qwen3.5 2B) | 1,8 GB | en az 4 GB | Türkçesi zayıf, resimlerden de az anlar |
 
-- Bir sorun olursa Ayarlar'daki "Tini'yi sına" neyin çalışmadığını söyler.
-- Bilgisayardaki resme bakma, resim çizme, komut çalıştırma, dosya, Discord, Launcher ve API özellikleri telefonda yoktur.
+- Bir sorun olursa Ayarlar'daki "Tini'yi sına" neyin çalışmadığını ve neyin kaç saniye sürdüğünü söyler.
+- Bilgisayardaki komut çalıştırma, dosya, Discord, Launcher ve API özellikleri telefonda yoktur.
+
+**Telefonda resme bakma:** Yazı alanının solundaki resim düğmesinden fotoğraf çek ya da galeriden seç, sonra sorunu yaz: "Bu ne?", "Burada ne yazıyor?", "Bunu Türkçeye çevir." Başka uygulamadaki resmi "Paylaş" deyip Tini'ye de gönderebilirsin. Sonraki üç soruda aynı resmi görmeye devam eder, onları sesle de sorabilirsin. İlk seferde gözleri iner: zihne göre 0,56 ile 0,67 GB arası.
+
+**Telefonda resim çizme:** "Uzayda bir kedi çiz" de, yazarak ya da konuşarak. Ardından "şapka taksın" ya da "yeniden çiz" diyebilirsin. İlk seferde fırçası iner: 0,7 GB. Resme dokununca büyür; galeriye kaydedebilir ya da paylaşabilirsin.
+
+- Çizim modeli küçüktür: elleri, yazıyı, kalabalığı ve belli kişileri iyi çizemez. Resimler 512×512 pikseldir.
+- Hızı telefonlarda henüz ölçülmedi. Seninkinde kaç saniye sürdüğünü "Tini'yi sına" yazar.
+- Gözleri ve fırçayı Ayarlar'daki Resimler bölümünden silebilirsin.
 
 APK'yı kendin üretmek için Android SDK, NDK 29.0.14206865 ve CMake 3.31.6 gerekir:
 
 ```bash
-git submodule update --init --depth 1 android/llama.cpp && cd android && ./gradlew assembleRelease
+git submodule update --init --depth 1 android/llama.cpp android/stable-diffusion.cpp && cd android && ./gradlew assembleRelease
 ```
 
 ## API
@@ -115,7 +124,7 @@ Konuşmaların bilgisayarında ya da telefonunda kalır. İnternet araması Duck
 
 Bilgisayardaki sesin kullandığı onnxruntime kitaplığı normalde Microsoft'a kullanım verisi yollar; Tini bunu kapatır.
 
-Gösterdiğin ve çizdirdiğin resimler de bilgisayarından çıkmaz. Çizim programının resmin içine yazdığı tarif ve ayarları Tini siler.
+Gösterdiğin ve çizdirdiğin resimler de bilgisayarından ya da telefonundan çıkmaz. Çizim programının resmin içine yazdığı tarif ve ayarları Tini siler.
 
 ## Ayarlar
 
@@ -127,4 +136,4 @@ Model listesi `zihinler.py`, çizim parçaları `cizer.py` içindedir. Testler: 
 
 ## Kullanılanlar
 
-[Ollama](https://ollama.com), [Qwen 3.5](https://ollama.com/library/qwen3.5), [Gemma 4](https://ollama.com/library/gemma4), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Supertonic](https://github.com/supertone-inc/supertonic), [Open-Meteo](https://open-meteo.com), [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B), [Qwen3 4B](https://huggingface.co/unsloth/Qwen3-4B-GGUF). Android'de: [Gemma 4](https://huggingface.co/google/gemma-4-E2B-it) ([unsloth](https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF) paketi), [llama.cpp](https://github.com/ggml-org/llama.cpp), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Whisper](https://github.com/openai/whisper), [Silero VAD](https://github.com/snakers4/silero-vad). Bunlar kurulumda kendi kaynaklarından iner ve kendi lisanslarına bağlıdır.
+[Ollama](https://ollama.com), [Qwen 3.5](https://ollama.com/library/qwen3.5), [Gemma 4](https://ollama.com/library/gemma4), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Supertonic](https://github.com/supertone-inc/supertonic), [Open-Meteo](https://open-meteo.com), [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B), [Qwen3 4B](https://huggingface.co/unsloth/Qwen3-4B-GGUF). Android'de: [Gemma 4](https://huggingface.co/google/gemma-4-E2B-it) ([unsloth](https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF) paketi), [llama.cpp](https://github.com/ggml-org/llama.cpp), [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), [SDXS-512](https://huggingface.co/concedo/sdxs-512-tinySDdistilled-GGUF), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Whisper](https://github.com/openai/whisper), [Silero VAD](https://github.com/snakers4/silero-vad). Bunlar kurulumda kendi kaynaklarından iner ve kendi lisanslarına bağlıdır.

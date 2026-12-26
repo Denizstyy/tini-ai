@@ -630,7 +630,7 @@ private fun AkilSatiri(metin: String, tur: String, sil: () -> Unit) = Row(Modifi
     TextButton(sil, Modifier.semantics { contentDescription = "Sil: $metin" }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
 }
 
-/** Zihni, sesi, kulağı ve mikrofonu tek tek dener; raporu kullanıcı isterse paylaşır. */
+/** Zihni, gözü, fırçayı, sesi, kulağı ve mikrofonu tek tek dener; raporu kullanıcı isterse paylaşır. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SinamaBolumu() {
@@ -639,7 +639,7 @@ private fun SinamaBolumu() {
     val kapsam = rememberCoroutineScope()
     var rapor by rememberSaveable { mutableStateOf("") }
     var suruyor by remember { mutableStateOf(false) }
-    Text("Kendimi baştan sona denerim ve neyin çalışmadığını söylerim. Yaklaşık bir dakika sürer.", lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Kendimi baştan sona denerim ve neyin çalışmadığını söylerim. Bir iki dakika sürer.", lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(
             {

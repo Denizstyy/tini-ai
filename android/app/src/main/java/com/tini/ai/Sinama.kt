@@ -3,8 +3,13 @@ package com.tini.ai
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.os.Build
 import android.provider.Settings
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -49,8 +54,14 @@ object CokmeKaydi {
 /** Tini'nin parçalarını tek tek dener ve sonucu düz yazıyla döner: sorun olunca neresinde olduğu görünsün. */
 class Sinama(
     private val c: Context,
-    private val motor: Motor,
     private val zihinDosyasi: () -> File?,
+    private val gozDosyasi: () -> File?,
+    private val fircaDosyasi: () -> File?,
+    /** Motoru bu zihinle, verildiyse bu gözle açar. */
+    private val motoruAc: (zihin: File, goz: File?) -> MotorAdresi,
+    private val motorBitti: () -> Unit,
+    private val motoruKapat: () -> Unit,
+    private val firca: Firca,
     private val ses: () -> SesTakimi,
     private val ayar: () -> Ayar,
 ) {
@@ -65,14 +76,42 @@ class Sinama(
             val d = zihinDosyasi() ?: return@adim "inmemiş"
             val bas = System.nanoTime()
             try {
-                val a = motor.ensureRunning(d)
+                val a = motoruAc(d, null)
                 val acilis = sure(bas)
                 val soru = System.nanoTime()
                 var ilk = 0L
                 val z = Zihin({ _, _ -> a }).cevapla("", emptyList(), "Merhaba Tini, nasılsın?", null, { true }) { if (ilk == 0L) ilk = System.nanoTime() }
                 "${d.name}, $acilis sn'de açıldı, ilk söz ${"%.1f".format(TR, (ilk - soru) / 1e9)} sn, cevap ${sure(soru)} sn: \"${z.take(120)}\""
             } finally {
-                motor.done()
+                motorBitti()
+            }
+        }
+        adim(yaz, "Göz") {
+            val d = zihinDosyasi()
+            val g = gozDosyasi()
+            if (d == null || g == null) return@adim "inmemiş"
+            val bas = System.nanoTime()
+            try {
+                val a = motoruAc(d, g)
+                val acilis = sure(bas)
+                val soru = System.nanoTime()
+                val z = Zihin({ _, _ -> a }, resimOku = { yaziliResim() }).cevapla("", emptyList(), "Burada ne yazıyor?", null, { true }, "sinama") {}
+                "$acilis sn'de açıldı, resme ${sure(soru)} sn'de baktı: \"${z.replace(Regex("\\s+"), " ").take(120)}\"" + if ("42" in z) "" else " (yazan: $YAZI)"
+            } finally {
+                motorBitti()
+            }
+        }
+        adim(yaz, "Fırça") {
+            val m = fircaDosyasi() ?: return@adim "inmemiş"
+            motoruKapat() // İkisi birden belleğe sığmayabilir.
+            val f = File(c.cacheDir, "sinama.png")
+            val bas = System.nanoTime()
+            val asama = ArrayList<String>()
+            try {
+                firca.ciz(m, "a red apple on a wooden table", f, 1, { true }) { asama += "$it ${sure(bas)}" }
+                "${sure(bas)} sn'de çizdi (${asama.joinToString(", ")})"
+            } finally {
+                f.delete()
             }
         }
         var okunan: SesParcasi? = null
@@ -116,11 +155,22 @@ class Sinama(
         },
     )
 
+    /** Üstünde [YAZI] yazan küçük bir resim. */
+    private fun yaziliResim(): ByteArray {
+        val b = Bitmap.createBitmap(480, 240, Bitmap.Config.ARGB_8888)
+        Canvas(b).apply {
+            drawColor(Color.WHITE)
+            drawText(YAZI, 60f, 150f, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 90f; color = Color.BLACK })
+        }
+        return ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+    }
+
     private fun evet(v: Boolean) = if (v) "var" else "yok"
     private fun sure(bas: Long) = "%.1f".format(TR, (System.nanoTime() - bas) / 1e9)
 
     companion object {
         const val CUMLE = "Bugün hava çok güzel."
+        private const val YAZI = "TİNİ 42"
 
         /** Kulak 16 bin örnekle dinler. */
         fun yenidenOrnekle(p: SesParcasi, hedef: Int = 16_000): FloatArray {

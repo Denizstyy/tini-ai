@@ -140,4 +140,23 @@ echo "${'$'}tarif|${'$'}1|${'$'}3|${'$'}4" > "${'$'}2"
         assertEquals(null, ressam(s).ciz("kedi çiz", null, { n++ < 3 }) {})
         assertFalse("program hiç açılmadı", File(gecici.root, "no").exists())
     }
+
+    @Test fun sinama_gozu_ve_fircayi_da_dener() = SahteSunucu("İyiyim.", "TİNİ 42", "İyiyim.", "Bir kedi.").use { s ->
+        fun sina(goz: File?, firca: File?): List<String> {
+            olan.clear()
+            val l = ArrayList<String>()
+            Sinama(app, { model }, { goz }, { firca }, { _, g -> olan += "motor ${g != null}"; s.adres(g != null) }, { olan += "bitti" }, { olan += "kapandı" }, firca(), { throw IllegalStateException("ses yok") }) { Ayar() }.calistir { l += it }
+            return l
+        }
+        val l = sina(model, model)
+        val goz = l.single { it.startsWith("Göz: ") }
+        assertTrue(goz, "TİNİ 42\"" in goz && "yazan" !in goz && "OLMADI" !in goz && "image_url" in s.gelen[1])
+        val f = l.single { it.startsWith("Fırça: ") }
+        assertTrue(f, "sn'de çizdi" in f && "Boyuyorum" in f)
+        assertEquals("çizerken motor bellekte kalmaz", listOf("motor false", "bitti", "motor true", "bitti", "kapandı"), olan)
+        assertTrue("resim geride kalmaz", app.cacheDir.list()!!.none { "sinama" in it })
+        val yanlis = sina(model, File(gecici.root, "yok")).single { it.startsWith("Göz: ") }
+        assertTrue(yanlis, "Bir kedi." in yanlis && "yazan: TİNİ 42" in yanlis)
+        assertTrue(sina(null, null).containsAll(listOf("Göz: inmemiş", "Fırça: inmemiş", "Bitti.")))
+    }
 }

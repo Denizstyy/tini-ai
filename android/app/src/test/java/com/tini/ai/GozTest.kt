@@ -76,6 +76,14 @@ class GozTest {
         assertEquals("okunan söz sonraki soruda aynı kalır", icerik(sonra).dropLast(1), icerik(istek(g + listOf(Mesaj(true, "Üstünde ne yazıyor?"), Mesaj(false, "Merhaba.")), "Peki rengi?")).take(4))
     }
 
+    @Test fun internette_bulunan_resim_yazisi_sanilmaz() {
+        val g = listOf(Mesaj(true, "Bu ne?", resim = "b.jpg"), Mesaj(false, "Bir kale."))
+        val i = Zihin.istek("", g, "internette ara bu konuda ne yazıyor", "Kale: Yazan Ali Can. Devamını okuyun, dili çevirin.", resim = null, resimOku = oku)
+        assertEquals("cevabın başı yazılmaz", "user", rol(i, i["messages"]!!.jsonArray.size - 1))
+        assertTrue(yazi(icerik(i).last()), "Resimdeki" !in yazi(icerik(i).last()) && "stop" !in i)
+        assertEquals("resim yine görünür", 1, resimler(i).size)
+    }
+
     @Test fun okunan_yazinin_basini_tini_soyler_takilinca_durur() = SahteSunucu(" \nKÖŞE MARKET", "Kahve 5\nÇay 3\nÇay 3\nÇay 3\n" + "Su 1\n".repeat(60)).use { s ->
         val z = Zihin({ _, _ -> s.adres(true) }, resimOku = oku)
         val parcalar = ArrayList<String>()
