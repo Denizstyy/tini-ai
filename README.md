@@ -23,6 +23,7 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 ## Kullanım
 
 - Üstüne tıkla ve konuş. Fareyle tutup taşı. Sağ tıkla: yazılı sohbet, durdur, gizle, kapat.
+- Yazılı ve sesli sohbet tektir: sesle konuştukların yazılı sohbette görünür, Tini ikisinde de öncekileri hatırlar. Tini'yi kapatsan da kalır; baştan başlamak için yazılı sohbette "Yeni sohbet"e bas.
 - Üst çubukta, Discord gibi uygulamaların yanında Tini simgesi durur. Tıkla: konuş, Tini'yi gizle ya da göster, yazılı sohbet, ses seçimi, model seçimi, izinler, API, kapat. Fedora'da simgenin görünmesi için GNOME'un AppIndicator eklentisi açık olmalı.
 - Ses menüsünden beş kadın ve beş erkek sesinden birini seç. Tini yeni sesiyle kısa bir cümle söyler, seçimin yeniden kurulumda da kalır.
 - Model menüsünden (ya da yazılı sohbetteki Model düğmesinden) Tini'nin hangi modelle düşüneceğini seç. Ayrıntısı aşağıda.
@@ -120,7 +121,7 @@ OpenAI kütüphaneleri de çalışır: adres olarak `http://127.0.0.1:3939/v1`, 
 
 ## Gizlilik
 
-Konuşmaların bilgisayarında ya da telefonunda kalır. İnternet araması DuckDuckGo'ya, hava durumu sorgusu Open-Meteo'ya gider. Telefonda döviz sorusu Frankfurter'a (Avrupa Merkez Bankası kurları), "nedir, kimdir" gibi bilgi soruları Vikipedi'ye gider; Ayarlar'dan hepsi kapatılabilir.
+Konuşmaların bilgisayarında ya da telefonunda kalır. Bilgisayarda son 200 mesaj `~/tini-ai/sohbet.json` dosyasında durur; "Yeni sohbet" deyince silinir. İnternet araması DuckDuckGo'ya, hava durumu sorgusu Open-Meteo'ya gider. Telefonda döviz sorusu Frankfurter'a (Avrupa Merkez Bankası kurları), "nedir, kimdir" gibi bilgi soruları Vikipedi'ye gider; Ayarlar'dan hepsi kapatılabilir.
 
 Bilgisayardaki sesin kullandığı onnxruntime kitaplığı normalde Microsoft'a kullanım verisi yollar; Tini bunu kapatır.
 
@@ -132,7 +133,7 @@ Gösterdiğin ve çizdirdiğin resimler de bilgisayarından ya da telefonundan �
 
 ## Geliştirme
 
-Model listesi `zihinler.py`, çizim parçaları `cizer.py` içindedir. Testler: `/usr/bin/python3 -m unittest discover testler` (ekran yoksa başına `xvfb-run -a` yaz, yoksa pencere testleri atlanır). Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üretilir. Kaynaktaki `@ISIM@` yerine kurulumda kullanıcının adı yazılır.
+Model listesi `zihinler.py`, sohbetin kaydı `defter.py`, çizim parçaları `cizer.py` içindedir. Testler: `/usr/bin/python3 -m unittest discover testler` (ekran yoksa başına `xvfb-run -a` yaz, yoksa pencere testleri atlanır). Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üretilir. Kaynaktaki `@ISIM@` yerine kurulumda kullanıcının adı yazılır.
 
 ## Kullanılanlar
 
