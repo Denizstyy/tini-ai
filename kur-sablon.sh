@@ -9,7 +9,11 @@ trap 'echo; echo "Kurulum yarıda kaldı. Aynı komutu tekrar çalıştırırsan
 adim() { printf '\n== %s\n' "$*"; }
 
 isim="${TINI_ISIM:-}"
-if [ -z "$isim" ]; then read -rp "Tini sana nasıl seslensin? " isim </dev/tty; fi
+if [ -z "$isim" ]; then
+  eski="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["isim"])' "$KOK/secimler.json" 2>/dev/null || true)"
+  read -rp "Tini sana nasıl seslensin? ${eski:+[$eski] }" isim </dev/tty
+  isim="${isim:-$eski}"
+fi
 [[ "$isim" =~ ^[[:alpha:]][[:alpha:]\ ]{0,29}$ ]] || { echo "İsim yalnızca harflerden oluşsun."; exit 1; }
 mkdir -p "$KOK"
 
@@ -23,6 +27,7 @@ elif command -v apt-get >/dev/null; then
 else echo "Bu kurulum Fedora, Ubuntu ve Debian içindir."; exit 1; fi
 
 adim "2/5 Tini"
+[ ! -e "$KOK/ayarlar.json" ] || cp "$KOK/ayarlar.json" "$KOK/ayarlar.eski.json"
 sed '1,/^__DOSYALAR__$/d' "$0" | base64 -d | tar -xzf - -C "$KOK"
 python3 - "$KOK" "$isim" <<'PY'
 import sys
@@ -30,6 +35,9 @@ from pathlib import Path
 for ad in ("ayarlar.json", "maskot.py", "ses.py", "arayuz/index.html"):
     p = Path(sys.argv[1]) / ad
     p.write_text(p.read_text(encoding="utf-8").replace("@ISIM@", sys.argv[2]), encoding="utf-8")
+sys.path.insert(0, sys.argv[1])
+import secimler
+secimler.yaz(isim=sys.argv[2])  # Güncellemede yeniden yazmak gerekmesin.
 PY
 # Model: TINI_MODEL verilmişse o, yoksa sorulur. Bilgisayara uygun olan önerilir.
 MODEL="${TINI_MODEL:-$(python3 "$KOK/zihinler.py" sor)}"
@@ -73,8 +81,10 @@ else echo "Uygun bir ekran kartı bulunamadı (610M gibi tümleşik kartlar buna
 
 adim "4/5 Ses"
 export ORT_DISABLE_TELEMETRY=1   # Ses kitaplığı (onnxruntime) Microsoft'a kullanım verisi yollamasın.
-[ -x "$KOK/ortam/bin/pip" ] || python3 -m venv --system-site-packages "$KOK/ortam"
-"$KOK/ortam/bin/pip" install -q faster-whisper==1.2.1 supertonic==1.3.1 python-xlib
+# İşletim sistemi yükseltilince Python değişir ve eski ortam çalışmaz; o zaman baştan kurulur.
+"$KOK/ortam/bin/python" -m pip --version >/dev/null 2>&1 && [ -d "$KOK/ortam/lib/python$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" ] ||
+  python3 -m venv --clear --system-site-packages "$KOK/ortam"
+"$KOK/ortam/bin/python" -m pip install -q faster-whisper==1.2.1 supertonic==1.3.1 python-xlib
 mkdir -p "$KOK/ses"
 "$KOK/ortam/bin/python" -W ignore -c 'import sys; from supertonic import TTS; TTS(model_dir=sys.argv[1])' "$KOK/ses/supertonic"
 [ -s "$KOK/ses/whisper-small/model.bin" ] || "$KOK/ortam/bin/python" -W ignore -c \
@@ -99,11 +109,19 @@ Exec="$KOK/tini"
 Icon=$KOK/simge.svg
 Terminal=false
 Categories=Utility;
-Actions=sohbet;
+Actions=konus;sohbet;notlar;
+
+[Desktop Action konus]
+Name=Konuş
+Exec="$KOK/tini" konus
 
 [Desktop Action sohbet]
 Name=Yazılı sohbeti aç
 Exec="$KOK/tini" pencere
+
+[Desktop Action notlar]
+Name=Hatırlatıcılar ve notlar
+Exec="$KOK/tini" notlar
 MENU
 # Menü simgeyi hemen görsün diye önbellekleri tazeler (yoksa geçer).
 gtk-update-icon-cache -qtf "$uyg/icons/hicolor" 2>/dev/null || true

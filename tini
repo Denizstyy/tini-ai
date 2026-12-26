@@ -1,20 +1,36 @@
 #!/usr/bin/env bash
-# tini: maskotu başlatır.  tini pencere: yazılı sohbeti açar.
+# tini: maskotu başlatır.  tini pencere: yazılı sohbeti açar.  tini notlar: hatırlatıcıları ve notları açar.
+# tini konus: Tini'yi dinletir ya da susturur (klavye kısayoluna atanabilir).
 set -euo pipefail
 unset GDK_BACKEND
 kok="$(dirname "$(readlink -f "$0")")"
 adres="http://127.0.0.1:${TINI_PORT:-3939}/"
+# Kayıt dosyaları büyüyüp diski doldurmasın.
+for kayit in sunucu ollama maskot; do
+  if [ "$(stat -c %s "$kok/$kayit.log" 2>/dev/null || echo 0)" -gt 5000000 ]; then
+    tail -c 500000 "$kok/$kayit.log" >"$kok/$kayit.log.yeni" && cat "$kok/$kayit.log.yeni" >"$kok/$kayit.log"
+    rm -f "$kok/$kayit.log.yeni"
+  fi
+done
+if [ "${1:-}" = konus ] && ! flock -n "$kok/.maskot.kilit" true 2>/dev/null; then
+  no="$(cat "$kok/.maskot.kilit" 2>/dev/null || true)"
+  if [[ "$no" =~ ^[0-9]+$ ]]; then kill -USR1 "$no"; fi
+  exit 0
+fi
 acik() { curl -fsS -o /dev/null "${adres}api/durum" 2>/dev/null; }
 if ! acik; then
   setsid "$kok/ortam/bin/python" "$kok/sunucu.py" >>"$kok/sunucu.log" 2>&1 </dev/null &
   for _ in $(seq 50); do acik && break; sleep 0.2; done
 fi
-if [ "${1:-}" = pencere ]; then
-  if command -v google-chrome >/dev/null; then
-    setsid google-chrome --app="$adres" >/dev/null 2>&1 </dev/null &
-  else
-    xdg-open "$adres"
-  fi
+if [ "${1:-}" = pencere ] || [ "${1:-}" = notlar ]; then
+  [ "$1" = pencere ] || adres="$adres#notlar"
+  for t in google-chrome google-chrome-stable chromium chromium-browser brave-browser microsoft-edge; do
+    if command -v "$t" >/dev/null; then
+      setsid "$t" --app="$adres" >/dev/null 2>&1 </dev/null &
+      exit 0
+    fi
+  done
+  xdg-open "$adres"
 else
   setsid "$kok/ortam/bin/python" "$kok/maskot.py" >>"$kok/maskot.log" 2>&1 </dev/null &
 fi

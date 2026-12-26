@@ -78,6 +78,9 @@ sort -o notlar.txt a
 unzip -o a.zip
 nc.openbsd a 80
 r? a
+bilinmeyen-program a
+ls-benzeri a
+file -C -m a
 """.strip().splitlines()
 
 SUNULUR = {"ls -la": "ls", "df -h": "df", "free -h": "free", "uptime": "uptime", "lsblk": "lsblk",

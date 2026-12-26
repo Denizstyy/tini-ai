@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import time
 import urllib.request
 import wave
@@ -39,6 +40,17 @@ def kulak_ac(yol, model):
     except (OSError, RuntimeError, ValueError) as h:
         print("Ses tanıma işlemcide çalışacak:", h, flush=True)
         return WhisperModel(yol, device="cpu", compute_type="int8", cpu_threads=4)
+
+
+def wav_yap(dizi, hiz):
+    dizi = np.clip(np.asarray(dizi).reshape(-1), -1, 1)
+    tampon = io.BytesIO()
+    with wave.open(tampon, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(hiz)
+        w.writeframes((dizi * 32767).astype(np.int16).tobytes())
+    return tampon.getvalue()
 
 
 class Ses:
@@ -97,29 +109,25 @@ class Ses:
     def seslendir(self, metin):
         """Metni WAV baytlarına çevirir."""
         dizi, _ = self.agiz.synthesize(metin, self.tarz, total_steps=8, speed=self.tempo, lang="tr")
-        dizi = np.clip(np.asarray(dizi).reshape(-1), -1, 1)
-        tampon = io.BytesIO()
-        with wave.open(tampon, "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(self.agiz.sample_rate)
-            w.writeframes((dizi * 32767).astype(np.int16).tobytes())
-        return tampon.getvalue()
+        return wav_yap(dizi, self.agiz.sample_rate)
 
     @staticmethod
     def cal(wav, iptal):
-        calar = subprocess.Popen(["aplay", "-q", "-"], stdin=subprocess.PIPE)
-        try:
-            calar.stdin.write(wav)
-            calar.stdin.close()
+        with tempfile.TemporaryFile() as dosya:  # Boruya yazmak cümle bitene kadar bekletir, "Sus" gecikirdi.
+            dosya.write(wav)
+            dosya.seek(0)
+            calar = subprocess.Popen(["aplay", "-q", "-"], stdin=dosya)
             while calar.poll() is None:
                 if iptal.is_set():
                     calar.kill()
                 time.sleep(0.03)
-        except BrokenPipeError:
-            pass
-        finally:
-            calar.wait()
+
+    @staticmethod
+    def zil():
+        """Alarmın sesi: iki notalı kısa bir çan, WAV olarak."""
+        t = np.arange(int(HIZ * .45)) / HIZ
+        nota = [np.sin(2 * np.pi * f * t) * np.exp(-6 * t) * .5 for f in (880, 1175)]
+        return wav_yap(np.concatenate([*nota, *nota, np.zeros(HIZ // 2)]), HIZ)
 
 
 def okunur(metin):

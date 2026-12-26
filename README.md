@@ -18,7 +18,7 @@ Yeni sürüme geçmek için de aynı komutu çalıştır; seçimlerin, izinlerin
 
 En az 6 GB bellekli bir NVIDIA ekran kartı ve çalışan sürücüsü önerilir. Uygun kart yoksa işlemcide, daha yavaş çalışır.
 
-Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
+Ubuntu 26.04 üzerinde geliştirildi. Testler her değişiklikte Ubuntu'da ve Fedora'da kendiliğinden çalışır; ama gerçek bir Fedora masaüstünde, mikrofonla ve ekran kartıyla henüz denenmedi.
 
 ## Kullanım
 
@@ -28,13 +28,29 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 - Ses menüsünden beş kadın ve beş erkek sesinden birini seç. Tini yeni sesiyle kısa bir cümle söyler, seçimin yeniden kurulumda da kalır.
 - Model menüsünden (ya da yazılı sohbetteki Model düğmesinden) Tini'nin hangi modelle düşüneceğini seç. Ayrıntısı aşağıda.
 - Yazılı sohbette resim gösterirsin, Tini anlatır; "bana uzayda bir kedi çiz" dersen çizer. Ayrıntısı aşağıda.
-- Uygulama, site ve YouTube açar, sesi ve müziği yönetir, dosya bulur, internette arar, hava durumunu söyler.
+- Uygulama, site ve YouTube açar, sesi ve müziği yönetir, dosya bulur, internette arar, hava durumunu ve döviz kurunu söyler.
+- Hatırlatır, alarm ve sayaç kurar, not alır, söylediğini aklında tutar. Ayrıntısı aşağıda.
+- Menüdeki "Bilgisayar açılınca başla"yı işaretlersen oturum açılınca kendiliğinden gelir.
+- Klavyeden konuşmak için bilgisayarının klavye ayarlarında özel bir kısayol oluştur ve komut olarak `/home/KULLANICI_ADIN/tini-ai/tini konus` yaz. Aynı kısayol Tini'yi susturur da.
 - Komut çalıştırmadan, dosya yazmadan ve Discord'da birini aramadan önce ekranda izin ister. Komutun ve yazılacak dosyanın tamamını gösterir; okumadan Evet deme.
-- İzin sorarken Claude Code gibi «Evet, bir daha sorma» seçeneği de sunar. Bu izin işin türüne verilir: aynı komut (örneğin `ls`, `git status`), aynı klasöre dosya yazma ya da Discord'da aynı kişiyi arama. Dosya silebilen, üzerine yazabilen ya da başka bir komutu çalıştırabilen bilinen komutlarda (`sudo`, `rm`, `busybox`, `docker run`, `git clean` gibi) ve birden çok komutu birleştiren satırlarda bu seçenek çıkmaz, hep sorulur. Verdiğin izinleri menüdeki İzinler bölümünden tek tek geri alabilirsin.
+- İzin sorarken Claude Code gibi «Evet, bir daha sorma» seçeneği de sunar. Bu izin işin türüne verilir: aynı komut (örneğin `ls`, `git status`), aynı klasöre dosya yazma ya da Discord'da aynı kişiyi arama. Komutlarda bu seçenek yalnızca zararsız olduğu bilinenlerin kısa bir listesinde çıkar; geri kalan her komut ve birden çok komutu birleştiren satırlar her seferinde sorulur. Verdiğin izinleri menüdeki İzinler bölümünden tek tek geri alabilirsin.
 - Liquid Glass Launcher kuruluysa temasını, simge boyutunu, duvar kağıdını, ana ekran uygulamalarını ve diğer ayarlarını sesle değiştirir. İlk değişiklikten önce eski ayarları `settings.json.tini-yedek` olarak saklar.
 - Discord araması deneyseldir.
 
 Küçük bir model kullandığı için yanlış bilgi verebilir.
+
+## Hatırlatıcı, alarm ve notlar
+
+Yazarak ya da konuşarak söyle:
+
+- "Yarın dokuzda ilacımı hatırlat", "her pazartesi 8.30'da çöpü hatırlat", "on dakika sonra haber ver", "hafta içi yediye alarm kur". Çalınca "on dakika ertele" diyebilirsin.
+- "Not al: süt alınacak", "notlarımı oku", "2 numaralı notu sil".
+- "Şunu unutma: kahveyi şekersiz severim". Tini bunu sonraki sohbetlerde de bilir. En fazla 20 şey tutar, sonra en eskisi düşer.
+- "Hatırlatıcılarım neler?", "yarınki alarmı sil", "hakkımda ne biliyorsun?"
+
+Hepsini menüdeki "Hatırlatıcılar ve notlar"da ya da yazılı sohbetteki Notlar düğmesinde görüp silebilirsin.
+
+Hatırlatıcılar yalnızca bilgisayar ve Tini açıkken çalar. Kapalıyken zamanı geçeni, Tini açılınca söyler. Alarm, Tini'ye tıklayana kadar bir dakika çalar.
 
 ## Resimler
 
@@ -121,7 +137,9 @@ OpenAI kütüphaneleri de çalışır: adres olarak `http://127.0.0.1:3939/v1`, 
 
 ## Gizlilik
 
-Konuşmaların bilgisayarında ya da telefonunda kalır. Bilgisayarda son 200 mesaj `~/tini-ai/sohbet.json` dosyasında durur; "Yeni sohbet" deyince silinir. İnternet araması DuckDuckGo'ya, hava durumu sorgusu Open-Meteo'ya gider. Telefonda döviz sorusu Frankfurter'a (Avrupa Merkez Bankası kurları), "nedir, kimdir" gibi bilgi soruları Vikipedi'ye gider; Ayarlar'dan hepsi kapatılabilir.
+Konuşmaların bilgisayarında ya da telefonunda kalır. Bilgisayarda son 200 mesaj `~/tini-ai/sohbet.json` dosyasında durur; "Yeni sohbet" deyince silinir. İnternet araması DuckDuckGo'ya, hava durumu sorgusu Open-Meteo'ya, döviz sorusu Frankfurter'a (Avrupa Merkez Bankası kurları) gider. Telefonda "nedir, kimdir" gibi bilgi soruları Vikipedi'ye gider; Ayarlar'dan hepsi kapatılabilir.
+
+Bilgisayardaki sohbet, notlar, hatırlatıcılar ve Tini'nin aklında tuttukları `~/tini-ai` klasöründe, yalnızca senin okuyabileceğin dosyalarda durur. API ile bağlanan programlar bunları göremez.
 
 Bilgisayardaki sesin kullandığı onnxruntime kitaplığı normalde Microsoft'a kullanım verisi yollar; Tini bunu kapatır.
 
@@ -129,11 +147,17 @@ Gösterdiğin ve çizdirdiğin resimler de bilgisayarından ya da telefonundan �
 
 ## Ayarlar
 
-`~/tini-ai/ayarlar.json`: kişilik, konuşma hızı, maskot boyu. `derin_dusunme`: `"otomatik"` yalnızca gerçek sorularda düşünür, `false` hep hemen cevap verir.
+Kişilik, konuşma hızı, maskot boyu gibi ayarların hepsi `~/tini-ai/ayarlar.json` dosyasındadır, ama bu dosya her güncellemede yenilenir. Değiştirmek istediklerini `~/tini-ai/ayarlarim.json` adlı yeni bir dosyaya yaz; o hep kalır:
+
+```json
+{"konusma_hizi": 1.2, "maskot_boyu": 4}
+```
+
+Güncellemeden önceki `ayarlar.json`, `ayarlar.eski.json` olarak saklanır. `derin_dusunme`: `"otomatik"` yalnızca gerçek sorularda düşünür, `false` hep hemen cevap verir.
 
 ## Geliştirme
 
-Model listesi `zihinler.py`, sohbetin kaydı `defter.py`, çizim parçaları `cizer.py` içindedir. Testler: `/usr/bin/python3 -m unittest discover testler` (ekran yoksa başına `xvfb-run -a` yaz, yoksa pencere testleri atlanır). Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üretilir. Kaynaktaki `@ISIM@` yerine kurulumda kullanıcının adı yazılır.
+Model listesi `zihinler.py`, sohbetin kaydı `defter.py`, hatırlatıcı ve not sözleri `sozler.py`, söylenen zamanı anlama `zaman.py`, çizim parçaları `cizer.py` içindedir. Testler: `/usr/bin/python3 -m unittest discover testler` (ekran yoksa başına `xvfb-run -a` yaz, yoksa pencere testleri atlanır). Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üretilir. Kaynaktaki `@ISIM@` yerine kurulumda kullanıcının adı yazılır.
 
 ## Kullanılanlar
 

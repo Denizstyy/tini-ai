@@ -1,0 +1,39 @@
+name: Bilgisayar testleri
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testler-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sistem parçaları (kur-sablon.sh'deki liste)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y $(sed -n 's/^ *sudo apt-get install -y //p' kur-sablon.sh) python3-numpy python3-xlib xvfb shellcheck
+      - name: Betikler
+        run: shellcheck -S warning kur-sablon.sh tini paketle.sh
+      - name: Testler
+        run: xvfb-run -a dbus-run-session -- /usr/bin/python3 -m unittest discover testler
+
+  fedora:
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sistem parçaları (kur-sablon.sh'deki liste)
+        run: dnf install -y $(sed -n 's/^ *sudo dnf install -y //p' kur-sablon.sh) python3-numpy python3-xlib xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon util-linux procps-ng
+      - name: Testler
+        run: xvfb-run -a dbus-run-session -- /usr/bin/python3 -m unittest discover testler

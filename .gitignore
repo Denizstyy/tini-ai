@@ -16,5 +16,12 @@ api-anahtari.gecici
 cizim/
 gorseller/
 sohbet.json
+hatirlaticilar.json
+notlar.json
+hafiza.json
+ayarlarim.json
+ayarlar.eski.json
+*.gecici
+*.bozuk
 sohbet.gecici
 sohbet.bozuk

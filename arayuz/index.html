@@ -95,8 +95,22 @@ dialog h2{font-size:20px;margin:0 0 10px}
 #cizim{margin:0 0 18px}
 #cizim p{margin:2px 0 0;color:var(--soluk);font-size:15px}
 #cizim p.hata{color:var(--dikkat)}
+#defterler{width:min(560px,92vw);max-height:88vh;overflow-y:auto}
+#defterler h2{outline:0}#defterler h2:not(:first-child){margin:22px 0 4px}
+#defterler ul{list-style:none;margin:0;padding:0}
+#defterler li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid var(--cizgi)}
+#defterler li span{min-width:0;overflow-wrap:anywhere}
+#defterler li small{display:block;color:var(--soluk);font-size:15px}
+#defterler li button{flex:none;border:2px solid var(--cizgi);border-radius:12px;padding:5px 12px;background:none;font-weight:600;font-size:15px}
+#defterler p{margin:2px 0 0;color:var(--soluk);font-size:15px}
+#defterler p.hata{color:var(--dikkat)}
+#defterler>.dugmeler{margin-top:20px}
+.kod{position:relative}
+.kod button{position:absolute;top:6px;right:6px;border:0;border-radius:8px;padding:4px 10px;background:#fdeeda;color:#2c1748;font-size:14px;font-weight:600;opacity:0}
+.kod:hover button,.kod button:focus-visible{opacity:1}
+@media(hover:none){.kod button{opacity:1}}
 #model-hata{color:var(--dikkat);font-weight:600;margin:0 0 12px}
-@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:30vh 1fr}#notalar{height:44px}#maskot{padding-top:8px}header,#akis,form{padding-left:16px;padding-right:16px}#bos{margin-top:2vh}#bos h2{font-size:28px}}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:30vh 1fr}#notalar{height:44px}#maskot{padding-top:8px}header,#akis,form{padding-left:16px;padding-right:16px}header{flex-wrap:wrap;gap:0 4px;padding-top:8px;padding-bottom:8px}#durum{flex:1 0 50%}header button{padding:6px 9px}#bos{margin-top:2vh}#bos h2{font-size:28px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -109,6 +123,7 @@ dialog h2{font-size:20px;margin:0 0 10px}
   <header>
     <h1>Tini AI</h1><p id="durum" role="status">Uyanıyor…</p>
     <button id="model" type="button" aria-haspopup="dialog">Model</button>
+    <button id="notlarim" type="button" aria-haspopup="dialog">Notlar</button>
     <button id="ses" type="button" aria-pressed="false" hidden>Sesli oku</button>
     <button id="yeni" type="button">Yeni sohbet</button>
     <button id="kapat" type="button">Kapat</button>
@@ -142,6 +157,10 @@ dialog h2{font-size:20px;margin:0 0 10px}
   <h2 class="ikinci">Resim çizme</h2>
   <div id="cizim"></div>
   <div class="dugmeler"><button type="button" id="model-kapat" class="evet">Tamam</button></div>
+</dialog>
+<dialog id="defterler" aria-label="Hatırlatıcılar ve notlar">
+  <div id="defter-icerik"></div>
+  <div class="dugmeler"><button type="button" id="defter-kapat" class="evet">Tamam</button></div>
 </dialog>
 <script>
 const $ = id => document.getElementById(id);
@@ -185,10 +204,16 @@ function satirici(el, t) {
     const c = document.createElement(tur); c.textContent = tur === 'strong' ? p.slice(2, -2) : p.slice(1, -1); el.append(c);
   }
 }
+function kodKutusu(kod) {
+  const k = document.createElement('div'), p = document.createElement('pre'), b = document.createElement('button');
+  k.className = 'kod'; p.textContent = kod; b.type = 'button'; b.textContent = 'Kopyala';
+  b.onclick = async () => { try { await navigator.clipboard.writeText(kod); b.textContent = 'Kopyalandı'; } catch { b.textContent = 'Kopyalanamadı'; } setTimeout(() => b.textContent = 'Kopyala', 1500); };
+  k.append(p, b); return k;
+}
 function yaz(el, t) {
   el.replaceChildren();
   t.split('```').forEach((b, i) => {
-    if (i % 2) { const p = document.createElement('pre'); p.textContent = b.replace(/^[\w+#-]*\n/, '').trimEnd(); el.append(p); return; }
+    if (i % 2) { el.append(kodKutusu(b.replace(/^[\w+#-]*\n/, '').trimEnd())); return; }
     for (const par of b.split(/\n{2,}/)) if (par.trim()) {
       const p = document.createElement('p');
       satirici(p, par.trim().replace(/^#{1,6}\s+(.+)$/gm, '**$1**').replace(/^\s*[*-]\s+/gm, '• ')); el.append(p);
@@ -249,7 +274,7 @@ function goster() {
   if ($('bos')) return;
   const d = document.createElement('div'); d.id = 'bos';
   const h = document.createElement('h2'); h.textContent = 'Selam @ISIM@, bugün ne yapıyoruz?'; d.append(h);
-  for (const o of ['Yarın hava nasıl olacak?', 'Bana uzayda bir kedi çiz', 'Discord’u aç', 'Bilgisayarımda ne kadar boş yer var?']) {
+  for (const o of ['Yarın hava nasıl olacak?', 'Bana uzayda bir kedi çiz', 'Yarın dokuzda ilacımı hatırlat', 'Discord’u aç', 'Bilgisayarımda ne kadar boş yer var?']) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.onclick = () => yolla(o); d.append(b);
   }
   akis.append(d);
@@ -416,6 +441,37 @@ async function isYap(yol, veri) {
 $('model').onclick = () => { $('modeller').showModal(); $('modeller').scrollTop = 0; modellereBak(); };
 $('model-kapat').onclick = () => $('modeller').close();
 setInterval(modellereBak, 1500);
+
+// Hatırlatıcılar, notlar ve Tini'nin aklında tuttukları: görülür ve tek tek silinir.
+const DEFTERLER = [
+  ['hatirlaticilar', 'Hatırlatıcılar', 'Kurulu hatırlatıcı yok. “Yarın dokuzda ilacımı hatırlat” diyebilirsin.'],
+  ['notlar', 'Notlar', 'Not yok. “Not al: süt alınacak” diyebilirsin.'],
+  ['hafiza', 'Tini’nin aklında tuttukları', 'Henüz bir şey yok. “Şunu unutma: kahveyi şekersiz severim” diyebilirsin.']];
+function defterleriCiz(d, hata) {
+  const yap = (etiket, metin, sinif) => { const e = document.createElement(etiket); e.textContent = metin; if (sinif) e.className = sinif; return e; };
+  const kutu = $('defter-icerik'); kutu.replaceChildren(); if (hata) { const p = yap('p', hata, 'hata'); p.setAttribute('role', 'alert'); kutu.append(p); }
+  for (const [tur, baslik, bos] of d ? DEFTERLER : []) {
+    kutu.append(yap('h2', baslik)); if (!d[tur].length) { kutu.append(yap('p', bos)); continue; }
+    const ul = document.createElement('ul'); kutu.append(ul);
+    for (const k of d[tur]) {
+      const li = document.createElement('li'), s = yap('span', k.metin), b = yap('button', 'Sil');
+      if (k.ne_zaman) s.append(yap('small', k.ne_zaman));
+      b.type = 'button'; b.setAttribute('aria-label', 'Sil: ' + k.metin); b.onclick = () => { b.disabled = true; defterlereBak(gonderi({ tur, no: k.no })); };
+      li.append(s, b); ul.append(li);
+    }
+  }
+}
+async function defterlereBak(sil) {
+  try {
+    const r = await fetch(sil ? '/api/defter-sil' : '/api/defterler', sil); if (!r.ok) throw 0;
+    defterleriCiz(await r.json());
+  } catch { defterleriCiz(null, sil ? 'Silinemedi. Biraz sonra yeniden dene.' : 'Notlara bakılamadı. Tini’yi kapatıp yeniden aç.'); }
+}
+function defterleriAc() { if (!$('defterler').open) $('defterler').showModal(); $('defter-kapat').focus(); defterlereBak(); }
+$('notlarim').onclick = defterleriAc;
+$('defter-kapat').onclick = () => $('defterler').close();
+if (location.hash === '#notlar') defterleriAc();
+addEventListener('hashchange', () => { if (location.hash === '#notlar') defterleriAc(); });
 
 async function durumBak() {
   if (kapandi) return;

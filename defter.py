@@ -2,12 +2,12 @@
 
 sohbet.json'da durur, yalnızca kullanıcı okuyabilir ve yeniden kurulumda silinmez.
 """
-import json
-import os
 import re
 import secrets
 import sys
 import threading
+
+from notlar import gizli_yaz, liste_oku
 
 EN_COK = 200  # Saklanan mesaj sayısı
 GORSEL_ADI = re.compile(r"[0-9a-f]{32}\.jpg")
@@ -35,29 +35,12 @@ class Defter:
         self.yol = yol
         self.kilit = threading.Lock()
         self.surum = _no()  # Her değişiklikte yenilenir; pencere neyi gördüğünü bununla söyler.
-        self.mesajlar = []
-        try:
-            ham = json.loads(yol.read_text(encoding="utf-8"))
-            if not isinstance(ham, list):
-                raise ValueError("liste değil")
-            self.mesajlar = [m | {"no": str(h.get("no") or m["no"])} for h in ham if (m := _ayikla(h))]
-        except FileNotFoundError:
-            pass
-        except (OSError, ValueError) as h:
-            print("Eski sohbet okunamadı:", h, file=sys.stderr, flush=True)
-            try:
-                os.replace(yol, yol.with_suffix(".bozuk"))
-            except OSError:
-                pass
+        self.mesajlar = [_ayikla(h) | ({"no": str(h["no"])} if h.get("no") else {}) for h in liste_oku(yol, _ayikla)]
 
     def _degisti(self, mesajlar):
         self.mesajlar, self.surum = mesajlar[-EN_COK:], _no()
-        gecici = self.yol.with_suffix(".gecici")
         try:
-            fd = os.open(gecici, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(self.mesajlar, f, ensure_ascii=False, indent=1)
-            os.replace(gecici, self.yol)
+            gizli_yaz(self.yol, self.mesajlar)
         except OSError as h:  # Disk dolu olsa da sohbet sürer.
             print("Sohbet kaydedilemedi:", h, file=sys.stderr, flush=True)
 
@@ -83,6 +66,11 @@ class Defter:
             if yer:
                 m = {"no": no, "role": "assistant", "content": metin} | ({"resim": resim} if resim else {})
                 self._degisti([*self.mesajlar[:yer], m, *self.mesajlar[yer:]])
+
+    def ekle(self, metin):
+        """Tini'nin kendiliğinden söylediği: zamanı gelen hatırlatıcı."""
+        with self.kilit:
+            self._degisti([*self.mesajlar, {"no": _no(), "role": "assistant", "content": metin}])
 
     def tasi(self, eskiler):
         """Önceki sürümün tarayıcıda sakladığı sohbeti başa ekler."""

@@ -1,10 +1,13 @@
-"""Menüden seçilenler: ses ve model. secimler.json'da durur, yeniden kurulumda silinmez."""
+"""Menüden seçilenler (ses, model) secimler.json'da, kullanıcının elle değiştirdikleri ayarlarim.json'da
+durur; ikisi de yeniden kurulumda silinmez. ayarlar.json'daki varsayılanlar her sürümde yenilenir."""
 import fcntl
 import json
 import os
+import sys
 from pathlib import Path
 
-DOSYA = Path(__file__).resolve().parent / "secimler.json"
+KOK = Path(__file__).resolve().parent
+DOSYA = KOK / "secimler.json"
 
 
 def oku():
@@ -13,6 +16,23 @@ def oku():
         return veri if isinstance(veri, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+def ayarlar():
+    """Varsayılanlar, üstüne ayarlarim.json, onun üstüne menüden seçilenler."""
+    ayar = json.loads((KOK / "ayarlar.json").read_text(encoding="utf-8"))
+    try:
+        benim = json.loads((KOK / "ayarlarim.json").read_text(encoding="utf-8"))
+        if not isinstance(benim, dict):
+            raise ValueError("{ } içinde olmalı")
+        if isinstance(benim.get("secenekler"), dict):
+            benim["secenekler"] = ayar["secenekler"] | benim["secenekler"]
+        ayar |= benim
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError) as h:
+        print("ayarlarim.json okunamadı, varsayılan ayarlar kullanılıyor:", h, file=sys.stderr, flush=True)
+    return ayar | {k: v for k, v in oku().items() if v}
 
 
 def yaz(**yeni):
