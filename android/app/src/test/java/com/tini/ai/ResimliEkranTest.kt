@@ -88,6 +88,15 @@ class ResimliEkranTest : EkranDenemesi() {
         }
     }
 
+    @Test fun dosyasi_olmayan_resmin_yerinde_yazi_durur() {
+        sohbette(Mesaj(true, "Bu ne?", resim = "1-1.jpg"), Mesaj(false, "İşte çizdim!", resim = resim(), tarif = "a hill"))
+        ekranda { v ->
+            sonuna("yazı çıktı") { "Bu resmi bulamadım" in yazilar(v) }
+            cek(v, "21-kayip-resim")
+            assertEquals("yalnız kayıp olanda", 1, Regex("Bu resmi bulamadım").findAll(yazilar(v)).count())
+        }
+    }
+
     @Test @Config(qualifiers = "w411dp-h1200dp-night-420dpi") fun resimli_sohbet_gece() { resimliSohbet(); ekranda { cek(it, "12-resimli-gece", 1080, 3150) } }
 
     @Test fun cizerken_yeri_gorunur() {

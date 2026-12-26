@@ -77,12 +77,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
-/** Saklanan bir resim. Yeri baştan bellidir ki dosya okununca liste zıplamasın. */
+/** Saklanan bir resim. Yeri baştan bellidir ki dosya okununca liste zıplamasın; dosyası yoksa orada bunu yazar. */
 @Composable
 private fun Resim(ad: String, aciklama: String, modifier: Modifier, olcek: ContentScale = ContentScale.Crop) {
     val resimler = LocalContext.current.tini.resimler
-    val b by produceState<ImageBitmap?>(null, ad) { value = withContext(Dispatchers.IO) { resimler.ac(ad)?.asImageBitmap() } }
-    Box(modifier.semantics { contentDescription = aciklama }) { b?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = olcek) } }
+    var yok by remember(ad) { mutableStateOf(false) }
+    val b by produceState<ImageBitmap?>(null, ad) {
+        value = withContext(Dispatchers.IO) { resimler.ac(ad)?.asImageBitmap() }
+        yok = value == null
+    }
+    Box(modifier.semantics { contentDescription = aciklama }, Alignment.Center) {
+        b?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = olcek) }
+        if (yok) Text("Bu resmi bulamadım.", Modifier.background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** Sohbetteki resim; dokununca büyür. */
