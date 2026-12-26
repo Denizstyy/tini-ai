@@ -726,17 +726,7 @@ class Maskot:
             self.cevapla(soz)
 
     def onay_sor(self, istek):
-        hep = istek.get("hep")
-        ek = f"\n\n«Evet, bir daha sorma» dersen {hep} için bir daha sormam." if hep else ""
-        p = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text="Tini izin istiyor",
-                              secondary_text=istek["metin"] + ek)
-        p.add_button("Hayır", Gtk.ResponseType.NO)
-        if hep:
-            p.add_button("Evet, bir daha sorma", Gtk.ResponseType.ACCEPT)
-        p.add_button("Evet", Gtk.ResponseType.YES)
-        p.set_default_response(Gtk.ResponseType.NO)
-        p.set_keep_above(True)
-        p.set_position(Gtk.WindowPosition.CENTER)
+        p = onay_penceresi(istek["metin"], istek.get("hep"))
 
         def cevap(_, secim):
             p.destroy()
@@ -787,6 +777,36 @@ class Maskot:
             self.mutlu_sonu = time.time() + 1
         if hata:
             raise hata[0]
+
+
+def onay_penceresi(metin, hep=None):
+    """İzin penceresi. Uzun komut ve dosyalar kesilmez, kaydırılır; düğmeler hep ekranda kalır."""
+    soru, _, ayrinti = metin.partition("\n\n")
+    p = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text="Tini izin istiyor", secondary_text=soru)
+    if ayrinti:
+        yazi = Gtk.TextView(editable=False, cursor_visible=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR,
+                            left_margin=8, right_margin=8, top_margin=8, bottom_margin=8)
+        yazi.get_buffer().set_text(ayrinti)
+        satir = sum(1 + len(s) // 55 for s in ayrinti.split("\n"))  # Yaklaşık; fazlası kaydırılır.
+        kutu = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, overlay_scrolling=False,
+                                  shadow_type=Gtk.ShadowType.IN,
+                                  min_content_width=440, min_content_height=min(280, 36 + 19 * satir))
+        kutu.add(yazi)
+        kutu.show_all()
+        p.get_message_area().pack_start(kutu, True, True, 0)
+    if hep:
+        ek = Gtk.Label(label=f"«Evet, bir daha sorma» dersen {hep} için bir daha sormam.", wrap=True,
+                       max_width_chars=60, xalign=0, visible=True)
+        p.get_message_area().pack_start(ek, False, False, 0)
+    hayir = p.add_button("Hayır", Gtk.ResponseType.NO)
+    if hep:
+        p.add_button("Evet, bir daha sorma", Gtk.ResponseType.ACCEPT)
+    p.add_button("Evet", Gtk.ResponseType.YES)
+    p.set_default_response(Gtk.ResponseType.NO)
+    hayir.grab_focus()
+    p.set_keep_above(True)
+    p.set_position(Gtk.WindowPosition.CENTER)
+    return p
 
 
 def main():

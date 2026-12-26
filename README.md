@@ -28,8 +28,8 @@ Ubuntu 26.04 üzerinde geliştirildi. Fedora'da henüz denenmedi.
 - Model menüsünden (ya da yazılı sohbetteki Model düğmesinden) Tini'nin hangi modelle düşüneceğini seç. Ayrıntısı aşağıda.
 - Yazılı sohbette resim gösterirsin, Tini anlatır; "bana uzayda bir kedi çiz" dersen çizer. Ayrıntısı aşağıda.
 - Uygulama, site ve YouTube açar, sesi ve müziği yönetir, dosya bulur, internette arar, hava durumunu söyler.
-- Komut çalıştırmadan, dosya yazmadan ve Discord'da birini aramadan önce ekranda izin ister. Komutu okumadan Evet deme.
-- İzin sorarken Claude Code gibi «Evet, bir daha sorma» seçeneği de sunar. Bu izin işin türüne verilir: aynı komut (örneğin `ls`, `git status`), aynı klasöre dosya yazma ya da Discord'da aynı kişiyi arama. `sudo`, `rm` gibi her işi yapabilen komutlarda ve birden çok komutu birleştiren satırlarda bu seçenek çıkmaz, hep sorulur. Verdiğin izinleri menüdeki İzinler bölümünden tek tek geri alabilirsin.
+- Komut çalıştırmadan, dosya yazmadan ve Discord'da birini aramadan önce ekranda izin ister. Komutun ve yazılacak dosyanın tamamını gösterir; okumadan Evet deme.
+- İzin sorarken Claude Code gibi «Evet, bir daha sorma» seçeneği de sunar. Bu izin işin türüne verilir: aynı komut (örneğin `ls`, `git status`), aynı klasöre dosya yazma ya da Discord'da aynı kişiyi arama. Dosya silebilen, üzerine yazabilen ya da başka bir komutu çalıştırabilen bilinen komutlarda (`sudo`, `rm`, `busybox`, `docker run`, `git clean` gibi) ve birden çok komutu birleştiren satırlarda bu seçenek çıkmaz, hep sorulur. Verdiğin izinleri menüdeki İzinler bölümünden tek tek geri alabilirsin.
 - Liquid Glass Launcher kuruluysa temasını, simge boyutunu, duvar kağıdını, ana ekran uygulamalarını ve diğer ayarlarını sesle değiştirir. İlk değişiklikten önce eski ayarları `settings.json.tini-yedek` olarak saklar.
 - Discord araması deneyseldir.
 
@@ -132,7 +132,7 @@ Gösterdiğin ve çizdirdiğin resimler de bilgisayarından ya da telefonundan �
 
 ## Geliştirme
 
-Model listesi `zihinler.py`, çizim parçaları `cizer.py` içindedir. Testler: `/usr/bin/python3 -m unittest discover testler`. Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üretilir. Kaynaktaki `@ISIM@` yerine kurulumda kullanıcının adı yazılır.
+Model listesi `zihinler.py`, çizim parçaları `cizer.py` içindedir. Testler: `/usr/bin/python3 -m unittest discover testler` (ekran yoksa başına `xvfb-run -a` yaz, yoksa pencere testleri atlanır). Dosyaları değiştirdikten sonra `./paketle.sh` ile `tini-kur.sh` yeniden üretilir. Kaynaktaki `@ISIM@` yerine kurulumda kullanıcının adı yazılır.
 
 ## Kullanılanlar
 

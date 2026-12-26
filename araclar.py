@@ -549,9 +549,15 @@ TANIM = [
     _("discord_ara", "Discord'da bir arkadaşı sesli arar.", kisi="Arkadaşın Discord'daki adı"),
 ]
 ISLEV = {t["function"]["name"]: globals()[t["function"]["name"]] for t in TANIM}
+def _yazma_onayi(a):
+    """İçerik kesilmeden gösterilir; boyu da yazar ki aşağı kaydırılacak yer olduğu anlaşılsın."""
+    i = a["icerik"]
+    return (f"Bu dosyayı oluşturayım mı?\n\n{a['yol']}\n{len(i)} karakter, {len(i.splitlines())} satır\n\n{i}")
+
+
 ONAY = {
     "komut_calistir": lambda a: f"Bu komutu çalıştırayım mı?\n\n{a['komut']}",
-    "dosya_yaz": lambda a: f"Bu dosyayı oluşturayım mı?\n\n{a['yol']}\n\n{a['icerik'][:600]}",
+    "dosya_yaz": _yazma_onayi,
     "discord_ara": lambda a: f"Discord'da şu kişiyi arayayım mı?\n\n{a['kisi']}",
 }
 ANLAT = {"baslatici_ayarla": "Başlatıcıyı ayarlıyorum", "internette_ara": "İnternette arıyorum", "sayfa_oku": "Sayfayı okuyorum", "dosya_bul": "Dosyalarına bakıyorum"}
