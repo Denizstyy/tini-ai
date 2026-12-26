@@ -12,7 +12,7 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /** Where a running model answers: an OpenAI-style chat API on this phone only. */
-data class MotorAdresi(val baseUrl: String, val apiKey: String, /** Çalışan model dosyasının adı. */ val model: String = "")
+data class MotorAdresi(val baseUrl: String, val apiKey: String, /** Çalışan model dosyasının adı. */ val model: String = "", /** Resme bakabiliyor mu. */ val goz: Boolean = false)
 
 class MotorHatasi(message: String) : Exception(message)
 
@@ -32,6 +32,7 @@ class Motor(
     private var process: Process? = null
     private var endpoint: MotorAdresi? = null
     private var model: File? = null
+    private var eyes: File? = null
     private val timer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "tini-idle").apply { isDaemon = true } }
     private var idleStop: ScheduledFuture<*>? = null
     /** A turn is using the server; it is never stopped for being idle or for memory meanwhile. */
@@ -45,13 +46,16 @@ class Motor(
      * Starts the server if needed and waits until the model is loaded (several seconds the first
      * time). Blocking: call it off the main thread. [isActive] returning false gives up early.
      * The caller reports the end of its turn with [done].
+     *
+     * [goz] is the model's vision part. It takes half a gigabyte more, so it is loaded only when a
+     * picture has to be seen; a server that already has it also answers plain questions.
      */
     @Synchronized
-    fun ensureRunning(modelFile: File, isActive: () -> Boolean = { true }): MotorAdresi {
+    fun ensureRunning(modelFile: File, goz: File? = null, isActive: () -> Boolean = { true }): MotorAdresi {
         users++ // Matched by done(), also after a failure.
         idleStop?.cancel(false)
         val current = endpoint
-        if (current != null && process?.isAlive == true && model == modelFile) {
+        if (current != null && process?.isAlive == true && model == modelFile && (goz == null || goz == eyes)) {
             return current
         }
         stopLocked()
@@ -72,7 +76,7 @@ class Motor(
             "--reasoning", "off",
             "--cache-ram", "0",
             "--no-webui",
-        )
+        ) + if (goz == null) emptyList() else listOf("--mmproj", goz.path)
         val builder = ProcessBuilder(command)
             .redirectErrorStream(true)
             .redirectOutput(logFile)
@@ -84,12 +88,14 @@ class Motor(
         }
         process = p
         model = modelFile
-        val ep = MotorAdresi("http://127.0.0.1:$port", key, modelFile.name)
+        eyes = goz
+        val ep = MotorAdresi("http://127.0.0.1:$port", key, modelFile.name, goz != null)
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(START_TIMEOUT_S)
         while (true) {
             if (!p.isAlive) {
+                val killed = p.exitValue() == 128 + 9 // Android took the memory back.
                 stopLocked()
-                throw MotorHatasi(crashMessage())
+                throw MotorHatasi(if (killed) NO_MEMORY else crashMessage())
             }
             if (!isActive()) {
                 stopLocked()
@@ -147,6 +153,7 @@ class Motor(
         process = null
         endpoint = null
         model = null
+        eyes = null
     }
 
     private fun scheduleIdleStop() {
@@ -182,7 +189,7 @@ class Motor(
         }
         return when {
             "failed to allocate" in tail || "out of memory" in tail.lowercase() || "bad_alloc" in tail ->
-                "Telefonda model için yeterli bellek yok. Diğer uygulamaları kapatıp yeniden dene."
+                NO_MEMORY
             "failed to load model" in tail || "gguf" in tail.lowercase() && "error" in tail.lowercase() ->
                 "Model dosyası okunamadı. Ayarlar'dan inen dosyaları silip yeniden indir."
             else -> "Tini'nin motoru beklenmedik biçimde kapandı."
@@ -194,6 +201,7 @@ class Motor(
         private const val START_TIMEOUT_S = 180L
         private const val IDLE_MINUTES = 5L
         private const val MEMORY_SHORT_S = 20L
+        internal const val NO_MEMORY = "Telefonda bunun için yeterli boş bellek yok. Diğer uygulamaları kapatıp yeniden dene."
 
         /** Big cores only on most phones: 4 threads beats 8 that include the small cores. */
         fun defaultThreads(): Int = Runtime.getRuntime().availableProcessors().let { (it / 2).coerceIn(2, 4) }

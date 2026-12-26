@@ -52,7 +52,7 @@ class GercekModelTest {
             var sira = 0
             val sohbet = Sohbet(
                 CoroutineScope(SupervisorJob() + Dispatchers.Default), { Ayar(isim = "Deniz") }, Eller(telefon, Internet("http://127.0.0.1:1"), BellekNot(), BellekNot(), BellekHatirlatici(), { Ayar() }, {}),
-                Zihin({ a -> motor.ensureRunning(File(m!!), a) }) { motor.done() },
+                Zihin({ _, a -> motor.ensureRunning(File(m!!), null, a) }) { motor.done() },
                 { object : SesTakimi {
                     override val kulak = kulak
                     override val agiz = agiz

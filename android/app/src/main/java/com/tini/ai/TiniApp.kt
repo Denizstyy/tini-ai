@@ -62,14 +62,12 @@ class TiniApp : Application() {
         hafiza = NotDosyasi(File(filesDir, "hafiza.json"))
         resimler = Resimler(this)
         val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz })
-        val adres = { aktif: () -> Boolean ->
-            motor.ensureRunning(modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç."), aktif)
+        val adres = { goz: Boolean, aktif: () -> Boolean ->
+            val z = modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç.")
+            motor.ensureRunning(z, if (goz) modeller.gozYolu() else null, aktif)
         }
         sohbet = Sohbet(
-            kapsam, { ayarlar.simdi }, eller, Zihin(adres, { hafiza.oku() }) { motor.done() }, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")),
-            isit = {
-                try { adres { true } } catch (e: MotorHatasi) { /* Cevap verirken yine denenir ve orada söylenir. */ } finally { motor.done() }
-            },
+            kapsam, { ayarlar.simdi }, eller, Zihin(adres, { hafiza.oku() }, { resimler.yol(it)?.readBytes() }) { motor.done() }, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")),
             bitti = ses::kullanildi,
         )
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {

@@ -67,7 +67,7 @@ class TelefonTest {
         val motor = Motor(app)
         try {
             val parcalar = ArrayList<String>()
-            Zihin({ motor.ensureRunning(m) }) { motor.done() }.cevapla("", emptyList(), "Hello", null, { parcalar.size < 5 }) { parcalar += it }
+            Zihin({ _, _ -> motor.ensureRunning(m) }) { motor.done() }.cevapla("", emptyList(), "Hello", null, { parcalar.size < 5 }) { parcalar += it }
             assertTrue("$parcalar", parcalar.size >= 5)
         } finally {
             motor.stop()

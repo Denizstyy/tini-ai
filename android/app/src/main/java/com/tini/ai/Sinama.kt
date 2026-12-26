@@ -69,7 +69,7 @@ class Sinama(
                 val acilis = sure(bas)
                 val soru = System.nanoTime()
                 var ilk = 0L
-                val z = Zihin({ a }).cevapla("", emptyList(), "Merhaba Tini, nasılsın?", null, { true }) { if (ilk == 0L) ilk = System.nanoTime() }
+                val z = Zihin({ _, _ -> a }).cevapla("", emptyList(), "Merhaba Tini, nasılsın?", null, { true }) { if (ilk == 0L) ilk = System.nanoTime() }
                 "${d.name}, $acilis sn'de açıldı, ilk söz ${"%.1f".format(TR, (ilk - soru) / 1e9)} sn, cevap ${sure(soru)} sn: \"${z.take(120)}\""
             } finally {
                 motor.done()

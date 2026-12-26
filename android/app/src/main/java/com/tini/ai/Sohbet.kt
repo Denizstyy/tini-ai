@@ -46,8 +46,6 @@ class Sohbet(
     /** Ses modellerini gerekirse yükler; birkaç saniye sürebilir. */
     private val ses: () -> SesTakimi,
     private val defter: Defter,
-    /** Zihni önceden uyandırır, böylece ilk cevap daha çabuk gelir. */
-    private val isit: () -> Unit = {},
     private val bitti: () -> Unit = {},
 ) {
     private val _durum = MutableStateFlow(Durum())
@@ -154,7 +152,7 @@ class Sohbet(
 
     private suspend fun sesliSohbet(aktif: () -> Boolean) {
         goster(aktif, Durum(Hal.UYAN, "Uyanıyorum…"))
-        kapsam.launch(Dispatchers.IO) { isit() }
+        kapsam.launch(Dispatchers.IO) { zihin.isit(_mesajlar.value) } // İlk cevap daha çabuk gelir.
         val t = ses()
         t.odak(true)
         try {
