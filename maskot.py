@@ -7,6 +7,7 @@ import json
 import queue
 import random
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -23,6 +24,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
+import acilis
 import anahtar
 import izinler
 import secimler
@@ -45,8 +47,7 @@ ADRES = f"http://127.0.0.1:{os.environ.get('TINI_PORT', '3939')}"
 SUNUCU = urllib.request.OpenerDirector()
 for _tur in (urllib.request.HTTPHandler, urllib.request.HTTPDefaultErrorHandler, urllib.request.HTTPErrorProcessor):
     SUNUCU.add_handler(_tur())
-AYAR = json.loads((KOK / "ayarlar.json").read_text(encoding="utf-8"))
-AYAR.update(secimler.oku())  # Menüden seçilenler.
+AYAR = secimler.ayarlar()
 SESLER = [(f"F{i}", f"Kadın {i}") for i in range(1, 6)] + [(f"M{i}", f"Erkek {i}") for i in range(1, 6)]
 B = AYAR["maskot_boyu"]
 EN, BOY, UST = 48, 56, 4  # UST: zıplama payı
@@ -152,6 +153,7 @@ class Tepsi:
         self.goster = self.oge(menu, maskot.gorunum_degis)
         self.dolas = self.oge(menu, maskot.dolas_degis)
         self.oge(menu, maskot.sohbet_ac, "Yazılı sohbeti aç")
+        self.oge(menu, maskot.notlar_ac, "Hatırlatıcılar ve notlar")
         ses = Gtk.MenuItem(label="Ses")
         ses_menu, self.sesler = maskot.ses_menusu()
         ses.set_submenu(ses_menu)
@@ -168,6 +170,7 @@ class Tepsi:
         self.izin_zamani = self.izin_degisti()
         GLib.timeout_add_seconds(2, self.izinlere_bak)
         menu.append(Gtk.SeparatorMenuItem())
+        menu.append(maskot.acilis_ogesi())
         self.oge(menu, maskot.kapat, "Kapat")
         menu.show_all()
         self.g.set_menu(menu)
@@ -241,8 +244,9 @@ class Maskot:
         self.mutlu_sonu = 0
         self.iptal = threading.Event()
         self.tetik = queue.Queue()
-        self.gecmis = []
         self.kopuk = 0
+        self.soylenen = set()     # Zamanı gelip söylenmiş hatırlatıcılar
+        self.izin_p = None        # Açık izin penceresi
         self.gorunur = True
         self.modeller = None      # Sunucudan gelen model listesi
         self.model_no = 0         # Bir seçim yapılırken yolda olan eski listeyi ayırt eder.
@@ -264,6 +268,8 @@ class Maskot:
                 print("Tepsi simgesi açılamadı:", repr(h), file=sys.stderr, flush=True)
         GLib.timeout_add(40, self.adim)
         GLib.timeout_add_seconds(5, self.motor_bak)
+        GLib.timeout_add_seconds(2, self.calana_bak)
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.kisayol)  # tini konus
         self.motor_bak()
         threading.Thread(target=self.ses_dongusu, daemon=True).start()
 
@@ -384,13 +390,17 @@ class Maskot:
             ("Olduğun yerde dur" if self.dolas else "Dolaş", self.dolas_degis),
             ("Gizle", self.gorunum_degis),
             ("Yazılı sohbeti aç", self.sohbet_ac),
+            ("Hatırlatıcılar ve notlar", self.notlar_ac),
             ("Ses", None),
             ("Model", None),
             ("İzinler", None),
             ("API", None),
+            ("Açılış", None),
             ("Kapat", self.kapat)):
-            oge = Gtk.MenuItem(label=yazi)
-            if is_:
+            oge = self.acilis_ogesi() if yazi == "Açılış" else Gtk.MenuItem(label=yazi)
+            if yazi == "Açılış":
+                pass
+            elif is_:
                 oge.connect("activate", lambda _, f=is_: f())
             else:
                 oge.set_submenu({"Ses": lambda: self.ses_menusu()[0], "Model": self.model_menusu,
@@ -646,6 +656,24 @@ class Maskot:
     def sohbet_ac():
         subprocess.Popen([str(KOK / "tini"), "pencere"])
 
+    @staticmethod
+    def notlar_ac():
+        subprocess.Popen([str(KOK / "tini"), "notlar"])
+
+    @staticmethod
+    def acilis_ogesi():
+        o = Gtk.CheckMenuItem(label="Bilgisayar açılınca başla")
+        o.set_active(acilis.acik_mi())
+        o.connect("toggled", lambda o: acilis.ayarla(o.get_active()))
+        return o
+
+    def kisayol(self):
+        """Klavye kısayolu: "tini konus" bu sürece SIGUSR1 yollar."""
+        if not self.gorunur:
+            self.gorunum_degis()
+        self.konus_ya_da_sus()
+        return True
+
     def kapat(self):
         self.iptal.set()
         try:
@@ -672,6 +700,35 @@ class Maskot:
                     GLib.idle_add(Gtk.main_quit)
         threading.Thread(target=bak, daemon=True).start()
         return True
+
+    def calana_bak(self):
+        """Zamanı gelen hatırlatıcıları sunucudan alır; sesle söylemek için sıraya koyar."""
+        if not hasattr(self, "ses"):
+            return True  # Ses açılınca söylenir; masaüstü bildirimi zaten çıktı.
+
+        def bak():
+            try:
+                with SUNUCU.open(ADRES + "/api/calan", timeout=5) as y:
+                    gelen = json.load(y)
+            except (OSError, ValueError):
+                return
+            for k in gelen:
+                if k["no"] not in self.soylenen:
+                    self.soylenen.add(k["no"])
+                    self.tetik.put(k)
+        threading.Thread(target=bak, daemon=True).start()
+        return True
+
+    def soyle(self, k):
+        """Hatırlatıcıyı söyler. Alarm, tıklanana kadar bir dakika çalar."""
+        from ses import okunur
+        self.iptal.clear()
+        self.durum("konus", k["metin"])
+        zil, bitis = self.ses.zil(), time.time() + (60 if k["alarm"] else 0)
+        self.ses.cal(zil, self.iptal)
+        self.ses.cal(self.ses.seslendir(okunur(k["metin"])), self.iptal)
+        while time.time() < bitis and not self.iptal.is_set():
+            self.ses.cal(zil, self.iptal)
 
     # --- konuşma ---
     def konus_ya_da_sus(self):
@@ -701,15 +758,21 @@ class Maskot:
         self.durum(None, "Merhaba @ISIM@! Konuşmak için bana tıkla.")
         GLib.timeout_add_seconds(7, lambda: (not self.konusma and self.balon.goster("")) and False)
         while True:
-            self.tetik.get()
+            tetik = self.tetik.get()
             try:
-                self.sohbet_et()
+                if isinstance(tetik, dict):
+                    self.soyle(tetik)
+                else:
+                    self.sohbet_et()
                 self.durum(None)
             except Exception as h:
                 print("Sohbet hatası:", repr(h), file=sys.stderr, flush=True)
                 self.durum(None, str(h) if "Mikrofon" in str(h) else "Cevap alamadım. Tekrar tıklayıp dene.")
-            while not self.tetik.empty():
-                self.tetik.get_nowait()
+            # Bu sırada basılan "konuş"lar unutulur, zamanı gelen hatırlatıcılar unutulmaz.
+            bekleyen = [self.tetik.get_nowait() for _ in range(self.tetik.qsize())]
+            for t in bekleyen:
+                if isinstance(t, dict):
+                    self.tetik.put(t)
 
     def sohbet_et(self):
         """Sen susana kadar karşılıklı konuşur; sessizlikte mikrofonu kapatır."""
@@ -726,38 +789,34 @@ class Maskot:
             self.cevapla(soz)
 
     def onay_sor(self, istek):
-        hep = istek.get("hep")
-        ek = f"\n\n«Evet, bir daha sorma» dersen {hep} için bir daha sormam." if hep else ""
-        p = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text="Tini izin istiyor",
-                              secondary_text=istek["metin"] + ek)
-        p.add_button("Hayır", Gtk.ResponseType.NO)
-        if hep:
-            p.add_button("Evet, bir daha sorma", Gtk.ResponseType.ACCEPT)
-        p.add_button("Evet", Gtk.ResponseType.YES)
-        p.set_default_response(Gtk.ResponseType.NO)
-        p.set_keep_above(True)
-        p.set_position(Gtk.WindowPosition.CENTER)
+        p = self.izin_p = onay_penceresi(istek["metin"], istek.get("hep"))
 
         def cevap(_, secim):
-            p.destroy()
+            self.izin_kapat(p)
             cevap = {Gtk.ResponseType.YES: "evet", Gtk.ResponseType.ACCEPT: "hep"}.get(secim, "hayir")
             veri = json.dumps({"no": istek["no"], "cevap": cevap}).encode()
             threading.Thread(target=lambda: SUNUCU.open(urllib.request.Request(
                 ADRES + "/api/onay", veri, {"Content-Type": "application/json"}), timeout=5).close(),
                 daemon=True).start()
         p.connect("response", cevap)
-        GLib.timeout_add_seconds(88, lambda: p.destroy() and False)
+        GLib.timeout_add_seconds(88, self.izin_kapat, p)
         p.show()
         p.present()
 
+    def izin_kapat(self, p=None):
+        """İzin penceresini kapatır. p verilirse yalnızca hâlâ o açıksa."""
+        if self.izin_p and p in (None, self.izin_p):
+            self.izin_p.destroy()
+            self.izin_p = None
+        return False
+
     def cevapla(self, soz):
         from ses import cumleler, okunur
-        mesajlar = self.gecmis[-12:] + [{"role": "user", "content": soz}]
         kuyruk, hata = queue.Queue(), []
 
         def uret():
             try:
-                for c in cumleler(ADRES, mesajlar, self.iptal):
+                for c in cumleler(ADRES, soz, self.iptal):
                     if isinstance(c, dict):
                         kuyruk.put(c)
                     elif temiz := okunur(c):
@@ -766,7 +825,7 @@ class Maskot:
                 hata.append(h)
             kuyruk.put(None)
         threading.Thread(target=uret, daemon=True).start()
-        denilen, resim = [], {}
+        konustu = False
         while (parca := kuyruk.get()) is not None:
             if self.iptal.is_set():
                 continue
@@ -776,26 +835,57 @@ class Maskot:
                 elif parca["olay"] == "onay":
                     self.durum("dusun", "Bunun için iznin lazım.")
                     GLib.idle_add(self.onay_sor, parca)
-                elif parca["olay"] == "resim":
-                    resim = {"resim": {"ad": parca["ad"], "tarif": parca["tarif"]}}
                 continue
-            denilen.append(parca[0])
+            konustu = True
             self.durum("konus", parca[0])
             self.ses.cal(parca[1], self.iptal)
-        if denilen:
-            self.gecmis = mesajlar + [{"role": "assistant", "content": " ".join(denilen)} | resim]
+        GLib.idle_add(self.izin_kapat)  # "Sus" dendiyse soru da ekranda kalmasın.
+        if konustu:
             self.mutlu_sonu = time.time() + 1
         if hata:
             raise hata[0]
 
 
+def onay_penceresi(metin, hep=None):
+    """İzin penceresi. Uzun komut ve dosyalar kesilmez, kaydırılır; düğmeler hep ekranda kalır."""
+    soru, _, ayrinti = metin.partition("\n\n")
+    p = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text="Tini izin istiyor", secondary_text=soru)
+    if ayrinti:
+        yazi = Gtk.TextView(editable=False, cursor_visible=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR,
+                            left_margin=8, right_margin=8, top_margin=8, bottom_margin=8)
+        yazi.get_buffer().set_text(ayrinti)
+        satir = sum(1 + len(s) // 55 for s in ayrinti.split("\n"))  # Yaklaşık; fazlası kaydırılır.
+        kutu = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, overlay_scrolling=False,
+                                  shadow_type=Gtk.ShadowType.IN,
+                                  min_content_width=440, min_content_height=min(280, 36 + 19 * satir))
+        kutu.add(yazi)
+        kutu.show_all()
+        p.get_message_area().pack_start(kutu, True, True, 0)
+    if hep:
+        ek = Gtk.Label(label=f"«Evet, bir daha sorma» dersen {hep} için bir daha sormam.", wrap=True,
+                       max_width_chars=60, xalign=0, visible=True)
+        p.get_message_area().pack_start(ek, False, False, 0)
+    hayir = p.add_button("Hayır", Gtk.ResponseType.NO)
+    if hep:
+        p.add_button("Evet, bir daha sorma", Gtk.ResponseType.ACCEPT)
+    p.add_button("Evet", Gtk.ResponseType.YES)
+    p.set_default_response(Gtk.ResponseType.NO)
+    hayir.grab_focus()
+    p.set_keep_above(True)
+    p.set_position(Gtk.WindowPosition.CENTER)
+    return p
+
+
 def main():
-    kilit = open(KOK / ".maskot.kilit", "w")
+    kilit = open(KOK / ".maskot.kilit", "a+")
     try:
         fcntl.flock(kilit, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         return  # Tini zaten ekranda.
+    kilit.truncate(0)  # Eski süreç numarası kalmasın.
     Maskot()
+    kilit.write(str(os.getpid()))  # "tini konus" bu sürece haber verir.
+    kilit.flush()
     Gtk.main()
 
 

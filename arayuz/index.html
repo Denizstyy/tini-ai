@@ -95,8 +95,22 @@ dialog h2{font-size:20px;margin:0 0 10px}
 #cizim{margin:0 0 18px}
 #cizim p{margin:2px 0 0;color:var(--soluk);font-size:15px}
 #cizim p.hata{color:var(--dikkat)}
+#defterler{width:min(560px,92vw);max-height:88vh;overflow-y:auto}
+#defterler h2{outline:0}#defterler h2:not(:first-child){margin:22px 0 4px}
+#defterler ul{list-style:none;margin:0;padding:0}
+#defterler li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid var(--cizgi)}
+#defterler li span{min-width:0;overflow-wrap:anywhere}
+#defterler li small{display:block;color:var(--soluk);font-size:15px}
+#defterler li button{flex:none;border:2px solid var(--cizgi);border-radius:12px;padding:5px 12px;background:none;font-weight:600;font-size:15px}
+#defterler p{margin:2px 0 0;color:var(--soluk);font-size:15px}
+#defterler p.hata{color:var(--dikkat)}
+#defterler>.dugmeler{margin-top:20px}
+.kod{position:relative}
+.kod button{position:absolute;top:6px;right:6px;border:0;border-radius:8px;padding:4px 10px;background:#fdeeda;color:#2c1748;font-size:14px;font-weight:600;opacity:0}
+.kod:hover button,.kod button:focus-visible{opacity:1}
+@media(hover:none){.kod button{opacity:1}}
 #model-hata{color:var(--dikkat);font-weight:600;margin:0 0 12px}
-@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:30vh 1fr}#notalar{height:44px}#maskot{padding-top:8px}header,#akis,form{padding-left:16px;padding-right:16px}#bos{margin-top:2vh}#bos h2{font-size:28px}}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:30vh 1fr}#notalar{height:44px}#maskot{padding-top:8px}header,#akis,form{padding-left:16px;padding-right:16px}header{flex-wrap:wrap;gap:0 4px;padding-top:8px;padding-bottom:8px}#durum{flex:1 0 50%}header button{padding:6px 9px}#bos{margin-top:2vh}#bos h2{font-size:28px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -109,6 +123,7 @@ dialog h2{font-size:20px;margin:0 0 10px}
   <header>
     <h1>Tini AI</h1><p id="durum" role="status">Uyanıyor…</p>
     <button id="model" type="button" aria-haspopup="dialog">Model</button>
+    <button id="notlarim" type="button" aria-haspopup="dialog">Notlar</button>
     <button id="ses" type="button" aria-pressed="false" hidden>Sesli oku</button>
     <button id="yeni" type="button">Yeni sohbet</button>
     <button id="kapat" type="button">Kapat</button>
@@ -143,12 +158,15 @@ dialog h2{font-size:20px;margin:0 0 10px}
   <div id="cizim"></div>
   <div class="dugmeler"><button type="button" id="model-kapat" class="evet">Tamam</button></div>
 </dialog>
+<dialog id="defterler" aria-label="Hatırlatıcılar ve notlar">
+  <div id="defter-icerik"></div>
+  <div class="dugmeler"><button type="button" id="defter-kapat" class="evet">Tamam</button></div>
+</dialog>
 <script>
 const $ = id => document.getElementById(id);
 const akis = $('akis'), metin = $('metin'), gonder = $('gonder'), sahne = $('sahne');
-let gecmis = [], hazir = false, kesici = null, ek = null, cizimHal = '', sesli = false, trSes = null, kapandi = false;
-try { gecmis = JSON.parse(localStorage.getItem('tini-sohbet')) || []; } catch {}
-const kaydet = () => localStorage.setItem('tini-sohbet', JSON.stringify(gecmis.slice(-200)));
+let gecmis = [], surum = '', hazir = false, kesici = null, ek = null, cizimHal = '', sesli = false, trSes = null, kapandi = false;
+const gonderi = veri => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(veri) });
 const hal = h => sahne.className = h || '';
 
 fetch('/maskot.svg').then(r => r.text()).then(t => {
@@ -186,10 +204,16 @@ function satirici(el, t) {
     const c = document.createElement(tur); c.textContent = tur === 'strong' ? p.slice(2, -2) : p.slice(1, -1); el.append(c);
   }
 }
+function kodKutusu(kod) {
+  const k = document.createElement('div'), p = document.createElement('pre'), b = document.createElement('button');
+  k.className = 'kod'; p.textContent = kod; b.type = 'button'; b.textContent = 'Kopyala';
+  b.onclick = async () => { try { await navigator.clipboard.writeText(kod); b.textContent = 'Kopyalandı'; } catch { b.textContent = 'Kopyalanamadı'; } setTimeout(() => b.textContent = 'Kopyala', 1500); };
+  k.append(p, b); return k;
+}
 function yaz(el, t) {
   el.replaceChildren();
   t.split('```').forEach((b, i) => {
-    if (i % 2) { const p = document.createElement('pre'); p.textContent = b.replace(/^[\w+#-]*\n/, '').trimEnd(); el.append(p); return; }
+    if (i % 2) { el.append(kodKutusu(b.replace(/^[\w+#-]*\n/, '').trimEnd())); return; }
     for (const par of b.split(/\n{2,}/)) if (par.trim()) {
       const p = document.createElement('p');
       satirici(p, par.trim().replace(/^#{1,6}\s+(.+)$/gm, '**$1**').replace(/^\s*[*-]\s+/gm, '• ')); el.append(p);
@@ -198,7 +222,7 @@ function yaz(el, t) {
 }
 function balon(rol, t, resim) {
   const d = document.createElement('div'); d.className = 'mesaj ' + (rol === 'user' ? 'sen' : 'tinidan');
-  d.soz = document.createElement(rol === 'user' ? 'p' : 'div'); d.append(d.soz);
+  d.metin = t; d.soz = document.createElement(rol === 'user' ? 'p' : 'div'); d.append(d.soz);
   if (rol === 'user') { d.soz.textContent = t; d.soz.hidden = !t; } else yaz(d.soz, t);
   if (resim) resimKoy(d, resim.adres, resim.alt);
   akis.append(d); return d;
@@ -246,26 +270,55 @@ addEventListener('dragover', e => { if (dosyaMi(e)) { e.preventDefault(); $('for
 addEventListener('dragleave', e => { if (!e.relatedTarget) $('form').className = ''; });
 addEventListener('drop', e => { if (dosyaMi(e)) { e.preventDefault(); $('form').className = ''; resimEkle(e.dataTransfer.files[0]); } });
 function goster() {
-  akis.replaceChildren();
-  if (!gecmis.length) {
-    const d = document.createElement('div'); d.id = 'bos';
-    const h = document.createElement('h2'); h.textContent = 'Selam @ISIM@, bugün ne yapıyoruz?'; d.append(h);
-    for (const o of ['Yarın hava nasıl olacak?', 'Bana uzayda bir kedi çiz', 'Discord’u aç', 'Bilgisayarımda ne kadar boş yer var?']) {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.onclick = () => yolla(o); d.append(b);
-    }
-    akis.append(d);
-  } else gecmis.forEach(m => balon(m.role, m.content, mesajResmi(m)));
-  akis.scrollTop = akis.scrollHeight;
+  if (gecmis.length || akis.querySelector('.mesaj')) { $('bos')?.remove(); return; }
+  if ($('bos')) return;
+  const d = document.createElement('div'); d.id = 'bos';
+  const h = document.createElement('h2'); h.textContent = 'Selam @ISIM@, bugün ne yapıyoruz?'; d.append(h);
+  for (const o of ['Yarın hava nasıl olacak?', 'Bana uzayda bir kedi çiz', 'Yarın dokuzda ilacımı hatırlat', 'Discord’u aç', 'Bilgisayarımda ne kadar boş yer var?']) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.onclick = () => yolla(o); d.append(b);
+  }
+  akis.append(d);
+}
+// Sohbet sunucuda durur: Tini ile sesli konuşulanlar da buraya düşer.
+let bakiyor = false;
+async function esitle() {
+  if (kesici || kapandi || bakiyor) return;
+  bakiyor = true;
+  try {
+    const r = await fetch('/api/gecmis?surum=' + surum), d = r.ok ? await r.json() : {};
+    if (d.mesajlar && !kesici) { surum = d.surum; gecmis = d.mesajlar; sohbetiCiz(); }
+  } catch {} finally { bakiyor = false; }
+}
+// Yalnızca değişeni çizer; numarasız balonlar (hata, bilgi) yerinde kalır.
+function sohbetiCiz() {
+  const altta = akis.scrollHeight - akis.scrollTop - akis.clientHeight < 90, nolar = new Set(gecmis.map(m => m.no)), olan = new Map();
+  for (const d of akis.querySelectorAll('.mesaj')) {
+    if (nolar.has(d.no)) olan.set(d.no, d);
+    else if (d.no && !nolar.has(d.soru)) d.remove(); // Sorusu duruyorsa durdurulan cevap birazdan yazılır.
+  }
+  let sonraki = null;
+  for (const m of gecmis.toReversed()) {
+    let d = olan.get(m.no);
+    if (!d) { d = balon(m.role, m.content, mesajResmi(m)); d.no = m.no; akis.insertBefore(d, sonraki); }
+    else if (m.role === 'assistant' && d.metin !== m.content) { d.metin = m.content; yaz(d.soz, m.content); }
+    sonraki = d;
+  }
+  goster(); if (altta) akis.scrollTop = akis.scrollHeight;
+}
+// Önceki sürüm sohbeti tarayıcıda saklıyordu; bir kez sunucuya taşınır.
+async function eskiyiTasi() {
+  let eski; try { eski = JSON.parse(localStorage.getItem('tini-sohbet')); } catch {}
+  if (!eski?.length) return;
+  try { if ((await fetch('/api/gecmis-tasi', gonderi({ mesajlar: eski }))).ok) localStorage.removeItem('tini-sohbet'); } catch {}
 }
 function dugme() { gonder.textContent = kesici ? 'Durdur' : 'Gönder'; gonder.disabled = !kesici && (!hazir || !metin.value.trim() && !ek); }
 function boyla() { metin.style.height = 'auto'; metin.style.height = metin.scrollHeight + 4 + 'px'; }
 
 async function yolla(t) {
   t = t.trim(); if (!t && !ek || kesici || !hazir) return;
-  if (!gecmis.length) akis.replaceChildren();
+  $('bos')?.remove();
   window.speechSynthesis?.cancel();
-  const soru = { role: 'user', content: t }, eklenen = ek; let cizilen = null;
-  gecmis.push(soru); if (!eklenen) kaydet();
+  const eklenen = ek; let cizilen = null, gorsel;
   const sen = balon('user', t, eklenen && { adres: eklenen.adres, alt: 'Eklediğin resim' });
   metin.value = ''; ek = null; ekGoster(); boyla();
   const benim = kesici = new AbortController(); notalar = []; ciz(); hal('dusunuyor'); dugme();
@@ -274,10 +327,10 @@ async function yolla(t) {
   try {
     if (eklenen) {
       const y = await fetch('/api/gorsel', { method: 'POST', signal: benim.signal, headers: { 'Content-Type': 'image/jpeg' }, body: eklenen.veri }).catch(h => h);
-      if (!y.ok) { gecmis.pop(); sen.remove(); metin.value = t; ek = eklenen; ekGoster(); boyla(); if (y.name === 'AbortError') throw y; throw new Error('resim yüklenemedi, yeniden dene.'); }
-      soru.gorsel = (await y.json()).ad; kaydet();
+      if (!y.ok) { sen.remove(); metin.value = t; ek = eklenen; ekGoster(); boyla(); if (y.name === 'AbortError') throw y; throw new Error('resim yüklenemedi, yeniden dene.'); }
+      gorsel = (await y.json()).ad;
     }
-    const r = await fetch('/api/sohbet', { method: 'POST', signal: benim.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mesajlar: gecmis.slice(-60) }) });
+    const r = await fetch('/api/sohbet', { ...gonderi({ soz: t, gorsel }), signal: benim.signal });
     if (!r.ok) throw new Error((await r.json()).hata);
     const oku = r.body.pipeThrough(new TextDecoderStream()).getReader(); let kalan = '';
     for (;;) {
@@ -285,9 +338,10 @@ async function yolla(t) {
       const satirlar = (kalan + value).split('\n'); kalan = satirlar.pop();
       for (const s of satirlar) if (s.trim()) {
         const v = JSON.parse(s); if (v.error) throw new Error(v.error);
+        if (v.olay === 'kayit') { sen.no = v.soru; el.no = v.cevap; el.soru = v.soru; }
         if (v.olay === 'arac') { if (cevap) { is.textContent = v.metin + '…'; el.append(is); } else el.soz.textContent = v.metin + '…'; }
         if (v.olay === 'resim') { cizilen = { ad: v.ad, tarif: v.tarif }; resimKoy(el, mesajResmi({ resim: cizilen }).adres, mesajResmi({ resim: cizilen }).alt); }
-        if (v.olay === 'onay') izinSor(v).then(cevap => fetch('/api/onay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ no: v.no, cevap }) }));
+        if (v.olay === 'onay') izinSor(v).then(cevap => fetch('/api/onay', gonderi({ no: v.no, cevap })));
         const p = v.message?.content; if (!p) continue;
         if (!cevap) hal('konusuyor');
         cevap += p; notaEkle(p); is.remove();
@@ -298,10 +352,13 @@ async function yolla(t) {
     if (!cevap) hata = 'Boş cevap geldi. Mesajı tekrar gönder.';
   } catch (e) { if (e.name !== 'AbortError') hata = 'Cevap alınamadı: ' + e.message; }
   is.remove(); if (cizilen && !cevap) { cevap = 'Çizdim.'; yaz(el.soz, cevap); }
-  if (cevap) { gecmis.push({ role: 'assistant', content: cevap, ...(cizilen && { resim: cizilen }) }); kaydet(); } else el.remove();
+  if (cevap) el.metin = cevap; else el.remove();
+  if (!sen.no) { // Sunucu sözü yazmadı ya da haberi gelmeden durduruldu; yazdıysa esitle geri getirir.
+    sen.remove(); if (hata && !metin.value) { metin.value = t; if (!ek) ek = eklenen; ekGoster(); boyla(); }
+  }
   if (hata) { const d = balon('assistant', hata); d.classList.add('hata'); }
   kesici = null; hal(cevap && !hata ? 'mutlu' : ''); setTimeout(() => { if (!kesici) hal(); }, 1400);
-  ciz(); dugme(); metin.focus(); durumBak();
+  ciz(); dugme(); metin.focus(); durumBak(); esitle();
   if (sesli && cevap) { const s = new SpeechSynthesisUtterance(cevap.replace(/[*`#♪]/g, '')); s.voice = trSes; s.lang = 'tr-TR'; s.pitch = 1.4; speechSynthesis.speak(s); }
 }
 
@@ -385,6 +442,37 @@ $('model').onclick = () => { $('modeller').showModal(); $('modeller').scrollTop 
 $('model-kapat').onclick = () => $('modeller').close();
 setInterval(modellereBak, 1500);
 
+// Hatırlatıcılar, notlar ve Tini'nin aklında tuttukları: görülür ve tek tek silinir.
+const DEFTERLER = [
+  ['hatirlaticilar', 'Hatırlatıcılar', 'Kurulu hatırlatıcı yok. “Yarın dokuzda ilacımı hatırlat” diyebilirsin.'],
+  ['notlar', 'Notlar', 'Not yok. “Not al: süt alınacak” diyebilirsin.'],
+  ['hafiza', 'Tini’nin aklında tuttukları', 'Henüz bir şey yok. “Şunu unutma: kahveyi şekersiz severim” diyebilirsin.']];
+function defterleriCiz(d, hata) {
+  const yap = (etiket, metin, sinif) => { const e = document.createElement(etiket); e.textContent = metin; if (sinif) e.className = sinif; return e; };
+  const kutu = $('defter-icerik'); kutu.replaceChildren(); if (hata) { const p = yap('p', hata, 'hata'); p.setAttribute('role', 'alert'); kutu.append(p); }
+  for (const [tur, baslik, bos] of d ? DEFTERLER : []) {
+    kutu.append(yap('h2', baslik)); if (!d[tur].length) { kutu.append(yap('p', bos)); continue; }
+    const ul = document.createElement('ul'); kutu.append(ul);
+    for (const k of d[tur]) {
+      const li = document.createElement('li'), s = yap('span', k.metin), b = yap('button', 'Sil');
+      if (k.ne_zaman) s.append(yap('small', k.ne_zaman));
+      b.type = 'button'; b.setAttribute('aria-label', 'Sil: ' + k.metin); b.onclick = () => { b.disabled = true; defterlereBak(gonderi({ tur, no: k.no })); };
+      li.append(s, b); ul.append(li);
+    }
+  }
+}
+async function defterlereBak(sil) {
+  try {
+    const r = await fetch(sil ? '/api/defter-sil' : '/api/defterler', sil); if (!r.ok) throw 0;
+    defterleriCiz(await r.json());
+  } catch { defterleriCiz(null, sil ? 'Silinemedi. Biraz sonra yeniden dene.' : 'Notlara bakılamadı. Tini’yi kapatıp yeniden aç.'); }
+}
+function defterleriAc() { if (!$('defterler').open) $('defterler').showModal(); $('defter-kapat').focus(); defterlereBak(); }
+$('notlarim').onclick = defterleriAc;
+$('defter-kapat').onclick = () => $('defterler').close();
+if (location.hash === '#notlar') defterleriAc();
+addEventListener('hashchange', () => { if (location.hash === '#notlar') defterleriAc(); });
+
 async function durumBak() {
   if (kapandi) return;
   try {
@@ -404,10 +492,9 @@ async function durumBak() {
 $('form').onsubmit = e => { e.preventDefault(); kesici ? kesici.abort() : yolla(metin.value); };
 metin.oninput = () => { boyla(); dugme(); };
 metin.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); yolla(metin.value); } };
-$('yeni').onclick = () => { if (kesici || (gecmis.length && !confirm('Bu sohbet silinsin mi?'))) return;
-  const adlar = gecmis.filter(m => m.gorsel).map(m => m.gorsel);
-  if (adlar.length) fetch('/api/gorsel-sil', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adlar }) }).catch(() => {});
-  gecmis = []; kaydet(); notalar = []; ciz(); goster(); metin.focus(); };
+$('yeni').onclick = async () => { if (kesici || (gecmis.length && !confirm('Bu sohbet silinsin mi?'))) return;
+  const r = await fetch('/api/gecmis-sil', gonderi({})).catch(() => null); if (!r?.ok || kesici) return;
+  gecmis = []; surum = ''; akis.replaceChildren(); notalar = []; ciz(); goster(); metin.focus(); };
 $('kapat').onclick = async () => {
   kesici?.abort(); kapandi = true; hazir = false;
   await fetch('/api/kapat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
@@ -417,7 +504,7 @@ $('kapat').onclick = async () => {
 function sesBak() { trSes = speechSynthesis.getVoices().find(v => v.localService && v.lang.toLowerCase().startsWith('tr')); $('ses').hidden = !trSes; }
 if (window.speechSynthesis) { sesBak(); speechSynthesis.onvoiceschanged = sesBak; }
 $('ses').onclick = () => { sesli = !sesli; $('ses').setAttribute('aria-pressed', sesli); $('ses').textContent = sesli ? 'Sesi kapat' : 'Sesli oku'; if (!sesli) speechSynthesis.cancel(); };
-goster(); durumBak(); setInterval(durumBak, 4000); metin.focus();
+eskiyiTasi().then(esitle); setInterval(esitle, 1500); durumBak(); setInterval(durumBak, 4000); metin.focus();
 </script>
 </body>
 </html>

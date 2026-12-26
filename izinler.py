@@ -14,19 +14,31 @@ KOK = Path(__file__).resolve().parent
 DOSYA = KOK / "izinler.json"
 EV = Path.home()
 
-# Bunlar her işi yapabildiği için "bir daha sorma" sunulmaz, her seferinde sorulur.
-HEP_SOR = {
-    "sudo", "su", "pkexec", "doas", "rm", "rmdir", "dd", "mkfs", "shred", "wipefs", "fdisk",
-    "parted", "chmod", "chown", "chattr", "mv", "cp", "ln", "truncate", "kill", "pkill", "killall",
-    "shutdown", "reboot", "poweroff", "halt", "systemctl", "loginctl", "crontab", "at",
-    "bash", "sh", "zsh", "fish", "dash", "python", "python3", "perl", "ruby", "node", "php", "lua",
-    "env", "xargs", "eval", "exec", "source", ".", "nohup", "setsid", "timeout", "watch", "nice",
-    "find", "awk", "sed", "tee", "curl", "wget", "ssh", "scp", "rsync", "nc", "git-shell",
-    "flatpak-spawn", "gio", "xdg-open", "dbus-send", "gsettings", "dconf",
-}
-# Bunlarda alt komut da önemli: "git status" ile "git push" ayrı izinlerdir.
-IKI_KELIME = {"git", "apt", "apt-get", "dnf", "flatpak", "snap", "npm", "pip", "pip3", "docker",
-              "podman", "nmcli", "pactl", "playerctl", "gnome-extensions"}
+# "Bir daha sorma" yalnızca burada ve ALT_KOMUT'ta yazan komutlara sunulur: dosya silemeyen, üzerine
+# yazamayan ve başka komut çalıştıramayanlar. Listede olmayan her şey, tanınmasa da, her seferinde sorulur.
+GUVENLI = set("""
+ls pwd cat head tail wc cut tr nl tac rev fold column comm cmp diff grep egrep fgrep strings od hexdump jq seq
+stat du df basename dirname realpath readlink md5sum sha1sum sha256sum sha512sum b2sum cksum
+echo printf date cal uptime uname whoami id groups locale getent which type nproc arch
+free vmstat lscpu lsblk lsusb lspci lsmod lsof sensors upower acpi ps pgrep pidof
+ping host nslookup dig ss notify-send wpctl amixer brightnessctl
+""".split())
+# Bunlarda alt komut da önemli: "git status" ile "git add" ayrı izinlerdir. Yalnızca burada yazan
+# alt komutlara izin verilebilir; "docker run", "git clean", "npm exec" gibi kalanlar hep sorulur.
+ALT_KOMUT = {ad: set(altlar.split()) for ad, altlar in {
+    "git": "status log diff show blame shortlog describe rev-parse ls-files add commit",
+    "apt": "list search show policy", "dnf": "list search info repolist check-update",
+    "flatpak": "list search info remotes history ps", "snap": "list find info version",
+    "npm": "ls list view search outdated ping", "pip": "list show freeze check", "pip3": "list show freeze check",
+    "docker": "ps images logs version info stats top inspect search",
+    "podman": "ps images logs version info stats top inspect search",
+    "nmcli": "general networking radio device monitor",
+    "pactl": "list info stat get-default-sink get-default-source get-sink-volume get-sink-mute get-source-volume "
+             "get-source-mute set-default-sink set-default-source set-sink-volume set-sink-mute set-source-volume "
+             "set-source-mute set-card-profile move-sink-input",
+    "playerctl": "play pause play-pause stop next previous status metadata volume position shuffle loop",
+    "gnome-extensions": "list info show enable disable prefs",
+}.items()}
 # Birden çok komutu birleştiren ya da değişken açan işaretler: böyle komutlar hep sorulur.
 BIRLESIK = re.compile(r"[;&|`$<>(){}\n\r\\]")
 
@@ -46,15 +58,22 @@ def yaz(liste):
 
 
 def _komut_kelimeleri(komut):
+    """Komutun kelimeleri; "bir daha sorma" denemeyecek bir komutsa None."""
     if BIRLESIK.search(komut):
         return None
     try:
-        kelimeler = shlex.split(komut)
+        k = shlex.split(komut)
     except ValueError:
         return None
-    if not kelimeler or "=" in kelimeler[0] or kelimeler[0] in HEP_SOR or "/" in kelimeler[0]:
+    if not k:
         return None
-    return kelimeler
+    if k[0] in ALT_KOMUT:
+        if len(k) < 2 or k[1] not in ALT_KOMUT[k[0]]:
+            return None  # "git -C x push" gibi: alt komut belirsiz, hep sorulur.
+        if k[0] == "git" and any(x.startswith("--ou") for x in k):
+            return None  # "git log --output=dosya" dosyanın üzerine yazar; git kısaltılmışını da kabul eder.
+        return k
+    return k if k[0] in GUVENLI else None
 
 
 def _klasor(yol):
@@ -70,12 +89,7 @@ def kural(ad, girdi):
         k = _komut_kelimeleri(girdi["komut"])
         if not k:
             return None
-        if k[0] in IKI_KELIME:
-            if len(k) < 2 or k[1].startswith("-"):
-                return None  # "git -C x push" gibi: alt komut belirsiz, hep sorulur.
-            bas = k[:2]
-        else:
-            bas = k[:1]
+        bas = k[:2] if k[0] in ALT_KOMUT else k[:1]
         anahtar = " ".join(bas)
         return {"arac": ad, "anahtar": anahtar, "metin": f"«{anahtar}» ile başlayan komutlar"}
     if ad == "dosya_yaz":

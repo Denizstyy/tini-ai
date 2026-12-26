@@ -1,6 +1,7 @@
 """sunucu.py: resimli sohbet ve resim çizme. Sahte Ollama ve sahte çizerle."""
 import base64
 import http.client
+import datetime
 import json
 import os
 import socket
@@ -8,6 +9,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 import urllib.error
 import urllib.request
@@ -27,6 +29,19 @@ os.environ |= {"TINI_PORT": str(PORT), "TINI_OLLAMA_PORT": str(OLLAMA)}
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import anahtar
 import sunucu
+import sozler
+from defter import Defter
+from hatirlatici import Hatirlaticilar
+from notlar import Notlar
+
+# Ses tanıma ve konuşma paketleri büyük; burada yalnızca ses.py'nin sunucuyla konuşan kısmı sınanır.
+for _ad, _icerik in (("faster_whisper", ("WhisperModel",)), ("faster_whisper.vad", ("VadOptions", "get_speech_timestamps")),
+                     ("supertonic", ("TTS",))):
+    sys.modules[_ad] = types.ModuleType(_ad)
+    for _x in _icerik:
+        setattr(sys.modules[_ad], _x, None)
+import maskot
+import ses
 
 JPG = b"\xff\xd8\xff\xe0" + b"resim" * 20
 
@@ -104,7 +119,16 @@ class Sunucu(unittest.TestCase):
         self.cizer = SahteCizer()
         self.acilan = []
         SahteOllama.istekler, SahteOllama.cevaplar = [], []
-        for hedef, ad, yeni in ((sunucu, "GORSELLER", self.kok / "gorseller"), (sunucu, "CIZER", self.cizer),
+        self.h = Hatirlaticilar(self.kok / "h.json")
+        self.notlar, self.hafiza = (Notlar(self.kok / ad, 20, 160) for ad in ("n.json", "b.json"))
+        s = sozler.Sozler(self.h, self.notlar, self.hafiza)
+        self.bildirilen = []
+        for hedef, ad, yeni in ((sunucu, "HATIRLATICILAR", self.h), (sunucu, "NOTLAR", self.notlar),
+                                (sunucu, "HAFIZA", self.hafiza), (sunucu, "SOZLER", s), (sunucu, "CALAN", []),
+                                (sunucu, "KISISEL", sozler.araclar(s, sunucu.araclar._)[0]),
+                                (sunucu.araclar, "bildir", self.bildirilen.append),
+                                (sunucu, "DEFTER", Defter(self.kok / "sohbet.json")),
+                                (sunucu, "GORSELLER", self.kok / "gorseller"), (sunucu, "CIZER", self.cizer),
                                 (sunucu.araclar, "resim_klasoru", lambda: self.kok / "Resimler/Tini"),
                                 (sunucu.araclar, "baslat", lambda *k: self.acilan.append(k)),
                                 (anahtar, "DOSYA", self.kok / "anahtar.json")):
@@ -128,21 +152,27 @@ class Sunucu(unittest.TestCase):
         return json.loads(govde)["ad"]
 
     def sohbet(self, *mesajlar, onay=None, sesli=False):
-        """Olayları ve birleşik sözü döndürür. onay: izin sorusuna verilecek cevap."""
+        """Son mesajı sorar, öncekiler sohbetin geçmişi olur. Olayları ve birleşik sözü döndürür.
+        onay: izin sorusuna verilecek cevap."""
+        sunucu.DEFTER.sil()
+        sunucu.DEFTER.tasi(list(mesajlar[:-1]))
+        return self.sor(mesajlar[-1]["content"], mesajlar[-1].get("gorsel"), onay, sesli)
+
+    def sor(self, soz, gorsel=None, onay=None, sesli=False):
         r = urllib.request.Request(f"http://127.0.0.1:{PORT}/api/sohbet",
-                                   json.dumps({"mesajlar": mesajlar, "sesli": sesli}).encode(),
+                                   json.dumps({"soz": soz, "gorsel": gorsel, "sesli": sesli}).encode(),
                                    {"Content-Type": "application/json"})
-        olaylar, soz = [], ""
+        olaylar, cevap = [], ""
         with urllib.request.urlopen(r, timeout=10) as y:
             for s in y:
                 v = json.loads(s)
                 self.assertNotIn("error", v)
-                soz += v.get("message", {}).get("content", "")
+                cevap += v.get("message", {}).get("content", "")
                 if "olay" in v:
                     olaylar.append(v)
                 if v.get("olay") == "onay":
                     self.iste("/api/onay", {"no": v["no"], "cevap": onay})
-        return olaylar, soz
+        return olaylar, cevap
 
     @staticmethod
     def giden(sira=-1):
@@ -174,8 +204,7 @@ class Sunucu(unittest.TestCase):
 
     def test_silinmis_gorsel_hata_vermez(self):
         ad = self.yukle()
-        self.assertEqual(self.iste("/api/gorsel-sil", {"adlar": [ad, "../ayarlar.json", 5]})[0], 200)
-        self.assertEqual(self.iste("/gorsel/" + ad)[0], 404)
+        (self.kok / "gorseller" / ad).unlink()
         SahteOllama.cevaplar = [{"content": "Göremiyorum."}]
         _, soz = self.sohbet({"role": "user", "content": "Bu ne?", "gorsel": ad})
         self.assertEqual(soz, "Göremiyorum.")
@@ -213,6 +242,183 @@ class Sunucu(unittest.TestCase):
                 os.utime(self.kok / "gorseller" / adlar[-1], (i, i))
         self.assertLessEqual(len(list((self.kok / "gorseller").iterdir())), 3)
         self.assertEqual(self.iste("/gorsel/" + adlar[-1])[0], 200)
+
+    # --- hatırlatıcı, not, hafıza ---
+    def test_hatirlatici_modele_sorulmadan_kurulur(self):
+        _, soz = self.sor("on dakika sonra çayı hatırlat")
+        self.assertEqual(soz, "Tamam, 10 dakika sonra hatırlatırım: çayı.")
+        self.assertEqual(SahteOllama.istekler, [])
+        self.assertEqual(self.sozler()[-1], ("assistant", soz))
+
+    def test_zamani_gelen_bildirilir_yazilir_ve_maskota_gider(self):
+        self.sor("on dakika sonra çayı hatırlat")
+        sunucu.hatirlat(datetime.datetime.now() + datetime.timedelta(minutes=10, seconds=1))
+        self.assertEqual(self.bildirilen, ["Hatırlatayım: çayı."])
+        self.assertEqual(self.sozler()[-1], ("assistant", "Hatırlatayım: çayı."))
+        calan = json.loads(self.iste("/api/calan")[1])
+        self.assertEqual([(k["metin"], k["alarm"]) for k in calan], [("Hatırlatayım: çayı.", False)])
+        sunucu.hatirlat(datetime.datetime.now() + datetime.timedelta(minutes=11))
+        self.assertEqual(len(self.bildirilen), 1)
+
+    def test_bildirim_hizmeti_yoksa_yine_calar(self):
+        self.sor("on dakika sonra çayı hatırlat")
+        with mock.patch.object(sunucu.araclar, "bildir", side_effect=RuntimeError("yok")):
+            sunucu.hatirlat(datetime.datetime.now() + datetime.timedelta(minutes=11))
+        self.assertEqual(len(sunucu.CALAN), 1)
+
+    def test_model_de_hatirlatici_kurabilir(self):
+        SahteOllama.cevaplar = [arac("hatirlatici_kur", metin="su içmek", zaman="yarın saat 9"), {"content": "Kurdum."}]
+        self.sor("yarın dokuz gibi su içeyim diye bana seslenir misin")
+        self.assertEqual([(k["metin"], k["zaman"].hour) for k in self.h.hepsi()], [("su içmek", 9)])
+        self.assertIn("yarın saat 9.00", self.giden()["messages"][-1]["content"])
+
+    def test_akilda_tutulan_modele_gider_api_ye_gitmez(self):
+        self.sor("Şunu unutma: kahveyi şekersiz severim")
+        SahteOllama.cevaplar = [{"content": "Şekersiz."}, {"content": "Selam!"}]
+        self.sor("Kahvemi nasıl içerim")
+        self.assertIn("kahveyi şekersiz severim", self.giden()["messages"][0]["content"])
+        self.iste("/v1/chat/completions", {"messages": [{"role": "user", "content": "notlarımı oku"}]},
+                  Authorization="Bearer " + anahtar.oku()["anahtar"])
+        g = self.giden()
+        self.assertNotIn("şekersiz", g["messages"][0]["content"])
+        self.assertFalse(sunucu.KISISEL.keys() & {t["function"]["name"] for t in g["tools"]})
+
+    def test_defterler_gorulur_ve_silinir(self):
+        self.sor("not al: süt al")
+        self.sor("her gün dokuzda ilacımı hatırlat")
+        d = json.loads(self.iste("/api/defterler")[1])
+        self.assertEqual(d["hatirlaticilar"], [{"no": 1, "metin": "ilacımı", "ne_zaman": "her gün saat 9.00"}])
+        kod, govde = self.iste("/api/defter-sil", {"tur": "notlar", "no": d["notlar"][0]["no"]})
+        self.assertEqual((kod, json.loads(govde)["notlar"]), (200, []))
+        for veri in ({"tur": "x", "no": 1}, {"tur": "notlar", "no": "1"}, {}):
+            self.assertEqual(self.iste("/api/defter-sil", veri)[0], 400, veri)
+        self.assertEqual(self.iste("/api/defterler", Origin="http://kotu.example")[0], 403)
+
+    # --- model motoru ---
+    def test_motor_cevabin_ortasinda_kapanirsa_soylenir(self):
+        def kopuk():
+            yield b'{"message": {"content": "Bir var"}}\n'
+            raise ConnectionResetError("koptu")
+
+        class Akis:
+            __enter__, __exit__ = lambda self: kopuk(), lambda *_: False
+        olaylar = []
+        istek = sunucu.Istek.__new__(sunucu.Istek)
+        with mock.patch.object(sunucu, "ollama_iste", return_value=Akis()):
+            istek.cevapla([{"role": "user", "content": "Selam"}], False, olaylar.append, [], None)
+        self.assertEqual(olaylar[0], {"message": {"content": "Bir var"}})
+        self.assertIn("yarıda kesildi", olaylar[1]["error"])
+
+    def test_kapanan_motor_yeniden_baslar(self):
+        kapaniyor, baslayan = threading.Event(), []
+
+        def baslat():
+            baslayan.append(1)
+            kapaniyor.set()
+            return mock.Mock()
+        with mock.patch.object(sunucu, "ollama_baslat", baslat), mock.patch.object(sunucu.time, "time", side_effect=[0, 999]), \
+                mock.patch.object(kapaniyor, "wait", return_value=False):
+            motor = [mock.Mock()]
+            sunucu.motoru_koru(motor, kapaniyor)
+        self.assertEqual(baslayan, [1])
+        motor[0].terminate.assert_called_once()  # O sırada Kapat'a basılmıştı.
+
+    # --- tek sohbet: yazılı ve sesli ---
+    def gecmis(self, surum=""):
+        return json.loads(self.iste("/api/gecmis?surum=" + surum)[1])
+
+    def sozler(self):
+        return [(m["role"], m["content"]) for m in self.gecmis()["mesajlar"]]
+
+    def konus(self, soz, iptal=None):
+        """Maskotun gerçek cevapla'sını sahte bir ağızla çalıştırır; okuduğu cümleleri döndürür."""
+        okunan, iptal = [], iptal or threading.Event()
+        m = types.SimpleNamespace(iptal=iptal, durum=lambda *_: None, izin_kapat=lambda *_: False, mutlu_sonu=0, ses=types.SimpleNamespace(
+            seslendir=lambda metin: metin, cal=lambda wav, _: okunan.append(wav)))
+        maskot.Maskot.cevapla(m, soz)
+        return okunan
+
+    def test_sesli_konusma_yazili_sohbette_gorunur_ve_kalir(self):
+        SahteOllama.cevaplar = [{"content": "Merhaba! Bugün nasılsın bakalım?"}]
+        self.assertEqual(self.konus("Selam Tini"), ["Merhaba! Bugün nasılsın bakalım?"])
+        beklenen = [("user", "Selam Tini"), ("assistant", "Merhaba! Bugün nasılsın bakalım?")]
+        self.assertEqual(self.sozler(), beklenen)
+        with mock.patch.object(sunucu, "DEFTER", Defter(self.kok / "sohbet.json")):  # Tini kapanıp açıldı.
+            self.assertEqual(self.sozler(), beklenen)
+
+    def test_yazili_ve_sesli_birbirini_hatirlar(self):
+        SahteOllama.cevaplar = [{"content": "Aklımda."}, {"content": "Mor demiştin."}, {"content": "Evet, mor."}]
+        self.sor("En sevdiğim renk mor")
+        self.konus("Hangi rengi seviyordum")
+        self.assertIn(sunucu.AYAR["sesli_kural"], self.giden()["messages"][0]["content"])
+        self.assertEqual([m["content"] for m in self.giden()["messages"][1:]],
+                         ["En sevdiğim renk mor", "Aklımda.", "Hangi rengi seviyordum"])
+        self.sor("Emin misin")
+        self.assertEqual([m["content"] for m in self.giden()["messages"][1:]][2:],
+                         ["Hangi rengi seviyordum", "Mor demiştin.", "Emin misin"])
+
+    def test_yazilida_gosterilen_resim_sesle_sorulur(self):
+        SahteOllama.cevaplar = [{"content": "Bir kedi."}, {"content": "Turuncu."}]
+        self.sor("Bu ne?", self.yukle())
+        self.konus("Peki ne renk")
+        self.assertIn("images", self.giden()["messages"][1])
+
+    def test_sesle_cizilen_resim_yazili_sohbette_gorunur(self):
+        SahteOllama.cevaplar = [arac("resim_ciz", tarif="a cat")]
+        self.konus("Uzayda bir kedi çiz")
+        self.assertEqual(self.gecmis()["mesajlar"][-1]["resim"], {"ad": "Tini 2026-12-25 18.37.12.png", "tarif": "a cat"})
+
+    def test_ilk_olay_mesajlarin_nosunu_verir(self):
+        SahteOllama.cevaplar = [{"content": "Selam!"}]
+        olaylar, _ = self.sor("Selam")
+        self.assertEqual(olaylar[0], {"olay": "kayit", "soru": self.gecmis()["mesajlar"][0]["no"],
+                                      "cevap": self.gecmis()["mesajlar"][1]["no"]})
+
+    def test_yarida_kesilen_cevap_saklanir(self):
+        with mock.patch.object(sunucu.Istek, "bir_tur", autospec=True) as tur:
+            def kopar(_, model, mesajlar, tanim, dusun, yolla, *__):
+                yolla({"message": {"content": "Bir varmış"}})
+                raise BrokenPipeError
+            tur.side_effect = kopar
+            self.sor("Masal anlat")
+        self.assertEqual(self.sozler(), [("user", "Masal anlat"), ("assistant", "Bir varmış")])
+
+    def test_gecmis_degismediyse_yeniden_yollanmaz(self):
+        SahteOllama.cevaplar = [{"content": "Selam!"}]
+        self.sor("Selam")
+        surum = self.gecmis()["surum"]
+        self.assertEqual(self.gecmis(surum), {"surum": surum})
+
+    def test_yeni_sohbet_hepsini_ve_resimleri_siler(self):
+        ad = self.yukle()
+        SahteOllama.cevaplar = [{"content": "Bir kedi."}, {"content": "Selam!"}]
+        self.sor("Bu ne?", ad)
+        self.assertEqual(self.iste("/api/gecmis-sil", {})[0], 200)
+        self.assertEqual(self.sozler(), [])
+        self.assertEqual(self.iste("/gorsel/" + ad)[0], 404)
+        self.konus("Selam")
+        self.assertEqual(len(self.giden()["messages"]), 2)  # Ses de eskiyi unutur.
+
+    def test_tarayicidaki_eski_sohbet_tasinir(self):
+        self.assertEqual(self.iste("/api/gecmis-tasi", {"mesajlar": [{"role": "user", "content": "eski"}]})[0], 200)
+        self.assertEqual(self.sozler(), [("user", "eski")])
+        self.assertEqual(self.iste("/api/gecmis-tasi", {"mesajlar": "x"})[0], 400)
+
+    def test_gecersiz_soz_deftere_yazilmaz(self):
+        for veri in ({"soz": "  "}, {"soz": 5}, {}, {"soz": "", "gorsel": "../gizli.jpg"},
+                     {"mesajlar": [{"role": "user", "content": "eski sayfa"}]}):
+            self.assertEqual(self.iste("/api/sohbet", veri)[0], 400, veri)
+        self.assertEqual(self.sozler(), [])
+
+    def test_gecmis_baska_siteye_verilmez(self):
+        for yol, veri in (("/api/gecmis", None), ("/api/gecmis-sil", {}), ("/api/gecmis-tasi", {"mesajlar": []})):
+            self.assertEqual(self.iste(yol, veri, Origin="http://kotu.example")[0], 403, yol)
+
+    def test_api_istekleri_sohbete_karismaz(self):
+        SahteOllama.cevaplar = [{"content": "Selam!"}]
+        self.iste("/v1/chat/completions", {"messages": [{"role": "user", "content": "x"}]},
+                  Authorization="Bearer " + anahtar.oku()["anahtar"])
+        self.assertEqual(self.sozler(), [])
 
     # --- resim çizme ---
     def test_cizim_istegi_taninir(self):

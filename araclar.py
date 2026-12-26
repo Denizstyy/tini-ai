@@ -8,9 +8,11 @@ import operator
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -50,14 +52,17 @@ def resim_klasoru():
 
 def uygulama_bul(ad):
     aranan, en_iyi = sade(ad), (0, None)
-    esler = {"tarayici": "firefox", "dosyalar": "nautilus", "hesap makinesi": "calculator",
-             "ayarlar": "org.gnome.settings", "terminal": "ptyxis"}
+    if aranan in ("tarayici", "internet") and (u := Gio.AppInfo.get_default_for_uri_scheme("https")):
+        return u
+    esler = {"tarayici": ("firefox", "chrome", "chromium"), "dosyalar": ("nautilus", "dolphin", "nemo", "thunar"),
+             "hesap makinesi": ("calculator", "kcalc"), "ayarlar": ("org.gnome.settings", "systemsettings"),
+             "terminal": ("ptyxis", "org.gnome.terminal", "org.gnome.console", "konsole", "xfce4-terminal")}
     for u in Gio.AppInfo.get_all():
         if not u.should_show():
             continue
         isim, kimlik = sade(u.get_display_name()), sade(u.get_id() or "")
         puan = (5 if isim == aranan else 4 if isim.startswith(aranan) else 3 if aranan in isim
-                else 2 if aranan in kimlik or esler.get(aranan, "\0") in kimlik else 0)
+                else 2 if aranan in kimlik or any(e in kimlik for e in esler.get(aranan, ())) else 0)
         if puan > en_iyi[0]:
             en_iyi = (puan, u)
     return en_iyi[1]
@@ -110,10 +115,30 @@ def dosya_ac(yol):
 
 
 # --- ses ve müzik ---
+def _ses(wpctl, pactl):
+    """PipeWire'da wpctl, eski PulseAudio'da pactl."""
+    komut = ["wpctl", *wpctl] if shutil.which("wpctl") else ["pactl", *pactl]
+    return subprocess.run(komut, check=True, timeout=5, capture_output=True, text=True,
+                          env=ortam() | {"LC_ALL": "C"}).stdout
+
+
 def ses_ayarla(yuzde):
-    yuzde = max(0, min(100, int(yuzde)))
-    subprocess.run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{yuzde}%"], check=True, timeout=5)
+    yuzde = max(0, min(100, int(_sayidan(yuzde))))
+    _ses(["set-volume", "@DEFAULT_AUDIO_SINK@", f"{yuzde}%"], ["set-sink-volume", "@DEFAULT_SINK@", f"{yuzde}%"])
     return f"Ses yüzde {yuzde} oldu."
+
+
+def ses_degistir(islem):
+    s = sade(islem)
+    if s in ("sustur", "kapat", "ac"):
+        kapali = "0" if s == "ac" else "1"
+        _ses(["set-mute", "@DEFAULT_AUDIO_SINK@", kapali], ["set-sink-mute", "@DEFAULT_SINK@", kapali])
+        return "Ses açıldı." if s == "ac" else "Ses kapatıldı."
+    if s not in ("artir", "azalt"):
+        return "İşlem artır, azalt, sustur veya aç olmalı."
+    m = re.search(r"Volume:.*?(\d+)%|Volume: ([\d.]+)", _ses(["get-volume", "@DEFAULT_AUDIO_SINK@"], ["get-sink-volume", "@DEFAULT_SINK@"]))
+    simdi = int(m[1]) if m[1] else round(100 * float(m[2]))
+    return ses_ayarla(simdi + (15 if s == "artir" else -15))
 
 
 def muzik(islem):
@@ -123,10 +148,34 @@ def muzik(islem):
     yol = Gio.bus_get_sync(Gio.BusType.SESSION)
     adlar = yol.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
                           "ListNames", None, None, 0, 3000).unpack()[0]
-    calarlar = [a for a in adlar if a.startswith("org.mpris.MediaPlayer2.")]
-    for a in calarlar:
+    calarlar = {}
+    for a in adlar:
+        if a.startswith("org.mpris.MediaPlayer2."):
+            try:
+                calarlar[a] = yol.call_sync(a, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "Get", GLib.Variant(
+                    "(ss)", ("org.mpris.MediaPlayer2.Player", "PlaybackStatus")), None, 0, 3000).unpack()[0]
+            except GLib.Error:
+                continue  # Kapanmakta olan bir çalar öbürlerini engellemesin.
+    if not calarlar:
+        return "Şu an açık bir müzik veya video yok."
+    calan = [a for a, durum in calarlar.items() if durum == "Playing"]
+    if yontem == "Play" and calan:
+        return "Zaten çalıyor."
+    if yontem == "Pause" and not calan:
+        return "Şu an çalan bir şey yok."
+    # Çalan yoksa duraklatılmış olan; hepsi birden çalmaya başlamasın.
+    secilen = calan or [min(calarlar, key=lambda a: calarlar[a] != "Paused")]
+    for a in secilen if yontem == "Pause" else secilen[:1]:
         yol.call_sync(a, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", yontem, None, None, 0, 3000)
-    return f"{islem} yapıldı." if calarlar else "Şu an açık bir müzik veya video yok."
+    return f"{islem} yapıldı."
+
+
+def bildir(metin):
+    """Masaüstü bildirimi; kullanıcı kapatana kadar durur."""
+    Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
+        "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
+        GLib.Variant("(susssasa{sv}i)", ("Tini AI", 0, str(Path(__file__).resolve().parent / "simge.svg"), "Tini", html.escape(metin, quote=False), [],
+                                         {"urgency": GLib.Variant("y", 2)}, -1)), None, 0, 3000)
 
 
 # --- internet ---
@@ -206,6 +255,30 @@ def hava_durumu(sehir):
     return "\n".join(satir)
 
 
+PARA = {"dolar": "USD", "euro": "EUR", "avro": "EUR", "sterlin": "GBP", "pound": "GBP", "lira": "TRY", "tl": "TRY",
+        "turk lirasi": "TRY", "yen": "JPY", "frank": "CHF"}
+
+
+def doviz(miktar, birim, hedef):
+    """Avrupa Merkez Bankası'nın günlük kuru (frankfurter.dev)."""
+    b, h = (PARA.get(sade(x), x.strip().upper()) for x in (birim, hedef))
+    if not all(re.fullmatch("[A-Z]{3}", x) for x in (b, h)):
+        return "Para birimi dolar, euro, sterlin, lira ya da USD gibi bir kod olmalı."
+    n = _sayidan(re.sub(r"\b\d{1,3}(?:\.\d{3})+\b", lambda m: m[0].replace(".", ""), miktar))  # 1.500 dolar
+    if b == h:
+        return f"{sayi_yaz(n)} {b}"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(
+                "https://api.frankfurter.dev/v1/latest?" + urllib.parse.urlencode({"base": b, "symbols": h}),
+                headers=TARAYICI), timeout=12) as y:
+            v = json.load(y)
+    except urllib.error.HTTPError as hata:
+        if hata.code == 404:
+            return f"{b} için kur yok."
+        raise
+    return f"{sayi_yaz(n)} {b} = {sayi_yaz(round(n * v['rates'][h], 2))} {h} (Avrupa Merkez Bankası kuru, {v['date']}; bankalarda biraz farklı olabilir)"
+
+
 def bilgisayar_durumu():
     d = shutil.disk_usage(EV)
     bellek = dict(re.findall(r"(\w+):\s+(\d+)", Path("/proc/meminfo").read_text()))
@@ -225,6 +298,11 @@ def bilgisayar_durumu():
 
 
 # --- hesap ---
+def sayi_yaz(x):
+    """7006652.0 -> "7006652", 0.1+0.2 -> "0.3"."""
+    return f"{x:.6g}" if 0 < abs(x) < 1e-4 else f"{x:.6f}".rstrip("0").rstrip(".")
+
+
 def hesapla(islem):
     """Yalnızca sayılar ve dört işlem; başka hiçbir kod çalışmaz."""
     isler = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
@@ -238,8 +316,9 @@ def hesapla(islem):
         if isinstance(d, ast.UnaryOp) and type(d.op) in isler:
             return isler[type(d.op)](coz(d.operand))
         raise ValueError("yalnızca sayılar ve + - * / % kullanılabilir")
-    metin = islem[:200].replace("×", "*").replace("÷", "/").replace(",", ".")
-    return f"{islem} = {round(coz(ast.parse(metin, mode='eval').body), 6):g}"
+    metin = re.sub(r"\d{1,3}(?:\.\d{3})+(?=,\d)|\d{1,3}(?:\.\d{3}){2,}", lambda m: m[0].replace(".", ""), islem[:200])  # 1.500,50
+    metin = metin.replace("×", "*").replace("÷", "/").replace(",", ".").strip()
+    return f"{islem} = {sayi_yaz(coz(ast.parse(metin, mode='eval').body))}"
 
 
 def saat_hesapla(saat, eklenecek_saat):
@@ -255,13 +334,19 @@ def tarih_hesapla(gun_sonra):
 
 
 # --- onay isteyenler ---
+KOMUT_SURESI = 90
+
+
 def komut_calistir(komut):
+    s = subprocess.Popen(["bash", "-c", komut], cwd=EV, env=ortam(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
     try:
-        s = subprocess.run(["bash", "-c", komut], cwd=EV, env=ortam(), stdin=subprocess.DEVNULL,
-                           capture_output=True, text=True, errors="replace", timeout=90, start_new_session=True)
+        cikti, _ = s.communicate(timeout=KOMUT_SURESI)
     except subprocess.TimeoutExpired:
-        return "Komut 90 saniyede bitmedi ve durduruldu."
-    return f"Çıkış kodu {s.returncode}\n{(s.stdout + s.stderr).strip()[-3000:] or '(çıktı yok)'}"
+        os.killpg(s.pid, signal.SIGKILL)  # Yalnızca bash değil, başlattıkları da dursun.
+        s.communicate()
+        return f"Komut {KOMUT_SURESI} saniyede bitmedi ve durduruldu."
+    return f"Çıkış kodu {s.returncode}\n{cikti.strip()[-3000:] or '(çıktı yok)'}"
 
 
 def dosya_yaz(yol, icerik):
@@ -532,12 +617,14 @@ TANIM = [
     _("youtube_ac", "YouTube'da video veya şarkı araması açar.", arama="Aranacak video veya şarkı"),
     _("internette_ara", "Güncel bilgi, haber, maç sonucu, fiyat veya emin olmadığın şeyler için internette arar ve sonuçları sana verir.", sorgu="Arama sözü"),
     _("hava_durumu", "Bir şehrin şu anki havasını ve dört günlük tahminini verir.", sehir="Şehir adı"),
+    _("doviz", "Güncel kurla para birimi çevirir. Dolar, euro kaç lira gibi sorularda kullan.", miktar="Örnek: 100", birim="dolar, euro, sterlin, lira...", hedef="Çevrilecek birim, örnek: lira"),
     _("hesapla", "Matematik işlemini kesin hesaplar. Her hesapta kullan.", islem="Örnek: 240 * 0.75"),
     _("saat_hesapla", "Bir saate süre ekler veya çıkarır. Uyku, buluşma, varış saati için kullan.", saat="Örnek: 22.30", eklenecek_saat="Eklenecek saat, örnek: 7 veya -1.5"),
     _("tarih_hesapla", "Bugünden belli gün sonrasının tarihini ve gününü verir.", gun_sonra="Gün sayısı, geçmiş için eksi"),
     _("bilgisayar_durumu", "Bu bilgisayarın boş disk yerini, RAM'ini, işlemcisini, ekran kartını ve pilini söyler."),
     _("sayfa_oku", "Bir internet sayfasının yazısını sana getirir.", adres="Tam adres"),
     _("ses_ayarla", "Bilgisayarın ses düzeyini ayarlar.", yuzde="0 ile 100 arası"),
+    _("ses_degistir", "Sesi biraz artırır, azaltır, kapatır ya da açar.", islem="artır, azalt, sustur veya aç"),
     _("muzik", "Çalan müziği veya videoyu yönetir.", islem="oynat, duraklat, sonraki veya önceki"),
     _("dosya_bul", "Kullanıcının dosyalarını adına göre arar.", ad="Dosya adının bir parçası"),
     _("dosya_ac", "Bir dosyayı veya klasörü açar.", yol="Dosyanın tam yolu"),
@@ -549,21 +636,28 @@ TANIM = [
     _("discord_ara", "Discord'da bir arkadaşı sesli arar.", kisi="Arkadaşın Discord'daki adı"),
 ]
 ISLEV = {t["function"]["name"]: globals()[t["function"]["name"]] for t in TANIM}
+def _yazma_onayi(a):
+    """İçerik kesilmeden gösterilir; boyu da yazar ki aşağı kaydırılacak yer olduğu anlaşılsın."""
+    i = a["icerik"]
+    return (f"Bu dosyayı oluşturayım mı?\n\n{a['yol']}\n{len(i)} karakter, {len(i.splitlines())} satır\n\n{i}")
+
+
 ONAY = {
     "komut_calistir": lambda a: f"Bu komutu çalıştırayım mı?\n\n{a['komut']}",
-    "dosya_yaz": lambda a: f"Bu dosyayı oluşturayım mı?\n\n{a['yol']}\n\n{a['icerik'][:600]}",
+    "dosya_yaz": _yazma_onayi,
     "discord_ara": lambda a: f"Discord'da şu kişiyi arayayım mı?\n\n{a['kisi']}",
 }
-ANLAT = {"baslatici_ayarla": "Başlatıcıyı ayarlıyorum", "internette_ara": "İnternette arıyorum", "sayfa_oku": "Sayfayı okuyorum", "dosya_bul": "Dosyalarına bakıyorum"}
+ANLAT = {"baslatici_ayarla": "Başlatıcıyı ayarlıyorum", "internette_ara": "İnternette arıyorum", "doviz": "Kura bakıyorum", "sayfa_oku": "Sayfayı okuyorum", "dosya_bul": "Dosyalarına bakıyorum"}
 
 
-def calistir(ad, girdi, onay_iste, sunulan=None):
+def calistir(ad, girdi, onay_iste, sunulan=None, ek_tanim=(), ek_islev=None):
     """Bir aracı çalıştırır. Sonuç her zaman modele gidecek bir yazıdır.
     sunulan: bu istekte modele verilen araçların adları; başkası çalıştırılmaz."""
-    if ad not in ISLEV or (sunulan is not None and ad not in sunulan):
+    islev = ISLEV | (ek_islev or {})
+    if ad not in islev or (sunulan is not None and ad not in sunulan):
         return "Böyle bir araç yok."
     try:
-        gerekli = next(t for t in TANIM if t["function"]["name"] == ad)["function"]["parameters"]["required"]
+        gerekli = next(t for t in [*TANIM, *ek_tanim] if t["function"]["name"] == ad)["function"]["parameters"]["required"]
         girdi = {k: str(girdi[k]) for k in gerekli}
     except (KeyError, TypeError):
         return "Eksik bilgi: " + ", ".join(gerekli)
@@ -575,6 +669,6 @@ def calistir(ad, girdi, onay_iste, sunulan=None):
         elif cevap != "evet":
             return "Kullanıcı izin vermedi. Yapma ve başka yoldan da deneme."
     try:
-        return ISLEV[ad](**girdi)
+        return islev[ad](**girdi)
     except Exception as h:
         return f"Olmadı: {h}"

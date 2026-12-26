@@ -5,6 +5,8 @@ Yazılı sohbet ve izinler yalnızca bu bilgisayardan kullanılır. /v1/ altınd
 OpenAI uyumlu API ise API anahtarıyla, istenirse aynı ağdaki cihazlardan da kullanılır.
 """
 import base64
+import datetime
+import http.client
 import json
 import os
 import re
@@ -23,7 +25,11 @@ from pathlib import Path
 import anahtar
 import araclar
 import cizer
+import defter
+import hatirlatici
+import notlar
 import secimler
+import sozler
 import zihinler
 
 KOK = Path(__file__).resolve().parent
@@ -31,13 +37,19 @@ PORT = int(os.environ.get("TINI_PORT", "3939"))
 OLLAMA_PORT = int(os.environ.get("TINI_OLLAMA_PORT", "11439"))
 OLLAMA = f"http://127.0.0.1:{OLLAMA_PORT}"
 IZINLI_HOST = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
-AYAR = json.loads((KOK / "ayarlar.json").read_text(encoding="utf-8"))
-AYAR["model"] = secimler.oku().get("model") or AYAR["model"]
+AYAR = secimler.ayarlar()
 EN_BUYUK_ISTEK = 1_000_000
 GORSELLER = KOK / "gorseller"  # Yazılı sohbette eklenen resimler
-GORSEL_ADI = re.compile(r"[0-9a-f]{32}\.jpg")
+GORSEL_ADI = defter.GORSEL_ADI
 EN_BUYUK_GORSEL = 4_000_000
 EN_COK_GORSEL = 100
+DEFTER = defter.Defter(KOK / "sohbet.json")
+HATIRLATICILAR = hatirlatici.Hatirlaticilar(KOK / "hatirlaticilar.json")
+NOTLAR = notlar.Notlar(KOK / "notlar.json", en_cok=200, uzunluk=1000)
+HAFIZA = notlar.Notlar(KOK / "hafiza.json", en_cok=20, uzunluk=160)  # Her cevapta modele gider, kısa kalmalı.
+SOZLER = sozler.Sozler(HATIRLATICILAR, NOTLAR, HAFIZA)
+KISISEL, KISISEL_TANIM = sozler.araclar(SOZLER, araclar._)
+CALAN = []  # Zamanı gelen son hatırlatıcılar; maskot buradan alıp söyler.
 ONAYLAR = {}  # Ekranda cevap bekleyen izinler
 
 
@@ -64,7 +76,69 @@ def ollama_iste(yol, veri=None, sure=5, yontem=None):
     govde = None if veri is None else json.dumps(veri).encode()
     istek = urllib.request.Request(
         OLLAMA + yol, data=govde, headers={"Content-Type": "application/json"}, method=yontem)
-    return urllib.request.urlopen(istek, timeout=sure)
+    try:
+        return urllib.request.urlopen(istek, timeout=sure)
+    except urllib.error.URLError:
+        raise
+    except (OSError, http.client.HTTPException) as h:  # Bağlantı kurulduktan sonra koptu.
+        raise urllib.error.URLError(h) from h
+
+
+def cevap_satirlari(akis):
+    """Modelin cevabı. Motor cevabın ortasında kapanırsa bu, "kullanıcı durdurdu" sanılmamalı."""
+    try:
+        for satir in akis:
+            yield json.loads(satir)
+    except (OSError, ValueError, http.client.HTTPException) as h:
+        raise urllib.error.URLError(f"cevap yarıda kesildi ({h})") from h
+
+
+def motoru_koru(motor, kapaniyor):
+    """Motor kendiliğinden kapanırsa (çoğu zaman bellek yetmediğinden) yeniden başlatır. motor: [süreç]."""
+    bekle = 1
+    while True:
+        basladi = time.time()
+        motor[0].wait()
+        bekle = 1 if time.time() - basladi > 300 else min(60, bekle * 2)
+        if kapaniyor.wait(bekle):
+            return
+        print(time.strftime("%H:%M:%S"), "Model motoru kapandı, yeniden başlatılıyor.", file=sys.stderr, flush=True)
+        try:
+            motor[0] = ollama_baslat()
+        except OSError as h:
+            print("Motor başlatılamadı:", h, file=sys.stderr, flush=True)
+        if kapaniyor.is_set():  # Tam bu sırada Kapat'a basıldı.
+            return motor[0].terminate()
+
+
+def hatirlat(simdi=None):
+    """Zamanı gelen hatırlatıcıları bildirir, sohbete yazar ve maskota bırakır."""
+    simdi = simdi or datetime.datetime.now()
+    for k in HATIRLATICILAR.gelenler(simdi):
+        metin = hatirlatici.soz(k, simdi)
+        DEFTER.ekle(metin)
+        CALAN.append({"no": secrets.token_hex(8), "metin": metin, "an": time.time(),
+                      "alarm": k["tur"] == "alarm" and simdi - k["zaman"] <= hatirlatici.GEC})
+        del CALAN[:-20]
+        try:
+            araclar.bildir(metin)
+        except Exception as h:  # Bildirim hizmeti yoksa sohbette ve seste yine çıkar.
+            print("Bildirim gösterilemedi:", h, file=sys.stderr, flush=True)
+
+
+def saate_bak():
+    while True:
+        try:
+            hatirlat()
+        except Exception as h:
+            print("Hatırlatıcılara bakılamadı:", repr(h), file=sys.stderr, flush=True)
+        time.sleep(1)
+
+
+def defterler():
+    """Yazılı sohbetteki Notlar penceresi için: hatırlatıcılar, notlar ve akılda tutulanlar."""
+    return {"hatirlaticilar": [{"no": k["no"], "metin": k["metin"], "ne_zaman": SOZLER.ne_zaman(k)} for k in HATIRLATICILAR.hepsi()],
+            "notlar": NOTLAR.hepsi(), "hafiza": HAFIZA.hepsi()}
 
 
 def uyan():
@@ -181,7 +255,7 @@ def dusunsun_mu(metin):
 
 
 def mesajlari_temizle(ham):
-    """Tarayıcıdan gelen geçmişi doğrular ve son mesajlarla sınırlar."""
+    """Sohbeti ya da API'den gelen geçmişi doğrular ve son mesajlarla sınırlar."""
     if not isinstance(ham, list):
         raise ValueError("mesajlar bir liste olmalı")
     temiz = []
@@ -284,8 +358,15 @@ class Istek(BaseHTTPRequestHandler):
             return self.yanitla(200, (KOK / "simge.svg").read_bytes(), "image/svg+xml")
         if self.path == "/api/durum":
             return self.yanitla(200, self.durum())
+        if self.path == "/api/calan":
+            return self.yanitla(200, [k for k in CALAN if time.time() - k["an"] < 600])
+        if self.path == "/api/defterler":
+            return self.yanitla(200, defterler())
         if self.path == "/api/modeller":
             return self.yanitla(200, modeller())
+        if self.path.split("?")[0] == "/api/gecmis":
+            surum = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("surum", [""])[0]
+            return self.yanitla(200, DEFTER.oku(surum))
         if self.path.startswith(("/gorsel/", "/resim/")):
             return self.resmi_ver(*self.path[1:].split("/", 1))
         self.yanitla(404, {"hata": "bulunamadı"})
@@ -366,17 +447,32 @@ class Istek(BaseHTTPRequestHandler):
                 return self.model_isi(veri)
             if self.path == "/api/cizim":
                 return self.cizim_isi(veri)
-            if self.path == "/api/gorsel-sil":
-                for ad in veri.get("adlar") or []:
-                    if GORSEL_ADI.fullmatch(str(ad)):
-                        (GORSELLER / ad).unlink(missing_ok=True)
+            if self.path == "/api/defter-sil":
+                kaynak = {"hatirlaticilar": HATIRLATICILAR, "notlar": NOTLAR, "hafiza": HAFIZA}.get(str(veri.get("tur")))
+                if not kaynak or not isinstance(veri.get("no"), int):
+                    raise ValueError("geçersiz istek")
+                kaynak.sil(veri["no"])
+                return self.yanitla(200, defterler())
+            if self.path == "/api/gecmis-sil":
+                for m in DEFTER.sil():
+                    if "gorsel" in m:
+                        (GORSELLER / m["gorsel"]).unlink(missing_ok=True)
+                return self.yanitla(200, {"tamam": True})
+            if self.path == "/api/gecmis-tasi":
+                DEFTER.tasi(veri.get("mesajlar"))
                 return self.yanitla(200, {"tamam": True})
             if self.path != "/api/sohbet":
                 return self.yanitla(404, {"hata": "bulunamadı"})
-            mesajlar = mesajlari_temizle(veri.get("mesajlar"))
+            if "mesajlar" in veri:
+                raise ValueError("Tini yenilendi, bu sayfayı da yenile (F5)")
+            soz, gorsel = veri.get("soz"), veri.get("gorsel")
+            if gorsel is not None and not GORSEL_ADI.fullmatch(str(gorsel)):
+                raise ValueError("geçersiz resim")
+            if not isinstance(soz, str) or not soz.strip() and not gorsel:
+                raise ValueError("mesaj boş")
         except (ValueError, AttributeError) as h:
             return self.yanitla(400, {"hata": str(h)})
-        self.sohbet(mesajlar, bool(veri.get("sesli")))
+        self.sohbet(soz.strip(), gorsel, bool(veri.get("sesli")))
 
     def model_isi(self, veri):
         """{"is": "sec" | "sil" | "durdur", "kod": ...}: model seçer, siler ya da indirmeyi durdurur."""
@@ -423,21 +519,49 @@ class Istek(BaseHTTPRequestHandler):
         finally:
             del ONAYLAR[no]
 
-    def sohbet(self, mesajlar, sesli):
+    def sohbet(self, soz, gorsel, sesli):
+        """Yazılı ya da sesli söylenene cevap verir; ikisi de aynı deftere yazılır."""
+        soru, no, mesajlar = DEFTER.sor(soz, gorsel)
+        parcalar, resim = [], {}
+
+        def yolla(olay):
+            if "message" in olay:
+                parcalar.append(olay["message"]["content"])
+            elif olay.get("olay") == "resim":
+                resim.update(ad=olay["ad"], tarif=olay["tarif"])
+            self.yolla(olay)
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         try:
-            self.cevapla(mesajlar, sesli, self.yolla, [*araclar.TANIM, RESIM_CIZ], self.onay_iste)
+            self.yolla({"olay": "kayit", "soru": soru, "cevap": no})
+            if not gorsel and (cevap := self.sozden_yap(soz)):
+                yolla({"message": {"content": cevap}})
+            else:
+                self.cevapla(mesajlari_temizle(mesajlar), sesli, yolla, [*araclar.TANIM, *KISISEL_TANIM, RESIM_CIZ],
+                             self.onay_iste, hafiza=[k["metin"] for k in HAFIZA.hepsi()])
         except OSError:
             pass  # Kullanıcı durdurdu; bağlantı kapanınca model de durur.
+        finally:
+            DEFTER.cevapla(soru, no, "".join(parcalar) or ("Çizdim." if resim else ""), resim)
 
-    def cevapla(self, mesajlar, sesli, yolla, tanim, onay, ek_sistem=""):
+    @staticmethod
+    def sozden_yap(soz):
+        """Hatırlatıcı, not gibi kalıbı belli işler: modele sorulmaz."""
+        try:
+            return SOZLER.yap(soz)
+        except OSError as h:
+            print("Kaydedilemedi:", h, file=sys.stderr, flush=True)
+            return "Kaydedemedim. Diskte yer kalmamış olabilir."
+
+    def cevapla(self, mesajlar, sesli, yolla, tanim, onay, ek_sistem="", hafiza=()):
         """Modeli araçlarıyla çalıştırır, her parçayı ve olayı yolla'ya verir."""
         if CIZER.mesgul:  # Model yüklenirse kart ikisine yetmez.
             return yolla({"message": {"content": f"Şu an resim çiziyorum, yüzde {CIZER.yuzde} bitti. Bitince konuşalım."}})
         sistem = AYAR["kisilik"] + time.strftime("\nBugünün tarihi: %d.%m.%Y, saat %H:%M.")
+        if hafiza:
+            sistem += AYAR["hafiza_kural"] + "".join(f"\n- {h}" for h in hafiza)
         if sesli:
             sistem += AYAR["sesli_kural"]
         istek, yeni_gorsel = mesajlar[-1]["content"], "gorsel" in mesajlar[-1]
@@ -610,8 +734,7 @@ class Istek(BaseHTTPRequestHandler):
                 "model": model, "messages": mesajlar, "tools": tanim, "stream": True,
                 "think": dusun, "keep_alive": AYAR["bellekte_tut"],
                 "options": AYAR["secenekler"] | {"num_predict": 2500 if dusun else 1200}}, sure=300) as akis:
-            for satir in akis:
-                v = json.loads(satir)
+            for v in cevap_satirlari(akis):
                 if v.get("error"):
                     yolla({"error": v["error"]})
                     return "bitti"
@@ -633,9 +756,13 @@ class Istek(BaseHTTPRequestHandler):
                     return "bitti"
             else:
                 yolla({"olay": "arac", "metin": araclar.ANLAT.get(ad, "Yapıyorum")})
-                sonuc = araclar.calistir(ad, girdi, onay, sunulan)
+                sonuc = araclar.calistir(ad, girdi, onay, sunulan, KISISEL_TANIM, KISISEL)
+            if ad in KISISEL:  # Notların içeriği kayıt dosyasına yazılmaz.
+                girdi = sonuc_yazi = "(özel)"
+            else:
+                sonuc_yazi = sonuc[:80].replace("\n", " ")
             print(time.strftime("%H:%M:%S"), ad, json.dumps(girdi, ensure_ascii=False)[:200], "->",
-                  sonuc[:80].replace("\n", " "), file=sys.stderr, flush=True)
+                  sonuc_yazi, file=sys.stderr, flush=True)
             mesajlar.append({"role": "tool", "tool_name": ad, "content": sonuc})
         return "devam"
 
@@ -645,8 +772,9 @@ def main():
     sunucu = ThreadingHTTPServer(("0.0.0.0" if ag else "127.0.0.1", PORT), Istek)
     print(time.strftime("%H:%M:%S"), "API adresi:", anahtar.adres(ag), file=sys.stderr, flush=True)
     sunucu.daemon_threads = True
-    motor = ollama_baslat()
-    threading.Thread(target=uyan, daemon=True).start()
+    motor, kapaniyor = [ollama_baslat()], threading.Event()
+    for is_ in (uyan, saate_bak, lambda: motoru_koru(motor, kapaniyor)):
+        threading.Thread(target=is_, daemon=True).start()
 
     def dur(sinyal, _):
         print(time.strftime("%H:%M:%S"), "Sinyalle kapandı:", sinyal, file=sys.stderr, flush=True)
@@ -657,12 +785,13 @@ def main():
         sunucu.serve_forever()
     finally:
         sunucu.server_close()
+        kapaniyor.set()
         CIZER.kapat()
-        motor.terminate()
+        motor[0].terminate()
         try:
-            motor.wait(10)
+            motor[0].wait(10)
         except subprocess.TimeoutExpired:
-            motor.kill()
+            motor[0].kill()
 
 
 if __name__ == "__main__":
