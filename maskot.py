@@ -241,7 +241,6 @@ class Maskot:
         self.mutlu_sonu = 0
         self.iptal = threading.Event()
         self.tetik = queue.Queue()
-        self.gecmis = []
         self.kopuk = 0
         self.gorunur = True
         self.modeller = None      # Sunucudan gelen model listesi
@@ -752,12 +751,11 @@ class Maskot:
 
     def cevapla(self, soz):
         from ses import cumleler, okunur
-        mesajlar = self.gecmis[-12:] + [{"role": "user", "content": soz}]
         kuyruk, hata = queue.Queue(), []
 
         def uret():
             try:
-                for c in cumleler(ADRES, mesajlar, self.iptal):
+                for c in cumleler(ADRES, soz, self.iptal):
                     if isinstance(c, dict):
                         kuyruk.put(c)
                     elif temiz := okunur(c):
@@ -766,7 +764,7 @@ class Maskot:
                 hata.append(h)
             kuyruk.put(None)
         threading.Thread(target=uret, daemon=True).start()
-        denilen, resim = [], {}
+        konustu = False
         while (parca := kuyruk.get()) is not None:
             if self.iptal.is_set():
                 continue
@@ -776,14 +774,11 @@ class Maskot:
                 elif parca["olay"] == "onay":
                     self.durum("dusun", "Bunun için iznin lazım.")
                     GLib.idle_add(self.onay_sor, parca)
-                elif parca["olay"] == "resim":
-                    resim = {"resim": {"ad": parca["ad"], "tarif": parca["tarif"]}}
                 continue
-            denilen.append(parca[0])
+            konustu = True
             self.durum("konus", parca[0])
             self.ses.cal(parca[1], self.iptal)
-        if denilen:
-            self.gecmis = mesajlar + [{"role": "assistant", "content": " ".join(denilen)} | resim]
+        if konustu:
             self.mutlu_sonu = time.time() + 1
         if hata:
             raise hata[0]

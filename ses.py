@@ -127,10 +127,10 @@ def okunur(metin):
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s.,;:!?'’\"()%+=/°-]", " ", metin)).strip()
 
 
-def cumleler(adres, mesajlar, iptal):
-    """Modelin cevabını geldikçe cümle cümle, olayları sözlük olarak verir."""
+def cumleler(adres, soz, iptal):
+    """Tini'nin söze verdiği cevabı geldikçe cümle cümle, olayları sözlük olarak verir."""
     istek = urllib.request.Request(
-        adres + "/api/sohbet", json.dumps({"mesajlar": mesajlar, "sesli": True}).encode(),
+        adres + "/api/sohbet", json.dumps({"soz": soz, "sesli": True}).encode(),
         {"Content-Type": "application/json"})
     tampon = ""
     with urllib.request.urlopen(istek, timeout=300) as yanit:

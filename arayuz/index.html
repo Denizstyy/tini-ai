@@ -146,9 +146,8 @@ dialog h2{font-size:20px;margin:0 0 10px}
 <script>
 const $ = id => document.getElementById(id);
 const akis = $('akis'), metin = $('metin'), gonder = $('gonder'), sahne = $('sahne');
-let gecmis = [], hazir = false, kesici = null, ek = null, cizimHal = '', sesli = false, trSes = null, kapandi = false;
-try { gecmis = JSON.parse(localStorage.getItem('tini-sohbet')) || []; } catch {}
-const kaydet = () => localStorage.setItem('tini-sohbet', JSON.stringify(gecmis.slice(-200)));
+let gecmis = [], surum = '', hazir = false, kesici = null, ek = null, cizimHal = '', sesli = false, trSes = null, kapandi = false;
+const gonderi = veri => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(veri) });
 const hal = h => sahne.className = h || '';
 
 fetch('/maskot.svg').then(r => r.text()).then(t => {
@@ -198,7 +197,7 @@ function yaz(el, t) {
 }
 function balon(rol, t, resim) {
   const d = document.createElement('div'); d.className = 'mesaj ' + (rol === 'user' ? 'sen' : 'tinidan');
-  d.soz = document.createElement(rol === 'user' ? 'p' : 'div'); d.append(d.soz);
+  d.metin = t; d.soz = document.createElement(rol === 'user' ? 'p' : 'div'); d.append(d.soz);
   if (rol === 'user') { d.soz.textContent = t; d.soz.hidden = !t; } else yaz(d.soz, t);
   if (resim) resimKoy(d, resim.adres, resim.alt);
   akis.append(d); return d;
@@ -246,26 +245,55 @@ addEventListener('dragover', e => { if (dosyaMi(e)) { e.preventDefault(); $('for
 addEventListener('dragleave', e => { if (!e.relatedTarget) $('form').className = ''; });
 addEventListener('drop', e => { if (dosyaMi(e)) { e.preventDefault(); $('form').className = ''; resimEkle(e.dataTransfer.files[0]); } });
 function goster() {
-  akis.replaceChildren();
-  if (!gecmis.length) {
-    const d = document.createElement('div'); d.id = 'bos';
-    const h = document.createElement('h2'); h.textContent = 'Selam @ISIM@, bugün ne yapıyoruz?'; d.append(h);
-    for (const o of ['Yarın hava nasıl olacak?', 'Bana uzayda bir kedi çiz', 'Discord’u aç', 'Bilgisayarımda ne kadar boş yer var?']) {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.onclick = () => yolla(o); d.append(b);
-    }
-    akis.append(d);
-  } else gecmis.forEach(m => balon(m.role, m.content, mesajResmi(m)));
-  akis.scrollTop = akis.scrollHeight;
+  if (gecmis.length || akis.querySelector('.mesaj')) { $('bos')?.remove(); return; }
+  if ($('bos')) return;
+  const d = document.createElement('div'); d.id = 'bos';
+  const h = document.createElement('h2'); h.textContent = 'Selam @ISIM@, bugün ne yapıyoruz?'; d.append(h);
+  for (const o of ['Yarın hava nasıl olacak?', 'Bana uzayda bir kedi çiz', 'Discord’u aç', 'Bilgisayarımda ne kadar boş yer var?']) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.onclick = () => yolla(o); d.append(b);
+  }
+  akis.append(d);
+}
+// Sohbet sunucuda durur: Tini ile sesli konuşulanlar da buraya düşer.
+let bakiyor = false;
+async function esitle() {
+  if (kesici || kapandi || bakiyor) return;
+  bakiyor = true;
+  try {
+    const r = await fetch('/api/gecmis?surum=' + surum), d = r.ok ? await r.json() : {};
+    if (d.mesajlar && !kesici) { surum = d.surum; gecmis = d.mesajlar; sohbetiCiz(); }
+  } catch {} finally { bakiyor = false; }
+}
+// Yalnızca değişeni çizer; numarasız balonlar (hata, bilgi) yerinde kalır.
+function sohbetiCiz() {
+  const altta = akis.scrollHeight - akis.scrollTop - akis.clientHeight < 90, nolar = new Set(gecmis.map(m => m.no)), olan = new Map();
+  for (const d of akis.querySelectorAll('.mesaj')) {
+    if (nolar.has(d.no)) olan.set(d.no, d);
+    else if (d.no && !nolar.has(d.soru)) d.remove(); // Sorusu duruyorsa durdurulan cevap birazdan yazılır.
+  }
+  let sonraki = null;
+  for (const m of gecmis.toReversed()) {
+    let d = olan.get(m.no);
+    if (!d) { d = balon(m.role, m.content, mesajResmi(m)); d.no = m.no; akis.insertBefore(d, sonraki); }
+    else if (m.role === 'assistant' && d.metin !== m.content) { d.metin = m.content; yaz(d.soz, m.content); }
+    sonraki = d;
+  }
+  goster(); if (altta) akis.scrollTop = akis.scrollHeight;
+}
+// Önceki sürüm sohbeti tarayıcıda saklıyordu; bir kez sunucuya taşınır.
+async function eskiyiTasi() {
+  let eski; try { eski = JSON.parse(localStorage.getItem('tini-sohbet')); } catch {}
+  if (!eski?.length) return;
+  try { if ((await fetch('/api/gecmis-tasi', gonderi({ mesajlar: eski }))).ok) localStorage.removeItem('tini-sohbet'); } catch {}
 }
 function dugme() { gonder.textContent = kesici ? 'Durdur' : 'Gönder'; gonder.disabled = !kesici && (!hazir || !metin.value.trim() && !ek); }
 function boyla() { metin.style.height = 'auto'; metin.style.height = metin.scrollHeight + 4 + 'px'; }
 
 async function yolla(t) {
   t = t.trim(); if (!t && !ek || kesici || !hazir) return;
-  if (!gecmis.length) akis.replaceChildren();
+  $('bos')?.remove();
   window.speechSynthesis?.cancel();
-  const soru = { role: 'user', content: t }, eklenen = ek; let cizilen = null;
-  gecmis.push(soru); if (!eklenen) kaydet();
+  const eklenen = ek; let cizilen = null, gorsel;
   const sen = balon('user', t, eklenen && { adres: eklenen.adres, alt: 'Eklediğin resim' });
   metin.value = ''; ek = null; ekGoster(); boyla();
   const benim = kesici = new AbortController(); notalar = []; ciz(); hal('dusunuyor'); dugme();
@@ -274,10 +302,10 @@ async function yolla(t) {
   try {
     if (eklenen) {
       const y = await fetch('/api/gorsel', { method: 'POST', signal: benim.signal, headers: { 'Content-Type': 'image/jpeg' }, body: eklenen.veri }).catch(h => h);
-      if (!y.ok) { gecmis.pop(); sen.remove(); metin.value = t; ek = eklenen; ekGoster(); boyla(); if (y.name === 'AbortError') throw y; throw new Error('resim yüklenemedi, yeniden dene.'); }
-      soru.gorsel = (await y.json()).ad; kaydet();
+      if (!y.ok) { sen.remove(); metin.value = t; ek = eklenen; ekGoster(); boyla(); if (y.name === 'AbortError') throw y; throw new Error('resim yüklenemedi, yeniden dene.'); }
+      gorsel = (await y.json()).ad;
     }
-    const r = await fetch('/api/sohbet', { method: 'POST', signal: benim.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mesajlar: gecmis.slice(-60) }) });
+    const r = await fetch('/api/sohbet', { ...gonderi({ soz: t, gorsel }), signal: benim.signal });
     if (!r.ok) throw new Error((await r.json()).hata);
     const oku = r.body.pipeThrough(new TextDecoderStream()).getReader(); let kalan = '';
     for (;;) {
@@ -285,9 +313,10 @@ async function yolla(t) {
       const satirlar = (kalan + value).split('\n'); kalan = satirlar.pop();
       for (const s of satirlar) if (s.trim()) {
         const v = JSON.parse(s); if (v.error) throw new Error(v.error);
+        if (v.olay === 'kayit') { sen.no = v.soru; el.no = v.cevap; el.soru = v.soru; }
         if (v.olay === 'arac') { if (cevap) { is.textContent = v.metin + '…'; el.append(is); } else el.soz.textContent = v.metin + '…'; }
         if (v.olay === 'resim') { cizilen = { ad: v.ad, tarif: v.tarif }; resimKoy(el, mesajResmi({ resim: cizilen }).adres, mesajResmi({ resim: cizilen }).alt); }
-        if (v.olay === 'onay') izinSor(v).then(cevap => fetch('/api/onay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ no: v.no, cevap }) }));
+        if (v.olay === 'onay') izinSor(v).then(cevap => fetch('/api/onay', gonderi({ no: v.no, cevap })));
         const p = v.message?.content; if (!p) continue;
         if (!cevap) hal('konusuyor');
         cevap += p; notaEkle(p); is.remove();
@@ -298,10 +327,13 @@ async function yolla(t) {
     if (!cevap) hata = 'Boş cevap geldi. Mesajı tekrar gönder.';
   } catch (e) { if (e.name !== 'AbortError') hata = 'Cevap alınamadı: ' + e.message; }
   is.remove(); if (cizilen && !cevap) { cevap = 'Çizdim.'; yaz(el.soz, cevap); }
-  if (cevap) { gecmis.push({ role: 'assistant', content: cevap, ...(cizilen && { resim: cizilen }) }); kaydet(); } else el.remove();
+  if (cevap) el.metin = cevap; else el.remove();
+  if (!sen.no) { // Sunucu sözü yazmadı ya da haberi gelmeden durduruldu; yazdıysa esitle geri getirir.
+    sen.remove(); if (hata && !metin.value) { metin.value = t; if (!ek) ek = eklenen; ekGoster(); boyla(); }
+  }
   if (hata) { const d = balon('assistant', hata); d.classList.add('hata'); }
   kesici = null; hal(cevap && !hata ? 'mutlu' : ''); setTimeout(() => { if (!kesici) hal(); }, 1400);
-  ciz(); dugme(); metin.focus(); durumBak();
+  ciz(); dugme(); metin.focus(); durumBak(); esitle();
   if (sesli && cevap) { const s = new SpeechSynthesisUtterance(cevap.replace(/[*`#♪]/g, '')); s.voice = trSes; s.lang = 'tr-TR'; s.pitch = 1.4; speechSynthesis.speak(s); }
 }
 
@@ -404,10 +436,9 @@ async function durumBak() {
 $('form').onsubmit = e => { e.preventDefault(); kesici ? kesici.abort() : yolla(metin.value); };
 metin.oninput = () => { boyla(); dugme(); };
 metin.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); yolla(metin.value); } };
-$('yeni').onclick = () => { if (kesici || (gecmis.length && !confirm('Bu sohbet silinsin mi?'))) return;
-  const adlar = gecmis.filter(m => m.gorsel).map(m => m.gorsel);
-  if (adlar.length) fetch('/api/gorsel-sil', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adlar }) }).catch(() => {});
-  gecmis = []; kaydet(); notalar = []; ciz(); goster(); metin.focus(); };
+$('yeni').onclick = async () => { if (kesici || (gecmis.length && !confirm('Bu sohbet silinsin mi?'))) return;
+  const r = await fetch('/api/gecmis-sil', gonderi({})).catch(() => null); if (!r?.ok || kesici) return;
+  gecmis = []; surum = ''; akis.replaceChildren(); notalar = []; ciz(); goster(); metin.focus(); };
 $('kapat').onclick = async () => {
   kesici?.abort(); kapandi = true; hazir = false;
   await fetch('/api/kapat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
@@ -417,7 +448,7 @@ $('kapat').onclick = async () => {
 function sesBak() { trSes = speechSynthesis.getVoices().find(v => v.localService && v.lang.toLowerCase().startsWith('tr')); $('ses').hidden = !trSes; }
 if (window.speechSynthesis) { sesBak(); speechSynthesis.onvoiceschanged = sesBak; }
 $('ses').onclick = () => { sesli = !sesli; $('ses').setAttribute('aria-pressed', sesli); $('ses').textContent = sesli ? 'Sesi kapat' : 'Sesli oku'; if (!sesli) speechSynthesis.cancel(); };
-goster(); durumBak(); setInterval(durumBak, 4000); metin.focus();
+eskiyiTasi().then(esitle); setInterval(esitle, 1500); durumBak(); setInterval(durumBak, 4000); metin.focus();
 </script>
 </body>
 </html>

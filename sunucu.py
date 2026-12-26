@@ -23,6 +23,7 @@ from pathlib import Path
 import anahtar
 import araclar
 import cizer
+import defter
 import secimler
 import zihinler
 
@@ -35,9 +36,10 @@ AYAR = json.loads((KOK / "ayarlar.json").read_text(encoding="utf-8"))
 AYAR["model"] = secimler.oku().get("model") or AYAR["model"]
 EN_BUYUK_ISTEK = 1_000_000
 GORSELLER = KOK / "gorseller"  # Yazılı sohbette eklenen resimler
-GORSEL_ADI = re.compile(r"[0-9a-f]{32}\.jpg")
+GORSEL_ADI = defter.GORSEL_ADI
 EN_BUYUK_GORSEL = 4_000_000
 EN_COK_GORSEL = 100
+DEFTER = defter.Defter(KOK / "sohbet.json")
 ONAYLAR = {}  # Ekranda cevap bekleyen izinler
 
 
@@ -181,7 +183,7 @@ def dusunsun_mu(metin):
 
 
 def mesajlari_temizle(ham):
-    """Tarayıcıdan gelen geçmişi doğrular ve son mesajlarla sınırlar."""
+    """Sohbeti ya da API'den gelen geçmişi doğrular ve son mesajlarla sınırlar."""
     if not isinstance(ham, list):
         raise ValueError("mesajlar bir liste olmalı")
     temiz = []
@@ -286,6 +288,9 @@ class Istek(BaseHTTPRequestHandler):
             return self.yanitla(200, self.durum())
         if self.path == "/api/modeller":
             return self.yanitla(200, modeller())
+        if self.path.split("?")[0] == "/api/gecmis":
+            surum = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("surum", [""])[0]
+            return self.yanitla(200, DEFTER.oku(surum))
         if self.path.startswith(("/gorsel/", "/resim/")):
             return self.resmi_ver(*self.path[1:].split("/", 1))
         self.yanitla(404, {"hata": "bulunamadı"})
@@ -366,17 +371,26 @@ class Istek(BaseHTTPRequestHandler):
                 return self.model_isi(veri)
             if self.path == "/api/cizim":
                 return self.cizim_isi(veri)
-            if self.path == "/api/gorsel-sil":
-                for ad in veri.get("adlar") or []:
-                    if GORSEL_ADI.fullmatch(str(ad)):
-                        (GORSELLER / ad).unlink(missing_ok=True)
+            if self.path == "/api/gecmis-sil":
+                for m in DEFTER.sil():
+                    if "gorsel" in m:
+                        (GORSELLER / m["gorsel"]).unlink(missing_ok=True)
+                return self.yanitla(200, {"tamam": True})
+            if self.path == "/api/gecmis-tasi":
+                DEFTER.tasi(veri.get("mesajlar"))
                 return self.yanitla(200, {"tamam": True})
             if self.path != "/api/sohbet":
                 return self.yanitla(404, {"hata": "bulunamadı"})
-            mesajlar = mesajlari_temizle(veri.get("mesajlar"))
+            if "mesajlar" in veri:
+                raise ValueError("Tini yenilendi, bu sayfayı da yenile (F5)")
+            soz, gorsel = veri.get("soz"), veri.get("gorsel")
+            if gorsel is not None and not GORSEL_ADI.fullmatch(str(gorsel)):
+                raise ValueError("geçersiz resim")
+            if not isinstance(soz, str) or not soz.strip() and not gorsel:
+                raise ValueError("mesaj boş")
         except (ValueError, AttributeError) as h:
             return self.yanitla(400, {"hata": str(h)})
-        self.sohbet(mesajlar, bool(veri.get("sesli")))
+        self.sohbet(soz.strip(), gorsel, bool(veri.get("sesli")))
 
     def model_isi(self, veri):
         """{"is": "sec" | "sil" | "durdur", "kod": ...}: model seçer, siler ya da indirmeyi durdurur."""
@@ -423,15 +437,28 @@ class Istek(BaseHTTPRequestHandler):
         finally:
             del ONAYLAR[no]
 
-    def sohbet(self, mesajlar, sesli):
+    def sohbet(self, soz, gorsel, sesli):
+        """Yazılı ya da sesli söylenene cevap verir; ikisi de aynı deftere yazılır."""
+        soru, no, mesajlar = DEFTER.sor(soz, gorsel)
+        parcalar, resim = [], {}
+
+        def yolla(olay):
+            if "message" in olay:
+                parcalar.append(olay["message"]["content"])
+            elif olay.get("olay") == "resim":
+                resim.update(ad=olay["ad"], tarif=olay["tarif"])
+            self.yolla(olay)
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         try:
-            self.cevapla(mesajlar, sesli, self.yolla, [*araclar.TANIM, RESIM_CIZ], self.onay_iste)
+            self.yolla({"olay": "kayit", "soru": soru, "cevap": no})
+            self.cevapla(mesajlari_temizle(mesajlar), sesli, yolla, [*araclar.TANIM, RESIM_CIZ], self.onay_iste)
         except OSError:
             pass  # Kullanıcı durdurdu; bağlantı kapanınca model de durur.
+        finally:
+            DEFTER.cevapla(soru, no, "".join(parcalar) or ("Çizdim." if resim else ""), resim)
 
     def cevapla(self, mesajlar, sesli, yolla, tanim, onay, ek_sistem=""):
         """Modeli araçlarıyla çalıştırır, her parçayı ve olayı yolla'ya verir."""
