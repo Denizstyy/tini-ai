@@ -121,7 +121,12 @@ class Resimler(private val app: Context) {
         return s
     }
 
-    /** Sohbette adı geçmeyen resimleri siler. */
+    fun sil(adlar: Set<String>) = adlar.forEach { yol(it)?.delete() }
+
+    /**
+     * [kalanlar] dışındaki her şeyi siler. Yalnız uygulama açılırken: sonrasında klasörde, çizilmiş ya da gönderilmiş
+     * ama henüz sohbete yazılmamış resim bulunabilir.
+     */
     fun temizle(kalanlar: Set<String>) {
         klasor.listFiles()?.forEach { if (it.name !in kalanlar) it.delete() }
     }

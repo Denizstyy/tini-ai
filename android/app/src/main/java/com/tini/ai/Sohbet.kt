@@ -48,8 +48,8 @@ class Sohbet(
     private val ses: () -> SesTakimi,
     private val defter: Defter,
     private val ressam: Ressam,
-    /** Sohbetten resim çıktı: [resimler]de olmayanlar silinebilir. */
-    private val resimDustu: () -> Unit,
+    /** Adı verilen resimler artık sohbette değil, silinebilir. */
+    private val resimDustu: (Set<String>) -> Unit,
     private val bitti: () -> Unit = {},
 ) {
     private val _durum = MutableStateFlow(Durum())
@@ -97,9 +97,9 @@ class Sohbet(
     fun yeniSohbet() {
         dur()
         _bekleyenCizim.value = null
-        _mesajlar.value = emptyList()
-        defter.yaz(emptyList())
-        resimDustu()
+        val eski = _mesajlar.getAndUpdate { emptyList() }
+        sakla()
+        resimleriBirak(eski)
     }
 
     /** Sohbette görünen resimlerin adları. */
@@ -251,7 +251,11 @@ class Sohbet(
         }
         _bekleyenCizim.value = null
         val r = ressam.ciz(c.istek, c.eski, aktif) { goster(aktif, Durum(Hal.CIZ, it)) }
-        if (r == null || !aktif()) return Sonrasi(bitir = true)
+        if (r == null) return Sonrasi(bitir = true)
+        if (!aktif()) {
+            resimDustu(setOf(r.ad)) // Tam biterken susturuldu; sohbete girmeyecek.
+            return Sonrasi(bitir = true)
+        }
         soyle(Mesaj(false, CIZDIM, resim = r.ad, tarif = r.tarif), sesli, aktif)
         return Sonrasi(kalan = Durum(balon = CIZDIM, resim = r.ad))
     }
@@ -263,21 +267,20 @@ class Sohbet(
     }
 
     private fun modele(gecmis: List<Mesaj>, soz: String, bilgi: String?, resim: String?, aktif: () -> Boolean, parca: (String) -> Unit) {
-        var basladi = false
+        var yazilan: Mesaj? = null
         val hepsi = StringBuilder()
         val son = zihin.cevapla(ayar().isim, gecmis, soz, bilgi, aktif, resim) { p ->
-            if (!aktif()) return@cevapla
+            if (!aktif() || p.isEmpty()) return@cevapla
             hepsi.append(p)
-            if (basladi) {
-                _mesajlar.update { l -> if (l.isEmpty()) l else l.dropLast(1) + Mesaj(false, hepsi.toString()) }
-            } else {
-                basladi = true
-                _mesajlar.update { it + Mesaj(false, hepsi.toString()) }
-            }
+            val eski = yazilan
+            val yeni = Mesaj(false, hepsi.toString())
+            // Cevap uzarken arkasına hatırlatıcı yazılmış olabilir: sonuncu değil, kendi mesajı değişir.
+            _mesajlar.update { l -> if (eski == null) l + yeni else l.map { if (it === eski) yeni else it } }
+            yazilan = yeni
             parca(p)
         }
         if (son.isEmpty() && aktif()) throw ZihinHatasi("Buna ne diyeceğimi bilemedim. Başka türlü sorar mısın?")
-        defter.yaz(_mesajlar.value)
+        sakla()
     }
 
     /** Cümleler geldikçe seslendirir ve sırayla okur; okurken sıradakini hazırlar. */
@@ -315,8 +318,17 @@ class Sohbet(
 
     private fun ekle(m: Mesaj) {
         val dusen = _mesajlar.getAndUpdate { (it + m).takeLast(EN_COK) }.let { it.take(maxOf(0, it.size + 1 - EN_COK)) }
-        defter.yaz(_mesajlar.value)
-        if (dusen.any { it.resim != null }) resimDustu()
+        sakla()
+        resimleriBirak(dusen)
+    }
+
+    /** Hatırlatıcı başka yerden yazar: okuma ile yazma arasına girerse dosyada eski liste kalırdı. */
+    private fun sakla() = synchronized(defter) { defter.yaz(_mesajlar.value) }
+
+    /** [cikan] mesajların, sohbetin kalanında geçmeyen resimlerini bırakır. */
+    private fun resimleriBirak(cikan: List<Mesaj>) {
+        val adlar = cikan.mapNotNullTo(HashSet()) { it.resim } - resimler
+        if (adlar.isNotEmpty()) resimDustu(adlar)
     }
 
     private companion object {

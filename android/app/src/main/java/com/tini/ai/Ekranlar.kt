@@ -187,6 +187,8 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
     var buyuk by rememberSaveable { mutableStateOf<String?>(null) }
     buyuk?.let { BuyukResim(it) { buyuk = null } }
     val mesgul = durum.hal != Hal.BOS
+    // Balon, gezen Tini içindir; sohbette zaten yazan söz başlıkta bir daha durmasın.
+    val baslikta = if (mesajlar.any { !it.ben && it.metin == durum.balon }) durum.copy(balon = "") else durum
     val konus = izinIsteyici(Manifest.permission.RECORD_AUDIO) { sohbet.konusYaDaSus() }
     LaunchedEffect(konusIstendi) {
         if (konusIstendi) {
@@ -207,9 +209,9 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
     val yazili = metin.isNotBlank() || taslak != null
     val gider = yazili && (taslak == null || gorebilir)
     val gonder = {
-        if (gider) {
+        // Resim önce yazı alanından alınır: tam o sırada yenisi eklenirse gönderilen silinmesin.
+        if (gider && c.tini.taslak.compareAndSet(taslak, null)) {
             sohbet.yaz(metin, taslak)
-            c.tini.taslak.value = null
             metin = ""
         }
     }
@@ -218,7 +220,7 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Tini", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
-                    Text(halYazisi(durum), fontSize = 14.sp, maxLines = 2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    Text(halYazisi(baslikta), fontSize = 14.sp, maxLines = 2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
                 if (mesajlar.isNotEmpty()) TextButton(onClick = { siliniyor = true }) { Text("Yeni sohbet", color = MaterialTheme.colorScheme.onPrimaryContainer) }
                 TextButton(onClick = ayarlaraGit) { Text("Ayarlar", color = MaterialTheme.colorScheme.onPrimaryContainer) }

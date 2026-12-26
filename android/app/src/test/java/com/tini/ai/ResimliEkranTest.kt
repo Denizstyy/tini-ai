@@ -15,6 +15,7 @@ import androidx.test.core.app.ActivityScenario
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -233,5 +234,33 @@ class ResimliEkranTest : EkranDenemesi() {
         }
         assertTrue(goruntu(Hal.UYAN).sameAs(goruntu(Hal.BOS)))
         assertNotEquals(true, goruntu(Hal.CIZ).sameAs(goruntu(Hal.BOS)))
+    }
+
+    @Test fun sohbette_yazan_soz_baslikta_bir_daha_durmaz() = ekranda { v ->
+        app.sohbet.yaz("Uzayda bir kedi çiz")
+        sonuna("cevap geldi") { !app.sohbet.mesgul && app.sohbet.mesajlar.value.size == 2 }
+        bekle(3)
+        val soz = app.sohbet.mesajlar.value.last().metin
+        assertEquals("gezen Tini'nin balonunda durur", soz, app.sohbet.durum.value.balon)
+        assertEquals(yazilar(v), 1, yazilar(v).split(soz).size - 1)
+        assertTrue(yazilar(v), "Hazırım" in yazilar(v))
+        // Sohbete yazılmayan haberin tek yeri başlıktır.
+        durum(Durum())
+        app.sohbet.bildir("Bu resmi açamadım."); bekle(3)
+        assertTrue(yazilar(v), "Bu resmi açamadım." in yazilar(v) && "Hazırım" !in yazilar(v))
+    }
+
+    @Test fun uzun_sohbetten_resim_duserken_yenisi_silinmez() {
+        val eski = resim()
+        sohbette(Mesaj(true, "Burası neresi?", resim = eski), *Array(199) { Mesaj(it % 2 == 0, "m$it") })
+        // Çizimi bitmiş ya da "Gönder"e basılmış, ama daha sohbete yazılmamış resim.
+        val yeni = resim()
+        app.seslen("Hatırlatayım: çayı.")
+        sonuna("düşen silindi") { app.resimler.yol(eski) == null }
+        bekle(3)
+        assertNotNull("yenisi durur", app.resimler.yol(yeni))
+        sohbette(Mesaj(false, "İşte çizdim!", resim = yeni))
+        app.sohbet.yeniSohbet()
+        sonuna("yeni sohbet hepsini siler") { app.resimler.yol(yeni) == null }
     }
 }

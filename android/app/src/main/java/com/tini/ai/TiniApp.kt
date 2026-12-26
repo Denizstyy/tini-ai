@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -58,17 +59,20 @@ class TiniApp : Application() {
     /** Seçilen, çekilen ya da paylaşılan resmi arka planda yazı alanına ekler. */
     fun resimAl(adres: Uri) {
         kapsam.launch(Dispatchers.IO) {
-            try { synchronized(resimKilidi) { taslak.value = resimler.ekle(adres) } } catch (e: ResimHatasi) { sohbet.bildir(e.message.orEmpty()) }
+            try { synchronized(resimKilidi) { resimler.ekle(adres).let { yeni -> taslak.getAndUpdate { yeni } } }?.let { resimleriSil(setOf(it)) } } catch (e: ResimHatasi) { sohbet.bildir(e.message.orEmpty()) }
         }
     }
 
     /** Eklenen resimden vazgeçildi. */
     fun resmiKaldir() {
-        taslak.value = null
-        resimleriTemizle()
+        taslak.getAndUpdate { null }?.let { resimleriSil(setOf(it)) }
     }
 
-    /** Ne sohbette ne yazı alanında olan resimleri siler. */
+    private fun resimleriSil(adlar: Set<String>) {
+        kapsam.launch(Dispatchers.IO) { resimler.sil(adlar) }
+    }
+
+    /** Uygulama açılırken, ne sohbette ne yazı alanında olan resimleri siler. */
     private fun resimleriTemizle() {
         kapsam.launch(Dispatchers.IO) { synchronized(resimKilidi) { resimler.temizle(sohbet.resimler + setOfNotNull(taslak.value)) } }
     }
@@ -97,7 +101,7 @@ class TiniApp : Application() {
         val zihin = Zihin(adres, { hafiza.oku() }, { resimler.yol(it)?.readBytes() }) { motor.done() }
         val ressam = TelefonRessami(zihin, firca, resimler, modeller::fircaYolu, { ModelDeposu.bosBellek(this) }, motor::stop, cacheDir)
         sohbet = Sohbet(
-            kapsam, { ayarlar.simdi }, eller, zihin, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")), ressam, ::resimleriTemizle,
+            kapsam, { ayarlar.simdi }, eller, zihin, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")), ressam, ::resimleriSil,
             bitti = ses::kullanildi,
         )
         resimleriTemizle() // Uygulama yarıda kapandıysa kalanlar.
