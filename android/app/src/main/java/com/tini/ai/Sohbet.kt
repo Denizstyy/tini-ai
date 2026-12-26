@@ -110,6 +110,13 @@ class Sohbet(
         _bekleyenCizim.value = null
     }
 
+    /** Yazı alanına resim eklendi: soru yazılırken bakmaya başlar. */
+    fun resmeHazirlan(resim: String) {
+        if (mesgul) return // Süren cevabı yavaşlatmasın.
+        val gecmis = _mesajlar.value
+        kapsam.launch(Dispatchers.IO) { zihin.onceden(ayar().isim, gecmis, resim) }
+    }
+
     @Synchronized
     fun dur() {
         surenAnahtar.set(false)

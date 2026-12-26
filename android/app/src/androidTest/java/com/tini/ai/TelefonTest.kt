@@ -135,6 +135,7 @@ class TelefonTest {
         val r = app.resimler.ac(ad)!!
         assertEquals(listOf(200, 400), listOf(r.width, r.height))
         assertTrue(File(app.cacheDir, "kamera").list().isNullOrEmpty())
+        app.taslak.value = ad
         app.resmiKaldir()
         bekle("resim silinsin") { app.resimler.yol(ad) == null }
     }

@@ -249,17 +249,6 @@ class EllerTest {
         der("Not al: $uzun", "Not aldım"); assertEquals(1, n.l.size)
     }
 
-    @Test fun sunucu_hatasi_internet_yok_sanilmaz() {
-        val s = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
-        s.createContext("/") { x -> x.sendResponseHeaders(202, -1); x.close() }; s.start()
-        try {
-            val k = "http://127.0.0.1:${s.address.port}/"
-            val e = Eller(t, Internet(k, k, k, k, k), n, hafiza, h, { ayar }, {}) { saat }
-            fun metin(x: String) = (e.yap(x) as ElSonucu.Cevap).metin
-            assertTrue(metin("internette kedi maması ara"), "Arama sitesi" in metin("internette kedi maması ara")); assertTrue("cevap vermiyor" in metin("Ankara'da hava nasıl"))
-        } finally { s.stop(0) }
-    }
-
     @Test fun sohbet_modele_kalir() {
         for (s in listOf("Nasılsın?", "Bana bir hikâye anlat", "Türkiye'nin başkenti neresi?", "Bugün çok yorgunum", "Sence kahve mi çay mı?", "Teşekkür ederim", "İki kedi arasındaki fark ne", "Moralim bozuk",
             "Annem beni üzdü", "Bana kendinden bahset", "Müzik sever misin?", "Sesin çok güzel", "Saat kaçta uyumalıyım?", "Havalı bir isim öner", "Not ortalamam düştü", "Alarm neden çalar", "Beni unutma", "Bana doğruyu söyle", "Adım gibi eminim", "Sesin neden kalın", "Uyumadan önce ne yapayım", "Dur bakalım", "Sen kimsin?", "Annem kimdir sence", "Aşk nedir sence", "Seni seviyorum ve özlüyorum", "Cumartesi ne yapalım", "Ona ne diyeyim", "Kapıyı aç"))

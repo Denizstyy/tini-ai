@@ -67,7 +67,10 @@ class TiniApp : Application() {
     fun resimAl(adres: Uri) {
         uyari.value = null
         kapsam.launch(Dispatchers.IO) {
-            try { synchronized(resimKilidi) { resimler.ekle(adres).let { yeni -> taslak.getAndUpdate { yeni } } }?.let { resimleriSil(setOf(it)) } } catch (e: ResimHatasi) { uyari.value = e.message }
+            try {
+                val yeni = synchronized(resimKilidi) { resimler.ekle(adres).also { yeni -> taslak.getAndUpdate { yeni }?.let { resimleriSil(setOf(it)) } } }
+                if (modeller.zihinYolu() != null && modeller.gozYolu() != null) sohbet.resmeHazirlan(yeni)
+            } catch (e: ResimHatasi) { uyari.value = e.message }
         }
     }
 
@@ -176,6 +179,8 @@ class TiniApp : Application() {
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND || level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             motor.onMemoryShort()
             if (!sohbet.mesgul) ses.birak()
+        } else if (level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && !MaskotServisi.calisiyor) {
+            motor.arkaPlanda()
         }
     }
 }
