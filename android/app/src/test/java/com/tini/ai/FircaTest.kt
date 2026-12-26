@@ -1,7 +1,9 @@
 package com.tini.ai
 
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -80,5 +82,61 @@ echo "${'$'}tarif|${'$'}1|${'$'}3|${'$'}4" > "${'$'}2"
         val h = runCatching { Firca(gecici.root, program, 3, enCokSaniye = 1).ciz(model, "yarim", resim, 1, { true }) {} }.exceptionOrNull()
         assertTrue("$h", h is FircaHatasi && "uzun" in h.message!!)
         assertFalse(resim.exists())
+    }
+
+    // --- ressam: tarifi zihne yazdırır, fırçaya çizdirir ---
+    private val app get() = ApplicationProvider.getApplicationContext<android.app.Application>()
+    private val resimler by lazy { Resimler(app) }
+    private var bosBellek = 4_000_000_000L
+    private val olan = ArrayList<String>()
+    private fun ressam(s: SahteSunucu, model: File? = this.model) =
+        TelefonRessami(Zihin({ _, _ -> olan += "zihin"; s.adres(false) }), firca(), resimler, { model }, { bosBellek }, { olan += "zihin kapandı" }, gecici.root)
+    private fun tarif(konu: String, aciklama: String) = """{"main_subject":"$konu","english_description":"$aciklama"}"""
+    /** Betiğin yazdığı: tarif|model|tohum|iş parçacığı */
+    private fun cizilen(c: Cizilen) = resimler.yol(c.ad)!!.readText().trim().split('|')
+
+    @Test fun ressam_tarifi_yazdirir_cizdirir_saklar() = SahteSunucu(tarif("orange cat", "An orange cat in space.")).use { s ->
+        val asama = ArrayList<String>()
+        val r = ressam(s)
+        assertTrue(r.hazir)
+        val c = r.ciz("Uzayda bir kedi çiz", null, { true }) { asama += it }!!
+        assertEquals("An orange cat in space.", c.tarif)
+        assertEquals("(orange cat:1.3), An orange cat in space.", cizilen(c)[0])
+        assertTrue("$asama", asama.size == 4 && "düşünüyorum" in asama[0])
+        assertEquals("bellek boldu, zihin açık kaldı", listOf("zihin"), olan)
+        assertEquals("ortada dosya kalmaz", listOf("libtini-ciz.so", "firca.gguf", "no").sorted(), gecici.root.list()!!.sorted())
+        assertFalse(ressam(s, null).hazir)
+    }
+
+    @Test fun degisiklikte_resim_ayni_kalir_yeniden_denince_baskasi_cikar() =
+        SahteSunucu(tarif("cat", "A cat."), tarif("cat", "A cat with a hat."), tarif("dog", "A dog."), tarif("cat", "A blue cat.")).use { s ->
+            val r = ressam(s)
+            val ilk = r.ciz("kedi çiz", null, { true }) {}!!
+            val sapka = r.ciz("şapka taksın", ilk.tarif, { true }) {}!!
+            assertEquals("aynı tohum: yalnız istenen değişir", cizilen(ilk)[2], cizilen(sapka)[2])
+            assertTrue("A cat." in s.gelen[1])
+            val tekrar = r.ciz("beğenmedim, yeniden çiz", sapka.tarif, { true }) {}!!
+            assertEquals("tarif aynı, zihne yeniden sorulmaz", cizilen(sapka)[0], cizilen(tekrar)[0])
+            assertEquals(sapka.tarif, tekrar.tarif)
+            assertNotEquals(cizilen(sapka)[2], cizilen(tekrar)[2])
+            val kopek = r.ciz("köpek çiz", null, { true }) {}!!
+            assertNotEquals(cizilen(tekrar)[2], cizilen(kopek)[2])
+            // Uygulama yeniden açılmış gibi: eskisini hatırlamaz, zihne sorar.
+            r.ciz("yeniden çiz ama mavi olsun", "A cat.", { true }) {}
+            assertEquals(4, s.gelen.size)
+        }
+
+    @Test fun bellek_azsa_cizmeden_once_zihin_kapanir() = SahteSunucu(tarif("cat", "A cat.")).use { s ->
+        bosBellek = 1_000_000_000L
+        ressam(s).ciz("kedi çiz", null, { true }) {}
+        assertEquals(listOf("zihin", "zihin kapandı"), olan)
+    }
+
+    @Test fun uygunsuz_tarif_cizilmez_susturulunca_firca_ele_alinmaz() = SahteSunucu(tarif("naked man", "A man."), tarif("cat", "A cat.")).use { s ->
+        val h = runCatching { ressam(s).ciz("bir adam çiz", null, { true }) {} }.exceptionOrNull()
+        assertTrue("$h", h is ZihinHatasi && "çizemem" in h.message!!)
+        var n = 0
+        assertEquals(null, ressam(s).ciz("kedi çiz", null, { n++ < 3 }) {})
+        assertFalse("program hiç açılmadı", File(gecici.root, "no").exists())
     }
 }

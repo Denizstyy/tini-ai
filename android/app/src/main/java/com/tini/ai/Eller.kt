@@ -97,7 +97,8 @@ class Eller(
     private fun hazirla(soz: String) = Sayilar.rakamla(sade(soz)).replace(Regex("^(?:(?:hey|tini|lutfen|hadi|acaba|simdi|bana|bi|peki|tamam) )+(?=\\S)"), "")
         .replace(Regex(" (?:lutfen|tini|hadi)$"), "")
 
-    fun yap(soz: String, anlat: (String) -> Unit = {}): ElSonucu? {
+    /** [resme]: Tini az önce gösterilen bir resme bakıyor; "soldaki kim?", "süt kaç lira?" o resme sorulmuştur. */
+    fun yap(soz: String, resme: Boolean = false, anlat: (String) -> Unit = {}): ElSonucu? {
         val t = hazirla(soz)
         if (t.isEmpty()) return null
         if (ACIL.containsMatchIn(t)) return ElSonucu.Cevap(ACIL_CEVAP)
@@ -107,23 +108,23 @@ class Eller(
             if (Regex("(yok |hayir )?(bosver\\w*|vazgec\\w*|hayir|iptal( et)?|neyse|gerek yok|istemiyorum|istemem)").matches(t)) return cevap("Tamam, vazgeçtim.")
             if (b.serbest || !KOMUT.containsMatchIn(t)) b.cevap(soz, t)?.let { return it }
         }
-        return ikisiBirden(soz, t, anlat) ?: tek(soz, t, anlat)
+        return ikisiBirden(soz, t, resme, anlat) ?: tek(soz, t, resme, anlat)
     }
 
     /** "Feneri aç ve sesi kıs": iki yanı da işse sırayla yapar. */
-    private fun ikisiBirden(soz: String, t: String, anlat: (String) -> Unit): ElSonucu? {
+    private fun ikisiBirden(soz: String, t: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? {
         if (Regex("^(not|unutma|aklinda|sunu|bunu)\\b|\\b(mesaj|hatirlat\\w*|yaz)\\b").containsMatchIn(t)) return null
         val parca = soz.split(Regex("(?i)\\s+(?:ve|sonra(?: da)?|ardından|bir de)\\s+|\\s*[,;]\\s+")).filter { it.isNotBlank() }
         if (parca.size !in 2..3 || !parca.all { FIIL.containsMatchIn(hazirla(it)) }) return null
         val cikan = ArrayList<ElSonucu.Cevap>()
-        for (p in parca) cikan += tek(p, hazirla(p), anlat) as? ElSonucu.Cevap ?: if (cikan.isEmpty()) return null else cevap("\"${p.trim()}\" kısmını anlayamadım.")
+        for (p in parca) cikan += tek(p, hazirla(p), resme, anlat) as? ElSonucu.Cevap ?: if (cikan.isEmpty()) return null else cevap("\"${p.trim()}\" kısmını anlayamadım.")
         return ElSonucu.Cevap(cikan.joinToString(" ") { it.metin }, cikan.any { it.bitir })
     }
 
-    private fun tek(soz: String, t: String, anlat: (String) -> Unit): ElSonucu? =
-        cizim(soz, t) ?: saatTarih(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t) ?: hatirla(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
+    private fun tek(soz: String, t: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? =
+        cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: saatTarih(t, resme) ?: yardim(t) ?: tekrar(t) ?: eglen(t) ?: hatirla(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
             ?: durum(t) ?: havaSor(soz, t, anlat) ?: doviz(t, anlat) ?: hesap(t) ?: harita(soz, t) ?: youtube(soz, t) ?: arama(soz, t, anlat)
-            ?: numara(t) ?: mesaj(soz) ?: kisiAra(soz, t) ?: telefonAyari(t) ?: ac(soz, t) ?: kapat(soz, t) ?: guncel(soz, t, anlat) ?: bilgi(soz, t, anlat)
+            ?: numara(t) ?: mesaj(soz) ?: kisiAra(soz, t) ?: telefonAyari(t) ?: ac(soz, t) ?: kapat(soz, t) ?: if (resme) null else guncel(soz, t, anlat) ?: bilgi(soz, t, anlat)
 
     /** Bir şey sorar; [serbest]: cevap ne olursa olsun kabul edilir, değilse komut gibi görünen söz yeni iştir. */
     private fun sor(metin: String, serbest: Boolean = false, sonra: (soz: String, t: String) -> ElSonucu?): ElSonucu {
@@ -152,8 +153,16 @@ class Eller(
         }
     }
 
+    private fun resimSor(t: String): ElSonucu? =
+        if (Regex("(sen )?(sana )?(1 |bir |bu )?(foto|resim|resm|gorsel)\\w* ((\\w+ )?(\\w+(abil|ebil)(ir|iyor)|goruyor|anliyor|taniyor) m[iu]s[iu]n.*|(nasil |nereden )?(gonder|at|yolla|ekle|yukle|goster)\\w*(sem|sam|eyim|ayim|iyorum|ebilir miyim|abilir miyim|rim)\\b.*)").matches(t)) {
+            cevap("Bakarım! Sohbette yazı alanının solundaki resim düğmesine dokun ya da bir fotoğrafı \"Paylaş\"tan bana gönder.")
+        } else {
+            null
+        }
+
     // --- saat, tarih, hesap ---
-    private fun saatTarih(t: String): ElSonucu? {
+    private fun saatTarih(t: String, resme: Boolean): ElSonucu? {
+        if (resme && Regex("(son \\w+ )?tarihi (ne|kac)").matches(t)) return null
         val z = simdi()
         if (Regex("(simdi |su an )?saat kac( oldu)?( acaba)?|saati? soyle.*").matches(t)) return cevap("Saat ${z.format(DateTimeFormatter.ofPattern("H.mm"))}.")
         if (Regex("(bugun )?(gunlerden ne|ayin kaci|hangi gun(deyiz)?|tarih ne|ne gunu)|(bugunun )?tarihi? (ne|kac)").matches(t)) {
@@ -275,7 +284,7 @@ class Eller(
     private fun yardim(t: String): ElSonucu? =
         if (Regex("(sen )?(neler|ne|baska ne|baska neler|hangi isleri) (yapabil\\w*|yapiyorsun|yaparsin|biliyorsun|becerebil\\w*)( misin)?|yardim( et)?|komutlar(in)?( neler)?|(bana )?(ne|nasil|neler) yardim\\w* (ede\\w*|olabil\\w*)|ne ise yararsin|seni nasil kullan\\w*").matches(t)) {
             cevap(
-                "Uygulama, site ve YouTube açarım. Alarm, sayaç ve hatırlatıcı kurarım. Havaya, dövize bakar, internette ararım. Müziği, sesi ve feneri yönetirim. " +
+                "Uygulama, site ve YouTube açarım. Alarm, sayaç ve hatırlatıcı kurarım. Havaya, dövize bakar, internette ararım. Müziği, sesi ve feneri yönetirim. Resim çizer, gösterdiğin resme bakarım. " +
                     "Not alır, hesap yapar, mesajını hazırlarım. Fıkra, bilmece de bilirim. Mesela \"Yarın dokuzda ilacımı hatırlat\" de.",
             )
         } else {

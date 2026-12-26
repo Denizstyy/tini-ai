@@ -7,6 +7,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Bundle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +16,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -46,6 +50,18 @@ class TiniApp : Application() {
     /** Ekranda gezen Tini açık ama kenara çekildi; bildirimden ya da "ekrana gel" deyince döner. */
     val gizli = MutableStateFlow(false)
 
+    /** Yazı alanına eklenmiş, henüz gönderilmemiş resmin adı. */
+    val taslak = MutableStateFlow<String?>(null)
+    private val resimKilidi = Any()
+
+    /** Seçilen, çekilen ya da paylaşılan resmi yazı alanına ekler. Biraz sürer: ekranı tutan iş parçacığında çağrılmaz. */
+    fun resimEkle(adres: Uri) = synchronized(resimKilidi) { taslak.value = resimler.ekle(adres) }
+
+    /** Ne sohbette ne yazı alanında olan resimleri siler. */
+    private fun resimleriTemizle() {
+        kapsam.launch(Dispatchers.IO) { synchronized(resimKilidi) { resimler.temizle(sohbet.resimler + setOfNotNull(taslak.value)) } }
+    }
+
     /** Uygulamanın kendisi ekranda mı; öyleyse gezen Tini kenara çekilir. */
     private val _onde = MutableStateFlow(false)
     val onde: StateFlow<Boolean> = _onde
@@ -61,15 +77,22 @@ class TiniApp : Application() {
         notlar = NotDosyasi(File(filesDir, "notlar.json"))
         hafiza = NotDosyasi(File(filesDir, "hafiza.json"))
         resimler = Resimler(this)
-        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz })
+        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz }, sonCizim = { sohbet.sonCizim })
         val adres = { goz: Boolean, aktif: () -> Boolean ->
             val z = modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç.")
             motor.ensureRunning(z, if (goz) modeller.gozYolu() else null, aktif)
         }
+        val zihin = Zihin(adres, { hafiza.oku() }, { resimler.yol(it)?.readBytes() }) { motor.done() }
+        val ressam = TelefonRessami(zihin, Firca(File(applicationInfo.nativeLibraryDir.orEmpty())), resimler, modeller::fircaYolu, { ModelDeposu.bosBellek(this) }, motor::stop, cacheDir)
         sohbet = Sohbet(
-            kapsam, { ayarlar.simdi }, eller, Zihin(adres, { hafiza.oku() }, { resimler.yol(it)?.readBytes() }) { motor.done() }, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")),
+            kapsam, { ayarlar.simdi }, eller, zihin, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")), ressam, ::resimleriTemizle,
             bitti = ses::kullanildi,
         )
+        resimleriTemizle() // Uygulama yarıda kapandıysa kalanlar.
+        kapsam.launch {
+            // Fırça inince beklettiği isteği çizer; konuşma sürüyorsa bitmesini bekler.
+            combine(modeller.firca.hal, sohbet.durum) { h, d -> h == ModelHali.Hazir && d.hal == Hal.BOS }.distinctUntilChanged().filter { it }.collect { sohbet.bekleyeniCiz() }
+        }
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(a: Activity) { _onde.value = true }
             override fun onActivityStopped(a: Activity) { if (!a.isChangingConfigurations) _onde.value = false }

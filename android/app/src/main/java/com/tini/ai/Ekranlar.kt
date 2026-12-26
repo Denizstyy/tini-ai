@@ -161,6 +161,7 @@ private fun halYazisi(d: Durum): String = when (d.hal) {
     Hal.UYAN -> d.balon.ifEmpty { "Bir saniye…" }
     Hal.DINLE -> "Dinliyorum…"
     Hal.DUSUN -> if (d.balon.startsWith("“") || d.balon.isEmpty()) "Düşünüyorum…" else d.balon.take(60)
+    Hal.CIZ -> d.balon.ifEmpty { "Çiziyorum…" }
     Hal.KONUS -> "Konuşuyorum"
 }
 

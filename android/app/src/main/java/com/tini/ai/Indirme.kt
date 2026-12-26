@@ -418,11 +418,9 @@ class ModelDeposu(context: Context, kapsam: CoroutineScope, private val ayarlar:
     }
 
     companion object {
-        fun toplamBellek(c: Context): Long {
-            val b = ActivityManager.MemoryInfo()
-            c.getSystemService(ActivityManager::class.java)?.getMemoryInfo(b)
-            return b.totalMem
-        }
+        fun toplamBellek(c: Context): Long = bellek(c).totalMem
+        fun bosBellek(c: Context): Long = bellek(c).availMem
+        private fun bellek(c: Context) = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it) }
 
         fun gb(b: Long): String = String.format(TR, "%.1f GB", b / 1e9)
     }

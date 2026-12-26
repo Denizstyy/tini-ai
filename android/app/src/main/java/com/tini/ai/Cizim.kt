@@ -58,6 +58,13 @@ object Cizim {
         DEGISTIR.containsMatchIn(t) && !DEGISTIR_DEGIL.containsMatchIn(t.replace(Regex("(?:ar|er|ir|abilir|ebilir|yebilir) misin$"), "")) && !DEGIL.containsMatchIn(t) && !VAR_OLAN.containsMatchIn(t) &&
             (CIZLE_BITER.containsMatchIn(t) || !IS.containsMatchIn(t) && !SORU.containsMatchIn(t))
 
+    /** Hiçbir şey değişmeden bir daha mı denensin: "beğenmedim, yeniden çiz". */
+    fun yenidenMi(soz: String): Boolean {
+        val t = sade(soz)
+        return YENIDEN.containsMatchIn(t) && !Regex("\\w{2}").containsMatchIn(FIIL.replace(KONUSUZ.replace(YENIDEN.replace(t, " "), " "), " "))
+    }
+    private val YENIDEN = Regex("\\b(?:begenmedim|olmadi|olmamis|yeniden|tekrar|(?:bir|bi) daha|baska (?:bir )?(?:tane|turlu)|yeni|hic|pek|dene\\w*)\\b")
+
     /** Çizim isteği az önceki resme mi dayanıyor: "aynı kediyi denizde çiz". */
     fun ayniMi(t: String): Boolean = AYNI.containsMatchIn(t) || degisiklikMi(t)
 

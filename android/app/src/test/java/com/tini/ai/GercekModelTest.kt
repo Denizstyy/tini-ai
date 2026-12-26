@@ -61,6 +61,7 @@ class GercekModelTest {
                     override fun odak(al: Boolean) = Unit
                 } },
                 object : Defter { override fun oku() = emptyList<Mesaj>(); override fun yaz(mesajlar: List<Mesaj>) = Unit },
+                object : Ressam { override val hazir = false; override fun ciz(istek: String, eski: String?, aktif: () -> Boolean, asama: (String) -> Unit) = null }, {},
             )
             sohbet.konusYaDaSus()
             val son = System.nanoTime() + 150_000_000_000L

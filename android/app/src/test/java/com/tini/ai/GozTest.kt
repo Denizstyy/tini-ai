@@ -1,7 +1,6 @@
 package com.tini.ai
 
 import androidx.test.core.app.ApplicationProvider
-import com.sun.net.httpserver.HttpServer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -16,7 +15,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
-import java.net.InetSocketAddress
 
 /** Motorun gözle açılması, resmin zihne gidişi ve çizim tarifi; model yerine sahte sunucuyla. */
 @RunWith(RobolectricTestRunner::class)
@@ -54,26 +52,6 @@ class GozTest {
         val uzun = (1..20).flatMap { listOf(Mesaj(true, "u".repeat(400)), Mesaj(false, "k".repeat(200))) }
         val harf = { i: JsonObject -> icerik(i).drop(1).sumOf { yazi(it).length } }
         assertTrue("resim yer kaplar, geçmiş kısalır", harf(istek(uzun, "Bu ne?", "b.jpg")) < 3_500 && harf(istek(uzun, "Bu ne?")) > 4_500)
-    }
-
-    /** Sahte zihin: gelen istekleri saklar, sıradaki cevabı akıtır. */
-    private class SahteSunucu(vararg cevaplar: String) : AutoCloseable {
-        val gelen = java.util.Collections.synchronizedList(ArrayList<String>())
-        private val sira = java.util.concurrent.LinkedBlockingQueue(cevaplar.toList())
-        private val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-            createContext("/v1/chat/completions") { x ->
-                gelen += x.requestBody.readBytes().decodeToString()
-                val c = sira.poll() ?: "?"
-                x.sendResponseHeaders(200, 0)
-                x.responseBody.use { y ->
-                    for (p in c.chunked(7)) y.write("data: {\"choices\":[{\"delta\":{\"content\":${kotlinx.serialization.json.JsonPrimitive(p)}}}]}\n\n".toByteArray())
-                    y.write("data: [DONE]\n\n".toByteArray())
-                }
-            }
-            start()
-        }
-        fun adres(goz: Boolean) = MotorAdresi("http://127.0.0.1:${s.address.port}", "x", "gemma", goz)
-        override fun close() = s.stop(0)
     }
 
     @Test fun gozler_gerekince_istenir_acilmazsa_yaziyla_surer() = SahteSunucu("Kedi.", "Sarı.", "Bilmem.").use { s ->

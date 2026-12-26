@@ -1,0 +1,148 @@
+package com.tini.ai
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
+
+/** Sohbetin resimli akışı: çizdirme, değiştirme, susturma, gösterilen resme bakma. Ses yoktur. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = android.app.Application::class)
+class SohbetTest {
+    private val kapsam = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val telefon = SahteTelefon()
+    private val sunucu = SahteSunucu("Sevindim!", "Rica ederim!", "Olur!", "Tamam!")
+    private val kalan: MutableList<Set<String>> = Collections.synchronizedList(ArrayList())
+    private val haller: MutableList<Durum> = Collections.synchronizedList(ArrayList())
+    private val defter = object : Defter {
+        var l = emptyList<Mesaj>()
+        override fun oku() = l
+        override fun yaz(mesajlar: List<Mesaj>) { l = mesajlar }
+    }
+
+    private val ressam = object : Ressam {
+        override var hazir = true
+        val istenen: MutableList<String> = Collections.synchronizedList(ArrayList())
+        var is_: (aktif: () -> Boolean) -> Cizilen? = { Cizilen("${istenen.size}-a.png", "a cat ${istenen.size}") }
+        override fun ciz(istek: String, eski: String?, aktif: () -> Boolean, asama: (String) -> Unit): Cizilen? {
+            istenen += "$istek|$eski"
+            asama("Çiziyorum…")
+            return is_(aktif)
+        }
+    }
+
+    private val sohbet: Sohbet by lazy {
+        val yok = "http://127.0.0.1:1"
+        val eller = Eller(telefon, Internet(yok, yok, yok, yok, yok), BellekNot(), BellekNot(), BellekHatirlatici(), { Ayar() }, {}, sonCizim = { sohbet.sonCizim })
+        val zihin = Zihin({ goz, _ -> sunucu.adres(goz) }, resimOku = { it.toByteArray() })
+        Sohbet(kapsam, { Ayar() }, eller, zihin, { throw SesHatasi("ses yok") }, defter, ressam, { kalan += sohbet.resimler }).also { s -> kapsam.launch(Dispatchers.Unconfined) { s.durum.collect { haller += it } } }
+    }
+
+    @After fun kapat() { kapsam.cancel(); sunucu.close() }
+
+    private fun de(soz: String, resim: String? = null) { sohbet.yaz(soz, resim); bekle() }
+    private fun bekle() {
+        val son = System.nanoTime() + 10_000_000_000
+        while (sohbet.mesgul) { check(System.nanoTime() < son) { "takıldı: ${sohbet.durum.value}" }; Thread.sleep(5) }
+    }
+    private val sonMesaj get() = sohbet.mesajlar.value.last()
+
+    @Test fun cizilen_resim_sohbette_ve_balonda_cikar() {
+        de("Uzayda bir kedi çiz")
+        assertEquals(listOf(Mesaj(true, "Uzayda bir kedi çiz"), Mesaj(false, "İşte çizdim!", resim = "1-a.png", tarif = "a cat 1")), sohbet.mesajlar.value)
+        assertEquals(sohbet.mesajlar.value, defter.l)
+        assertTrue("$haller", haller.any { it.hal == Hal.CIZ && it.balon == "Çiziyorum…" })
+        assertEquals("maskotun balonunda resim kalır", Durum(balon = "İşte çizdim!", resim = "1-a.png"), sohbet.durum.value)
+    }
+
+    @Test fun cizdikten_sonra_degisiklik_istenir() {
+        de("Uzayda bir kedi çiz"); de("Kırmızı şapka taksın"); de("Çok güzel olmuş"); de("Arka plan mavi olsun")
+        assertEquals(listOf("Uzayda bir kedi çiz|null", "Kırmızı şapka taksın|a cat 1", "Arka plan mavi olsun|a cat 2"), ressam.istenen)
+        de("Teşekkürler"); de("Harikasın"); de("Gece olsun")
+        assertEquals("aradan sohbet geçti, artık resme söylenmiş sayılmaz", 3, ressam.istenen.size)
+    }
+
+    @Test fun firca_yoksa_soyler_inince_bekleyeni_cizer() {
+        ressam.hazir = false
+        de("Uzayda bir kedi çiz")
+        assertTrue(sonMesaj.metin, "fırça" in sonMesaj.metin && sonMesaj.resim == null && !sonMesaj.hata)
+        assertEquals(ElSonucu.Ciz("Uzayda bir kedi çiz", null), sohbet.bekleyenCizim.value)
+        assertEquals(0, ressam.istenen.size)
+        sohbet.bekleyeniCiz(); bekle()
+        assertEquals("fırça hâlâ yoksa ses çıkarmaz", 2, sohbet.mesajlar.value.size)
+        ressam.hazir = true
+        sohbet.bekleyeniCiz(); bekle()
+        assertEquals("Uzayda bir kedi çiz|null", ressam.istenen.single())
+        assertEquals("1-a.png", sonMesaj.resim)
+        assertNull(sohbet.bekleyenCizim.value)
+        assertEquals("isteği yeniden yazmaz", 1, sohbet.mesajlar.value.count { it.ben })
+        sohbet.bekleyeniCiz(); bekle()
+        assertEquals("bekleyen yoksa çizmez", 1, ressam.istenen.size)
+        ressam.hazir = false
+        de("Bir ev çiz"); sohbet.cizimdenVazgec()
+        assertNull(sohbet.bekleyenCizim.value)
+        de("Bir ev çiz"); sohbet.yeniSohbet()
+        assertNull(sohbet.bekleyenCizim.value)
+    }
+
+    @Test fun susturunca_cizim_eklenmez() {
+        val basladi = AtomicInteger()
+        // Resim tam susturulurken bitmiş olsun: yine de eklenmez.
+        ressam.is_ = { aktif -> basladi.set(1); while (aktif()) Thread.sleep(5); basladi.set(2); Cizilen("8-c.png", "a cat") }
+        sohbet.yaz("Uzayda bir kedi çiz")
+        while (basladi.get() == 0) Thread.sleep(5)
+        sohbet.dur()
+        assertFalse(sohbet.mesgul)
+        while (basladi.get() == 1) Thread.sleep(5)
+        ressam.is_ = { Cizilen("9-b.png", "a dog") }
+        de("Bir köpek çiz")
+        assertEquals(listOf("Uzayda bir kedi çiz", "Bir köpek çiz", "İşte çizdim!"), sohbet.mesajlar.value.map { it.metin })
+    }
+
+    @Test fun olmayinca_nedenini_sohbette_soyler() {
+        ressam.is_ = { throw FircaHatasi("Çizemedim. Bir daha dener misin?") }
+        de("Uzayda bir kedi çiz")
+        assertEquals(Mesaj(false, "Çizemedim. Bir daha dener misin?", hata = true), sonMesaj)
+    }
+
+    @Test fun gosterilen_resme_zihin_bakar_eller_karismaz() {
+        de("Feneri aç", "1-foto.jpg")
+        assertEquals("söz resme söylendi", emptyList<String>(), telefon.olan)
+        assertEquals(Mesaj(true, "Feneri aç", resim = "1-foto.jpg"), sohbet.mesajlar.value[0])
+        assertEquals("Sevindim!", sonMesaj.metin)
+        assertTrue("image_url" in sunucu.gelen.single())
+        assertTrue("$haller", haller.any { "Resme bakıyorum" in it.balon })
+        de("Süt kaç lira?")
+        assertTrue("resim hâlâ önünde", "image_url" in sunucu.gelen[1] && "Süt kaç lira?" in sunucu.gelen[1])
+        de("  ", "2-foto.jpg")
+        assertEquals("Bu resimde ne var?", sohbet.mesajlar.value.last { it.ben }.metin)
+        de("  ")
+        assertEquals("boş söz gitmez", 3, sunucu.gelen.size)
+    }
+
+    @Test fun sohbetten_dusen_resimler_silinir() {
+        defter.l = (1..199).map { Mesaj(it % 2 == 1, "m$it", resim = if (it <= 3) "$it-x.png" else null) }
+        de("Uzayda bir kedi çiz")
+        assertEquals(setOf("2-x.png", "3-x.png", "1-a.png"), sohbet.resimler)
+        assertEquals("düşen silinsin diye kalanlar bildirilir", sohbet.resimler, kalan.last())
+        val n = kalan.size
+        sohbet.seslen("Çayı ocaktan al!", sesli = false)
+        assertEquals(setOf("3-x.png", "1-a.png"), kalan.last())
+        repeat(3) { sohbet.seslen("Çayı ocaktan al!", sesli = false) }
+        assertEquals("resim düşmediyse klasöre bakılmaz", n + 2, kalan.size)
+        sohbet.yeniSohbet()
+        assertEquals("yeni sohbet: hiçbiri kalmaz", emptySet<String>(), kalan.last())
+    }
+}

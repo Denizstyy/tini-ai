@@ -5,6 +5,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlin.random.Random
 
 class FircaHatasi(metin: String) : Exception(metin)
 
@@ -68,5 +69,59 @@ class Firca(
     private companion object {
         /** Programın yazdığı aşamalar ve Tini'nin söylediği. */
         val ASAMA = mapOf("loading" to "Fırçamı hazırlıyorum…", "sampling" to "Çiziyorum…", "vae_decode" to "Boyuyorum…")
+    }
+}
+
+/** Çizilmiş resim: [Resimler]deki adı ve İngilizce tarifi. */
+data class Cizilen(val ad: String, val tarif: String)
+
+/** İsteneni çizen; denemelerde sahtesi verilir. */
+interface Ressam {
+    /** Fırçası inmiş mi. */
+    val hazir: Boolean
+
+    /** [eski]: değiştirilecek resmin tarifi. Yarıda kesilirse null döner. */
+    fun ciz(istek: String, eski: String?, aktif: () -> Boolean, asama: (String) -> Unit): Cizilen?
+}
+
+/** Tarifi zihne yazdırır, fırçaya çizdirir. */
+class TelefonRessami(
+    private val zihin: Zihin,
+    private val firca: Firca,
+    private val resimler: Resimler,
+    private val model: () -> File?,
+    private val bosBellek: () -> Long,
+    private val zihniKapat: () -> Unit,
+    /** Çizilirken yazılan yer. */
+    private val gecici: File,
+) : Ressam {
+    private class Son(val tarif: Tarif, val tohum: Long)
+    private var son: Son? = null
+
+    override val hazir get() = model() != null
+
+    override fun ciz(istek: String, eski: String?, aktif: () -> Boolean, asama: (String) -> Unit): Cizilen? {
+        val m = model() ?: throw FircaHatasi("Fırçamı bulamadım. Yeniden indirir misin?")
+        val onceki = son?.takeIf { it.tarif.aciklama == eski }
+        val yeniden = onceki != null && Cizim.yenidenMi(istek)
+        val tarif = if (yeniden) onceki.tarif else {
+            asama("Ne çizeceğimi düşünüyorum…")
+            zihin.tarif(istek, eski, aktif)
+        }
+        if (!aktif()) return null
+        if (Cizim.uygunsuz("${tarif.konu} ${tarif.aciklama}")) throw ZihinHatasi("Bunu çizemem. Başka bir şey iste, onu çizeyim.")
+        if (bosBellek() < AZ_BELLEK) zihniKapat()
+        // Aynı tohum aynı resme götürür: "şapka taksın" denince yalnız istenen değişsin.
+        val tohum = if (onceki != null && !yeniden) onceki.tohum else Random.nextLong(1, Int.MAX_VALUE.toLong())
+        val f = File(gecici, "cizim.png")
+        if (!firca.ciz(m, tarif.cizim, f, tohum, aktif, asama)) return null
+        val ad = resimler.al(f)
+        son = Son(tarif, tohum)
+        return Cizilen(ad, tarif.aciklama)
+    }
+
+    private companion object {
+        /** Boş bellek bundan azsa zihin açıkken fırça sığmayabilir. */
+        const val AZ_BELLEK = 1_500_000_000L
     }
 }

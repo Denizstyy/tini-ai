@@ -9,14 +9,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class Hal { BOS, UYAN, DINLE, DUSUN, KONUS }
+enum class Hal { BOS, UYAN, DINLE, DUSUN, CIZ, KONUS }
 
-/** Tini'nin o anki hâli; [balon] ekranda gezen Tini'nin balonunda yazar. */
-data class Durum(val hal: Hal = Hal.BOS, val balon: String = "", val mutlu: Boolean = false)
+/** Tini'nin o anki hâli; [balon] ekranda gezen Tini'nin balonunda yazar, [resim] yazının altında görünür. */
+data class Durum(val hal: Hal = Hal.BOS, val balon: String = "", val resim: String? = null)
 
 /** Sesin gerektirdikleri; denemelerde sahtesi verilir. */
 interface SesTakimi {
@@ -46,12 +47,19 @@ class Sohbet(
     /** Ses modellerini gerekirse yükler; birkaç saniye sürebilir. */
     private val ses: () -> SesTakimi,
     private val defter: Defter,
+    private val ressam: Ressam,
+    /** Sohbetten resim çıktı: [resimler]de olmayanlar silinebilir. */
+    private val resimDustu: () -> Unit,
     private val bitti: () -> Unit = {},
 ) {
     private val _durum = MutableStateFlow(Durum())
     val durum: StateFlow<Durum> = _durum.asStateFlow()
     private val _mesajlar = MutableStateFlow(defter.oku())
     val mesajlar: StateFlow<List<Mesaj>> = _mesajlar.asStateFlow()
+
+    private val _bekleyenCizim = MutableStateFlow<ElSonucu.Ciz?>(null)
+    /** Fırça inmediği için çizilemeyen istek. */
+    val bekleyenCizim: StateFlow<ElSonucu.Ciz?> = _bekleyenCizim.asStateFlow()
 
     private var surenIs: Job? = null
     private var surenAnahtar = AtomicBoolean(false)
@@ -63,9 +71,21 @@ class Sohbet(
         if (mesgul) dur() else baslat { aktif -> sesliSohbet(aktif) }
     }
 
-    fun yaz(metin: String) {
-        val soz = metin.trim().take(2_000)
-        if (soz.isNotEmpty()) baslat { aktif -> cevapla(soz, ayar().sesliOku, aktif) }
+    /** [resim]: sözle birlikte gösterilen resmin adı. */
+    fun yaz(metin: String, resim: String? = null) {
+        val soz = metin.trim().take(2_000).ifEmpty { if (resim == null) return else "Bu resimde ne var?" }
+        baslat { aktif -> cevapla(soz, ayar().sesliOku, aktif, resim).kalan }
+    }
+
+    /** Fırça indi: beklettiği isteği çizer. */
+    fun bekleyeniCiz() {
+        if (!ressam.hazir) return
+        val b = _bekleyenCizim.getAndUpdate { null } ?: return
+        baslat { aktif -> cizdir(b, ayar().sesliOku, aktif).kalan }
+    }
+
+    fun cizimdenVazgec() {
+        _bekleyenCizim.value = null
     }
 
     @Synchronized
@@ -76,9 +96,17 @@ class Sohbet(
 
     fun yeniSohbet() {
         dur()
+        _bekleyenCizim.value = null
         _mesajlar.value = emptyList()
         defter.yaz(emptyList())
+        resimDustu()
     }
+
+    /** Sohbette görünen resimlerin adları. */
+    val resimler: Set<String> get() = _mesajlar.value.mapNotNullTo(HashSet()) { it.resim }
+
+    /** Üstünde değişiklik istenebilecek çizimin tarifi. Tini'nin son iki sözünden biri çizim değilse sohbet başka yere gitmiştir. */
+    val sonCizim: String? get() = _mesajlar.value.filter { !it.ben && !it.hata }.takeLast(2).mapNotNull { it.tarif }.lastOrNull()
 
     /** Tini'nin sohbetteki son sözü. */
     val sonSoz: String? get() = _mesajlar.value.lastOrNull { !it.ben && !it.hata }?.metin
@@ -91,6 +119,7 @@ class Sohbet(
             val t = ses()
             t.odak(true)
             try { oku(aktif) { it(metin) } } finally { t.odak(false) }
+            Durum()
         }
     }
 
@@ -100,10 +129,12 @@ class Sohbet(
         val t = ses()
         val ornek = if (ayar().isim.isBlank()) "Merhaba, sesim artık böyle." else "Merhaba ${ayar().isim}, sesim artık böyle."
         val s = t.agiz.seslendir(ornek, ayar().ses, ayar().hiz)
-        if (!aktif()) return@baslat
-        _durum.value = Durum(Hal.KONUS, ornek)
-        t.odak(true)
-        try { t.hoparlor.cal(s, aktif) } finally { t.odak(false) }
+        goster(aktif, Durum(Hal.KONUS, ornek))
+        if (aktif()) {
+            t.odak(true)
+            try { t.hoparlor.cal(s, aktif) } finally { t.odak(false) }
+        }
+        Durum()
     }
 
     /** Boştayken balonda kısa bir söz gösterir. */
@@ -112,13 +143,13 @@ class Sohbet(
             if (mesgul) return@launch
             val d = Durum(balon = metin)
             _durum.value = d
-            delay(sure)
-            _durum.compareAndSet(d, Durum())
+            balonuKapat(d, sure)
         }
     }
 
+    /** [is_]in döndürdüğü, iş bitince boştaki hâldir; balonunda bir şey varsa biraz durur. */
     @Synchronized
-    private fun baslat(is_: suspend (aktif: () -> Boolean) -> Unit) {
+    private fun baslat(is_: suspend (aktif: () -> Boolean) -> Durum) {
         val onceki = surenIs
         surenAnahtar.set(false)
         val anahtar = AtomicBoolean(true)
@@ -128,81 +159,113 @@ class Sohbet(
             onceki?.join() // Mikrofonu ve modeli bırakmasını bekler.
             var son = Durum()
             try {
-                if (anahtar.get()) is_ { anahtar.get() }
+                if (anahtar.get()) son = is_ { anahtar.get() }
             } catch (e: SesHatasi) {
                 son = Durum(balon = e.message.orEmpty())
-            } catch (e: ZihinHatasi) {
-                son = Durum(balon = e.message.orEmpty())
-                if (anahtar.get()) ekle(Mesaj(false, e.message.orEmpty(), hata = true))
             } catch (e: Exception) {
-                android.util.Log.w("Tini", "Sohbet yarıda kaldı", e)
-                son = Durum(balon = "Bir şeyler ters gitti. Tekrar dener misin?")
+                val metin = if (e is ZihinHatasi || e is FircaHatasi || e is ResimHatasi) e.message.orEmpty() else {
+                    android.util.Log.w("Tini", "Sohbet yarıda kaldı", e)
+                    "Bir şeyler ters gitti. Tekrar dener misin?"
+                }
+                son = Durum(balon = metin)
+                if (anahtar.get()) ekle(Mesaj(false, metin, hata = true))
             } finally {
                 bitti()
                 synchronized(this@Sohbet) {
                     if (surenAnahtar === anahtar && anahtar.getAndSet(false)) _durum.value = son
                 }
             }
-            if (son.balon.isNotEmpty()) {
-                delay(7_000)
-                _durum.compareAndSet(son, Durum())
-            }
+            // Ayrı iştir: sıradaki söz balonun kapanmasını beklemesin.
+            if (son.balon.isNotEmpty()) kapsam.launch { balonuKapat(son, if (son.resim == null) 7_000 else 30_000) }
         }
     }
 
-    private suspend fun sesliSohbet(aktif: () -> Boolean) {
+    private suspend fun balonuKapat(d: Durum, sure: Long) {
+        delay(sure)
+        synchronized(this) { if (_durum.value === d) _durum.value = Durum() }
+    }
+
+    private suspend fun sesliSohbet(aktif: () -> Boolean): Durum {
         goster(aktif, Durum(Hal.UYAN, "Uyanıyorum…"))
         kapsam.launch(Dispatchers.IO) { zihin.isit(_mesajlar.value) } // İlk cevap daha çabuk gelir.
         val t = ses()
         t.odak(true)
+        var kalan = Durum()
         try {
             while (aktif()) {
-                goster(aktif, Durum(Hal.DINLE, "Dinliyorum…"))
-                val dizi = t.mikrofon().use { m -> t.kulak.dinle(m, aktif) } ?: return
+                goster(aktif, Durum(Hal.DINLE, "Dinliyorum…", kalan.resim)) // Çizilen resim balonda kalır: "şapka taksın" denebilsin.
+                val dizi = t.mikrofon().use { m -> t.kulak.dinle(m, aktif) } ?: break
                 goster(aktif, Durum(Hal.DUSUN, "Düşünüyorum…"))
                 val soz = t.kulak.yaziyaCevir(dizi)
                 if (soz.isEmpty() || !aktif()) continue
                 goster(aktif, Durum(Hal.DUSUN, "“$soz”"))
                 if (SUS.matches(sade(soz))) {
                     ekle(Mesaj(true, soz))
-                    return
+                    break
                 }
-                if (cevapla(soz, true, aktif)) return
+                val c = cevapla(soz, true, aktif)
+                kalan = c.kalan
+                if (c.bitir) break
             }
         } finally {
             t.odak(false)
         }
+        return kalan
     }
 
-    /** Bir söze cevap verir. Sesli sohbet burada bitmeliyse true döner. */
-    private suspend fun cevapla(soz: String, sesli: Boolean, aktif: () -> Boolean): Boolean {
+    /** Cevap verildikten sonrası. [bitir]: sesli sohbet burada bitsin. [kalan]: boşta balonda duracak olan. */
+    private class Sonrasi(val bitir: Boolean = false, val kalan: Durum = Durum())
+
+    private suspend fun cevapla(soz: String, sesli: Boolean, aktif: () -> Boolean, resim: String? = null): Sonrasi {
         val gecmis = _mesajlar.value
-        ekle(Mesaj(true, soz))
-        if (_durum.value.hal != Hal.DUSUN) goster(aktif, Durum(Hal.DUSUN, "Düşünüyorum…"))
-        val el = eller.yap(soz) { goster(aktif, Durum(Hal.DUSUN, "$it…")) }
-        if (!aktif()) return true
+        ekle(Mesaj(true, soz, resim = resim))
+        if (resim != null) goster(aktif, Durum(Hal.DUSUN, "Resme bakıyorum…"))
+        else if (_durum.value.hal != Hal.DUSUN) goster(aktif, Durum(Hal.DUSUN, "Düşünüyorum…"))
+        // Resimle gelen söz resme söylenmiştir: "feneri aç" yazan bir tabela fener açtırmasın.
+        val el = if (resim != null) null else eller.yap(soz, resme = Zihin.bakilan(gecmis, null) != null) { goster(aktif, Durum(Hal.DUSUN, "$it…")) }
+        if (!aktif()) return Sonrasi(bitir = true)
+        if (el is ElSonucu.Ciz) return cizdir(el, sesli, aktif)
         if (el is ElSonucu.Cevap) {
-            ekle(Mesaj(false, el.metin))
-            if (sesli) oku(aktif) { it(el.metin) } else goster(aktif, Durum(Hal.DUSUN, el.metin))
-            return el.bitir
+            soyle(Mesaj(false, el.metin), sesli, aktif)
+            return Sonrasi(el.bitir)
         }
         val bilgi = (el as? ElSonucu.Bilgi)?.bilgi
         if (sesli) {
             oku(aktif) { soyle ->
                 val b = CumleBolucu()
-                modele(gecmis, soz, bilgi, aktif) { p -> b.ekle(p).forEach(soyle) }
+                modele(gecmis, soz, bilgi, resim, aktif) { p -> b.ekle(p).forEach(soyle) }
                 b.bitir()?.let(soyle)
             }
         } else {
-            modele(gecmis, soz, bilgi, aktif) {}
+            modele(gecmis, soz, bilgi, resim, aktif) {}
         }
-        return false
+        return Sonrasi()
     }
 
-    private fun modele(gecmis: List<Mesaj>, soz: String, bilgi: String?, aktif: () -> Boolean, parca: (String) -> Unit) {
+    /** İsteneni çizer; fırça inmemişse isteği bekletir. */
+    private suspend fun cizdir(c: ElSonucu.Ciz, sesli: Boolean, aktif: () -> Boolean): Sonrasi {
+        if (!ressam.hazir) {
+            _bekleyenCizim.value = c
+            soyle(Mesaj(false, FIRCA_YOK), sesli, aktif)
+            return Sonrasi(bitir = true, Durum(balon = FIRCA_YOK))
+        }
+        _bekleyenCizim.value = null
+        val r = ressam.ciz(c.istek, c.eski, aktif) { goster(aktif, Durum(Hal.CIZ, it)) }
+        if (r == null || !aktif()) return Sonrasi(bitir = true)
+        soyle(Mesaj(false, CIZDIM, resim = r.ad, tarif = r.tarif), sesli, aktif)
+        return Sonrasi(kalan = Durum(balon = CIZDIM, resim = r.ad))
+    }
+
+    /** Hazır bir sözü sohbete yazar, istenirse okur. */
+    private suspend fun soyle(m: Mesaj, sesli: Boolean, aktif: () -> Boolean) {
+        ekle(m)
+        if (sesli) oku(aktif, m.resim) { it(m.metin) } else goster(aktif, Durum(Hal.DUSUN, m.metin, m.resim))
+    }
+
+    private fun modele(gecmis: List<Mesaj>, soz: String, bilgi: String?, resim: String?, aktif: () -> Boolean, parca: (String) -> Unit) {
         var basladi = false
         val hepsi = StringBuilder()
-        val son = zihin.cevapla(ayar().isim, gecmis, soz, bilgi, aktif) { p ->
+        val son = zihin.cevapla(ayar().isim, gecmis, soz, bilgi, aktif, resim) { p ->
             if (!aktif()) return@cevapla
             hepsi.append(p)
             if (basladi) {
@@ -218,7 +281,7 @@ class Sohbet(
     }
 
     /** Cümleler geldikçe seslendirir ve sırayla okur; okurken sıradakini hazırlar. */
-    private suspend fun oku(aktif: () -> Boolean, uret: (soyle: (String) -> Unit) -> Unit) = coroutineScope {
+    private suspend fun oku(aktif: () -> Boolean, resim: String? = null, uret: (soyle: (String) -> Unit) -> Unit) = coroutineScope {
         val t = ses()
         val cumleler = Channel<String>(Channel.UNLIMITED)
         val sesler = Channel<Pair<String, SesParcasi>>(3)
@@ -235,7 +298,7 @@ class Sohbet(
         val okuyan = launch(Dispatchers.IO) {
             for ((yazi, parca) in sesler) {
                 if (!aktif()) continue
-                goster(aktif, Durum(Hal.KONUS, yazi))
+                goster(aktif, Durum(Hal.KONUS, yazi, resim))
                 t.hoparlor.cal(parca, aktif)
             }
         }
@@ -251,11 +314,16 @@ class Sohbet(
     private fun goster(aktif: () -> Boolean, d: Durum) = synchronized(this) { if (aktif()) _durum.value = d }
 
     private fun ekle(m: Mesaj) {
-        _mesajlar.update { (it + m).takeLast(200) }
+        val dusen = _mesajlar.getAndUpdate { (it + m).takeLast(EN_COK) }.let { it.take(maxOf(0, it.size + 1 - EN_COK)) }
         defter.yaz(_mesajlar.value)
+        if (dusen.any { it.resim != null }) resimDustu()
     }
 
     private companion object {
+        /** Sohbette tutulan mesaj sayısı. */
+        const val EN_COK = 200
+        const val CIZDIM = "İşte çizdim!"
+        const val FIRCA_YOK = "Çizerim ama önce fırçamı indirmem gerekiyor. Sohbet ekranında \"Fırçayı indir\"e dokun, inince çizeceğim."
         val SUS = Regex("(tamam )?(sus|dur|kapat|yeter|gorusuruz|hosca kal|bay bay|iyi geceler|gorusmek uzere)( tini| artik)?")
     }
 }

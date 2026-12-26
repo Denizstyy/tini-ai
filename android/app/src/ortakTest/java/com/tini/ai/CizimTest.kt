@@ -92,6 +92,33 @@ class CizimTest {
         assertTrue(Cizim.uygunsuz("a naked man") && Cizim.uygunsuz("Nude, erotic art") && !Cizim.uygunsuz("a fully dressed woman on a beach"))
     }
 
+    @Test fun yalniz_yeniden_denensin_mi_yoksa_bir_sey_degissin_mi() {
+        for (s in listOf("Yeniden çiz", "Beğenmedim, yeniden yap", "Bir daha çiz", "bir daha dene", "Tekrar çizer misin?", "Başka bir tane çiz", "Olmamış, tekrar çiz", "Hiç beğenmedim", "Tini lütfen bir daha çiz", "Beğenmedim, yeni bir resim yap"))
+            assertTrue(s, Cizim.yenidenMi(s))
+        for (s in listOf("Yeniden çiz ama mavi olsun", "Şapka taksın", "Aynı kediyi denizde çiz", "Beğenmedim, kedi gülsün", "Bir daha çiz, bu sefer gece olsun", "Başka bir kedi çiz", "Arka plan mavi olsun"))
+            assertTrue(s, !Cizim.yenidenMi(s))
+    }
+
+    @Test fun resme_bakarken_sorular_zihne_kalir() {
+        val anlatilan = ArrayList<String>()
+        for (s in listOf("Süt kaç lira?", "Fiyatı kaç?", "Tarihi ne?", "Son kullanma tarihi ne?", "Arkadaki bina nedir?", "Soldaki kim?", "Maç kaç kaç?", "Bu resimdeki yazıyı okuyabilir misin?", "Bu fotoğrafı görebiliyor musun?")) {
+            assertNull(s, eller.yap(s, resme = true) { anlatilan += it })
+        }
+        assertEquals("internete de bakmaz", emptyList<String>(), anlatilan)
+        assertEquals("yine iş yapar", ElSonucu.Ciz("Mor bir kedi çiz", null), eller.yap("Mor bir kedi çiz", resme = true))
+        eller.yap("Feneri aç", resme = true)
+        assertEquals(listOf("fener:true"), t.olan)
+        der("Tarih ne?", "Bugün")
+    }
+
+    @Test fun resme_bakabildigini_soyler() {
+        for (s in listOf(
+            "Fotoğraflara bakabilir misin?", "Resimdeki yazıyı okuyabilir misin?", "Sen resimleri görebiliyor musun?", "Sana resim göndersem ne olduğunu söyler misin?", "Fotoğraf nasıl eklerim?", "Sana bir fotoğraf atayım mı?", "Görsel yükleyebilir miyim?",
+        )) der(s, "resim düğmesine")
+        for (s in listOf("Resimlerimi göster", "Fotoğraf çekmeyi seviyorum", "Resim sergisine gidelim mi?", "Ahmet'e fotoğraf gönder")) assertTrue(s, (eller.yap(s) as? ElSonucu.Cevap)?.metin?.contains("resim düğmesine") != true)
+        der("Neler yapabilirsin?", "Resim çizer")
+    }
+
     @Test fun cumledeki_adlarin_ingilizcesi_ipucu_olur() {
         for ((soz, ipucu) in listOf(
             "Gölde yüzen kazlar çiz" to "kaz = goose", "Kaplanın üstünde bir leylek çiz" to "kaplan = tiger; leylek = stork", "Papatyalarla dolu bir tarla çiz" to "papatya = white daisy",
