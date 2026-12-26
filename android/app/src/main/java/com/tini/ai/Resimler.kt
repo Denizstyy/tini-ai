@@ -1,5 +1,6 @@
 package com.tini.ai
 
+import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
@@ -159,12 +160,12 @@ class Resimler(private val app: Context) {
         }
     }
 
-    /** Paylaşma penceresi; resmi yalnızca seçilen uygulama okuyabilir. */
+    /** Paylaşma penceresi; resmi yalnızca seçilen uygulama okuyabilir. Tini kendi resmini almadığı için listede çıkmaz. */
     fun paylas(ad: String): Intent? {
         val u = FileProvider.getUriForFile(app, yetki, yol(ad) ?: return null)
         val i = Intent(Intent.ACTION_SEND).setType(tur(ad)).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         i.clipData = android.content.ClipData.newRawUri(null, u)
-        return Intent.createChooser(i, null)
+        return Intent.createChooser(i, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(app, AnaEkran::class.java)))
     }
 
     private fun tur(ad: String) = if (ad.endsWith(".png")) "image/png" else "image/jpeg"

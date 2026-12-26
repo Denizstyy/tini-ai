@@ -1,5 +1,6 @@
 package com.tini.ai
 
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -127,7 +128,10 @@ class ResimTest {
             assertTrue(g.readBytes().contentEquals(y.readBytes()))
         }
         assertTrue(!resimler.galeriyeKaydet("yok.png"))
-        val i = resimler.paylas(ad)!!.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+        val pencere = resimler.paylas(ad)!!
+        // Tini kendi resmini almaz: seçilse hiçbir şey olmazdı.
+        assertEquals("Tini listede çıkmaz", listOf(ComponentName(app, AnaEkran::class.java)), pencere.getParcelableArrayExtra(Intent.EXTRA_EXCLUDE_COMPONENTS)?.toList())
+        val i = pencere.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
         val u = i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)!!
         assertEquals("com.tini.ai.dosyalar", u.authority)
         assertTrue(i.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
