@@ -1,3 +1,6 @@
 [submodule "android/llama.cpp"]
 	path = android/llama.cpp
 	url = https://github.com/ggml-org/llama.cpp
+[submodule "android/stable-diffusion.cpp"]
+	path = android/stable-diffusion.cpp
+	url = https://github.com/leejet/stable-diffusion.cpp

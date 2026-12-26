@@ -14,7 +14,8 @@ import java.net.URL
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
-data class Mesaj(val ben: Boolean, val metin: String, val hata: Boolean = false)
+/** [resim]: gösterilen ya da çizilen resmin adı; [tarif]: çizilenin İngilizce tarifi. */
+data class Mesaj(val ben: Boolean, val metin: String, val hata: Boolean = false, val resim: String? = null, val tarif: String? = null)
 
 class ZihinHatasi(metin: String) : Exception(metin)
 

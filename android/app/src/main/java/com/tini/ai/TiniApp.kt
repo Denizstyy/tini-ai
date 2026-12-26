@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -40,6 +41,7 @@ class TiniApp : Application() {
     lateinit var hatirlaticilar: HatirlaticiDeposu private set
     lateinit var notlar: NotDosyasi private set
     lateinit var hafiza: NotDosyasi private set
+    lateinit var resimler: Resimler private set
 
     /** Ekranda gezen Tini açık ama kenara çekildi; bildirimden ya da "ekrana gel" deyince döner. */
     val gizli = MutableStateFlow(false)
@@ -58,6 +60,7 @@ class TiniApp : Application() {
         hatirlaticilar = HatirlaticiDeposu(this)
         notlar = NotDosyasi(File(filesDir, "notlar.json"))
         hafiza = NotDosyasi(File(filesDir, "hafiza.json"))
+        resimler = Resimler(this)
         val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz })
         val adres = { aktif: () -> Boolean ->
             motor.ensureRunning(modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç."), aktif)
@@ -181,12 +184,23 @@ class NotDosyasi(private val f: File) : Notlar {
 
 class SohbetDosyasi(private val f: File) : Defter {
     override fun oku(): List<Mesaj> = try {
-        Json.parseToJsonElement(f.readText()).jsonArray.map { it.jsonObject }.map { Mesaj(it["ben"]!!.jsonPrimitive.booleanOrNull == true, it["metin"]!!.jsonPrimitive.content) }
+        Json.parseToJsonElement(f.readText()).jsonArray.map { it.jsonObject }.map { o ->
+            Mesaj(
+                o["ben"]!!.jsonPrimitive.booleanOrNull == true, o["metin"]!!.jsonPrimitive.content,
+                resim = o["resim"]?.jsonPrimitive?.contentOrNull, tarif = o["tarif"]?.jsonPrimitive?.contentOrNull,
+            )
+        }
     } catch (e: Exception) {
         emptyList()
     }
 
     @Synchronized
     override fun yaz(mesajlar: List<Mesaj>) =
-        yazDosya(f, JsonArray(mesajlar.filterNot { it.hata }.map { m -> buildJsonObject { put("ben", m.ben); put("metin", m.metin) } }).toString())
+        yazDosya(f, JsonArray(mesajlar.filterNot { it.hata }.map { m ->
+            buildJsonObject {
+                put("ben", m.ben); put("metin", m.metin)
+                m.resim?.let { put("resim", it) }
+                m.tarif?.let { put("tarif", it) }
+            }
+        }).toString())
 }

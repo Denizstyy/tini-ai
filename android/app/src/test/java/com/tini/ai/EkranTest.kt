@@ -37,8 +37,13 @@ class EkranTest {
         File(File("build/ekranlar").apply { mkdirs() }, "$ad.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** Dosya inmiş gibi yapar: boyu doğru, içi boş. */
+    private fun inmis(vararg dosyalar: ModelDosyasi) = dosyalar.forEach { d ->
+        java.io.RandomAccessFile(app.modeller.yol(d).apply { parentFile!!.mkdirs() }, "rw").use { it.setLength(d.boy) }
+    }
+
     private fun modeller() {
-        for (d in app.modeller.gerekenler()) java.io.RandomAccessFile(app.modeller.yol(d).apply { parentFile!!.mkdirs() }, "rw").use { it.setLength(d.boy) }
+        inmis(*app.modeller.gerekenler().toTypedArray())
         app.modeller.basla()
         assertEquals(ModelHali.Hazir, app.modeller.hal.value)
     }
@@ -76,8 +81,8 @@ class EkranTest {
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun eski_zihinle_konusur_yenisini_onerir() = ekran("10-yeni-zihin") {
         // 1.0'dan güncellenen telefon: eski model duruyor, yenisi henüz inmedi.
         modeller()
-        app.modeller.yol(Zihinler.HIZLI.dosya).renameTo(app.modeller.yol(Zihinler.HAFIF.dosya))
-        java.io.RandomAccessFile(app.modeller.yol(Zihinler.HAFIF.dosya), "rw").use { it.setLength(Zihinler.HAFIF.dosya.boy) }
+        app.modeller.yol(Zihinler.HIZLI.dosya).delete()
+        inmis(Zihinler.HAFIF.dosya)
         app.ayarlar.degistir { it.copy(kurulduMu = true, isim = "Deniz") }
         app.modeller.basla()
         assertEquals(ModelHali.Yok, app.modeller.hal.value)
@@ -125,19 +130,105 @@ class EkranTest {
         k.destroy()
     }
 
-    @Test @Config(sdk = [35]) fun bozulan_indirme_yalniz_kendini_yeniler() {
-        val y = app.getSystemService(android.app.DownloadManager::class.java)
-        val s = shadowOf(y)
-        ModelDeposu.bekleNs = 300_000_000
+    private fun indirici(): org.robolectric.shadows.ShadowDownloadManager {
+        Paket.bekleNs = 300_000_000
         org.robolectric.shadows.ShadowStatFs.registerStats(app.getExternalFilesDir("modeller")!!.path, 10_000_000, 9_000_000, 9_000_000)
+        return shadowOf(app.getSystemService(android.app.DownloadManager::class.java))
+    }
+
+    @Test @Config(sdk = [35]) fun goz_ve_firca_ayri_iner() {
+        val s = indirici()
+        val m = app.modeller
+        app.ayarlar.degistir { it.copy(zihin = Zihinler.HIZLI) }
+        modeller()
+        assertEquals(listOf(ModelHali.Yok, ModelHali.Yok), listOf(m.goz.hal.value, m.firca.hal.value))
+        assertTrue(m.gozYolu() == null && m.fircaYolu() == null)
+        m.goz.indir()
+        assertEquals(1, s.requestCount)
+        assertEquals(Zihinler.HIZLI.goz.adres, shadowOf(s.getRequest(0)).uri.toString())
+        assertTrue(m.goz.hal.value is ModelHali.Iniyor)
+        assertEquals("göz inerken Tini konuşur", listOf(ModelHali.Hazir, ModelHali.Yok), listOf(m.hal.value, m.firca.hal.value))
+        m.goz.iptal()
+        inmis(Zihinler.HIZLI.goz, FIRCA)
+        m.basla()
+        assertEquals(listOf(ModelHali.Hazir, ModelHali.Hazir), listOf(m.goz.hal.value, m.firca.hal.value))
+        assertEquals(Zihinler.HIZLI.goz.ad, m.gozYolu()!!.name)
+        m.firca.sil()
+        assertTrue(m.fircaYolu() == null && m.firca.hal.value == ModelHali.Yok && m.gozYolu() != null && m.konusabilir())
+    }
+
+    @Test @Config(sdk = [35]) fun goz_konusan_zihne_uyar() {
+        val m = app.modeller
+        app.ayarlar.degistir { it.copy(zihin = Zihinler.HIZLI) }
+        modeller()
+        inmis(Zihinler.HIZLI.goz)
+        app.ayarlar.degistir { it.copy(zihin = Zihinler.ZEKI) }
+        m.basla()
+        assertEquals("yeni zihin inene kadar eskisi bakar", Zihinler.HIZLI.goz.ad, m.gozYolu()!!.name)
+        assertEquals(0L, m.digerZihinBoyu())
+        inmis(Zihinler.ZEKI.dosya)
+        m.basla()
+        assertEquals("eski göz yeni zihne uymaz", null, m.gozYolu())
+        assertEquals(ModelHali.Yok, m.goz.hal.value)
+        assertEquals(Zihinler.ZEKI.goz.boy, m.goz.inecek)
+        assertEquals(Zihinler.HIZLI.dosya.boy + Zihinler.HIZLI.goz.boy, m.digerZihinBoyu())
+        m.digerZihniSil()
+        assertTrue(!m.yol(Zihinler.HIZLI.dosya).exists() && !m.yol(Zihinler.HIZLI.goz).exists() && m.konusabilir())
+        // 1.0'ın zihninin gözü yok: seçilen zihin istenir.
+        m.yol(Zihinler.ZEKI.dosya).delete()
+        inmis(Zihinler.ESKI)
+        assertTrue(m.konusabilir() && m.gozYolu() == null)
+    }
+
+    @Test @Config(sdk = [35]) fun iptal_yalniz_kendi_paketini_durdurur() {
+        val s = indirici()
+        app.modeller.indir(); app.modeller.goz.indir(); app.modeller.firca.indir(kotaliDa = true)
+        assertEquals(13, s.requestCount)
+        app.modeller.goz.iptal()
+        assertEquals(12, s.requestCount)
+        assertTrue(app.modeller.hal.value is ModelHali.Iniyor && app.modeller.firca.hal.value is ModelHali.Iniyor)
+        assertEquals(ModelHali.Yok, app.modeller.goz.hal.value)
+        app.modeller.iptal()
+        assertEquals(1, s.requestCount)
+        assertTrue(app.modeller.firca.hal.value is ModelHali.Iniyor)
+        app.modeller.sil()
+        assertEquals("her şeyi silmek hepsini durdurur", 0, s.requestCount)
+    }
+
+    @Test @Config(sdk = [35]) fun inen_dosya_denetlenip_yerine_konur() {
+        val s = indirici()
+        var indi = 0
+        val d = ModelDosyasi("deneme.gguf", "https://example.org/deneme.gguf", 7, sha("merhaba"))
+        val p = object : Paket(app, app.kapsam, "-deneme", listOf(d), { "" }) { override fun indi() { indi++ } }
+        p.indir()
+        File(p.yol(d).path + ".part").writeText("bozuk!!")
+        shadowOf(s.getRequest(0)).setStatus(android.app.DownloadManager.STATUS_SUCCESSFUL)
+        sonuna { s.getRequest(1) != null }
+        assertTrue("özeti tutmayan kullanılmaz", !p.yol(d).exists() && indi == 0)
+        File(p.yol(d).path + ".part").writeText("merhaba")
+        shadowOf(s.getRequest(1)).setStatus(android.app.DownloadManager.STATUS_SUCCESSFUL)
+        sonuna { p.hal.value == ModelHali.Hazir }
+        assertEquals("merhaba", p.yol(d).readText())
+        assertEquals(1, indi)
+    }
+
+    private fun sha(yazi: String) = java.security.MessageDigest.getInstance("SHA-256").digest(yazi.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private fun sonuna(kosul: () -> Boolean) {
+        val son = System.nanoTime() + 8_000_000_000
+        while (System.nanoTime() < son && !kosul()) bekle(5)
+        assertTrue("beklenen olmadı", kosul())
+    }
+
+    @Test @Config(sdk = [35]) fun bozulan_indirme_yalniz_kendini_yeniler() {
+        val s = indirici()
         app.modeller.indir()
         assertTrue(app.modeller.hal.value.toString(), app.modeller.hal.value is ModelHali.Iniyor)
         assertEquals(11, s.requestCount)
         fun istek(no: Long) = shadowOf(s.getRequest(no))
         for (n in 0L..10L) istek(n).setStatus(android.app.DownloadManager.STATUS_RUNNING)
         istek(3).setStatus(android.app.DownloadManager.STATUS_FAILED)
-        val son = System.nanoTime() + 8_000_000_000
-        while (System.nanoTime() < son && (0L..40L).none { it > 10 && s.getRequest(it) != null }) bekle(5)
+        sonuna { s.getRequest(11) != null }
         assertEquals("ötekiler durmaz, bozulan yeniden sıraya girer", 11, s.requestCount)
         assertTrue(s.getRequest(3) == null && s.getRequest(11) != null && s.getRequest(2) != null)
         assertTrue(app.modeller.hal.value.toString(), app.modeller.hal.value is ModelHali.Iniyor)

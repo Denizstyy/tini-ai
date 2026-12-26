@@ -333,7 +333,7 @@ fun ModelKarti(hal: ModelHali, modifier: Modifier = Modifier) {
                 }
                 else -> {
                     val ayar by c.tini.ayarlar.ayar.collectAsStateWithLifecycle()
-                    val boy = ModelDeposu.gb(m.eksikler(ayar.zihin).sumOf { it.boy })
+                    val boy = ModelDeposu.gb(m.inecek)
                     var kotaliSoruluyor by remember { mutableStateOf(false) }
                     if (hal is ModelHali.Hata) Text(hal.metin, color = MaterialTheme.colorScheme.error)
                     if (m.konusabilir()) {
@@ -652,7 +652,7 @@ private fun DosyaSilme(hal: ModelHali) {
             title = { Text("Hepsi silinsin mi?") },
             text = { Text("Tini yeniden indirene kadar konuşamaz. Sohbetin ve ayarların kalır.") },
             confirmButton = {
-                TextButton({ soruluyor = false; app.sohbet.dur(); app.zihniBirak(); app.ses.birak(); app.modeller.hepsiniSil() }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
+                TextButton({ soruluyor = false; app.sohbet.dur(); app.zihniBirak(); app.ses.birak(); app.modeller.sil() }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton({ soruluyor = false }) { Text("Vazgeç") } },
         )

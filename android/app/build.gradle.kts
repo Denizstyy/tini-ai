@@ -57,9 +57,9 @@ android {
         }
     }
 
-    // Tini's model server is built from the llama.cpp submodule (see buildLlamaServer below).
+    // Tini'nin programları llama.cpp ve stable-diffusion.cpp alt modüllerinden derlenir (aşağıda motorDerle).
     ndkVersion = "29.0.14206865"
-    sourceSets["main"].jniLibs.directories += layout.buildDirectory.dir("llama/jniLibs-$abi").get().asFile.path
+    sourceSets["main"].jniLibs.directories += layout.buildDirectory.dir("motor/jniLibs-$abi").get().asFile.path
     sourceSets["main"].jniLibs.directories += layout.buildDirectory.dir("sherpa/jniLibs-$abi").get().asFile.path
     // Tini'nin elleri iki yerde denenir: bilgisayarda ve gerçek Android'de (düzenli ifadeleri farklı işler).
     sourceSets["test"].kotlin.directories += "src/ortakTest/java"
@@ -88,7 +88,7 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        // The model server runs as a program: its files must exist on disk, not only inside the APK.
+        // Zihin ve fırça ayrı program olarak çalışır: dosyaları yalnız APK'nın içinde değil, diskte de olmalı.
         jniLibs.useLegacyPackaging = true
     }
 }
@@ -163,50 +163,44 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
 }
 
-// --- Tini: llama.cpp's server for arm64 phones -------------------------------------------------
-// Built with the NDK's CMake into build/llama; ninja only rebuilds what changed. The executable is
-// renamed lib*.so so that Android installs it next to the libraries, where it may be run.
-val llamaSource = rootProject.file("llama.cpp")
-val llamaBuildDir = layout.buildDirectory.dir("llama/$abi")
-val llamaJniDir = layout.buildDirectory.dir("llama/jniLibs-$abi/$abi")
+// --- Tini'nin zihni ve fırçası: telefonda çalışan iki program ------------------------------------
+// motor/CMakeLists.txt'yi NDK ile build/motor içinde derler; ninja yalnızca değişeni yeniden derler.
+// Programların adı lib*.so olur: Android onları ancak öyle kitaplıkların yanına, çalıştırılabilir yere koyar.
+val motorDir = rootProject.file("motor")
+val motorDerleme = layout.buildDirectory.dir("motor/$abi")
+val motorJni = layout.buildDirectory.dir("motor/jniLibs-$abi/$abi")
+val programlar = listOf("llama-server", "tini-ciz")
 
 val sdkDir = androidComponents.sdkComponents.sdkDirectory
 val ndkDir = androidComponents.sdkComponents.ndkDirectory
 
-val buildLlamaServer by tasks.registering {
-    description = "Builds llama-server and its libraries for $abi"
+val motorDerle by tasks.registering {
+    description = "llama-server ve tini-ciz programlarını $abi için derler"
     doLast {
-        val sdk = sdkDir.get().asFile
-        val ndk = ndkDir.get().asFile
-        val cmakeBin = sdk.resolve("cmake").listFiles()?.filter { it.resolve("bin/cmake").isFile }?.maxByOrNull { it.name }?.resolve("bin")
-            ?: throw GradleException("CMake is missing from the Android SDK: sdkmanager \"cmake;3.31.6\"")
-        if (!llamaSource.resolve("CMakeLists.txt").isFile) {
-            throw GradleException("llama.cpp is missing: git submodule update --init android/llama.cpp")
+        val cmakeBin = sdkDir.get().asFile.resolve("cmake").listFiles()?.filter { it.resolve("bin/cmake").isFile }?.maxByOrNull { it.name }?.resolve("bin")
+            ?: throw GradleException("Android SDK'da CMake yok: sdkmanager \"cmake;3.31.6\"")
+        for (alt in listOf("llama.cpp", "stable-diffusion.cpp")) {
+            if (!rootProject.file("$alt/CMakeLists.txt").isFile) throw GradleException("$alt yok: git submodule update --init --depth 1")
         }
-        val out = llamaBuildDir.get().asFile
-        fun run(vararg args: String) {
-            val p = ProcessBuilder(*args).inheritIO().start()
-            if (p.waitFor() != 0) throw GradleException("Failed: ${args.joinToString(" ")}")
+        val out = motorDerleme.get().asFile
+        fun calistir(vararg komut: String) {
+            if (ProcessBuilder(*komut).inheritIO().start().waitFor() != 0) throw GradleException("Olmadı: ${komut.joinToString(" ")}")
         }
         if (!out.resolve("build.ninja").isFile) {
-            run(
-                cmakeBin.resolve("cmake").path, "-S", llamaSource.path, "-B", out.path, "-G", "Ninja",
+            calistir(
+                cmakeBin.resolve("cmake").path, "-S", motorDir.path, "-B", out.path, "-G", "Ninja",
                 "-DCMAKE_MAKE_PROGRAM=" + cmakeBin.resolve("ninja").path,
-                "-DCMAKE_TOOLCHAIN_FILE=" + ndk.resolve("build/cmake/android.toolchain.cmake").path,
+                "-DCMAKE_TOOLCHAIN_FILE=" + ndkDir.get().asFile.resolve("build/cmake/android.toolchain.cmake").path,
                 "-DANDROID_ABI=$abi", "-DANDROID_PLATFORM=android-26", "-DCMAKE_BUILD_TYPE=Release",
-                "-DBUILD_SHARED_LIBS=ON", "-DGGML_NATIVE=OFF", "-DGGML_BACKEND_DL=ON", "-DGGML_CPU_ALL_VARIANTS=ON",
-                "-DGGML_OPENMP=OFF", "-DGGML_LLAMAFILE=OFF", "-DGGML_CCACHE=OFF", "-DLLAMA_OPENSSL=OFF",
-                "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF", "-DLLAMA_BUILD_TOOLS=ON", "-DLLAMA_BUILD_SERVER=ON",
-                "-DLLAMA_BUILD_UI=OFF", "-DLLAMA_USE_PREBUILT_UI=OFF", "-DLLAMA_BUILD_APP=OFF", "-DLLAMA_SUBPROCESS=OFF",
             )
         }
-        run(cmakeBin.resolve("ninja").path, "-C", out.path, "llama-server")
-        val jni = llamaJniDir.get().asFile
+        calistir(cmakeBin.resolve("ninja").path, "-C", out.path, *programlar.toTypedArray())
+        val jni = motorJni.get().asFile
         jni.deleteRecursively()
         jni.mkdirs()
         val bin = out.resolve("bin")
         bin.listFiles { f -> f.name.endsWith(".so") }!!.forEach { it.copyTo(jni.resolve(it.name)) }
-        bin.resolve("llama-server").copyTo(jni.resolve("libllama-server.so"))
+        for (p in programlar) bin.resolve(p).copyTo(jni.resolve("lib$p.so"))
     }
 }
-tasks.named("preBuild") { dependsOn(buildLlamaServer, sherpaGetir) }
+tasks.named("preBuild") { dependsOn(motorDerle, sherpaGetir) }
