@@ -67,7 +67,10 @@ class TiniApp : Application() {
     fun resimAl(adres: Uri) {
         uyari.value = null
         kapsam.launch(Dispatchers.IO) {
-            try { synchronized(resimKilidi) { resimler.ekle(adres).let { yeni -> taslak.getAndUpdate { yeni } } }?.let { resimleriSil(setOf(it)) } } catch (e: ResimHatasi) { uyari.value = e.message }
+            try {
+                val yeni = synchronized(resimKilidi) { resimler.ekle(adres).also { yeni -> taslak.getAndUpdate { yeni }?.let { resimleriSil(setOf(it)) } } }
+                if (modeller.zihinYolu() != null && modeller.gozYolu() != null) sohbet.resmeHazirlan(yeni)
+            } catch (e: ResimHatasi) { uyari.value = e.message }
         }
     }
 
@@ -176,6 +179,8 @@ class TiniApp : Application() {
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND || level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             motor.onMemoryShort()
             if (!sohbet.mesgul) ses.birak()
+        } else if (level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && !MaskotServisi.calisiyor) {
+            motor.arkaPlanda()
         }
     }
 }
@@ -246,7 +251,10 @@ class SesDolabi(private val app: Context, private val modeller: ModelDeposu, pri
 
 internal fun yazDosya(f: File, metin: String) = try {
     val gecici = File(f.path + ".yeni")
-    gecici.writeText(metin)
+    gecici.outputStream().use {
+        it.write(metin.toByteArray())
+        it.fd.sync() // Telefon o an kapanırsa dosya boş kalmasın.
+    }
     gecici.renameTo(f)
     Unit
 } catch (e: IOException) {
@@ -254,23 +262,30 @@ internal fun yazDosya(f: File, metin: String) = try {
     Unit
 }
 
+/** [f]yi okur; yoksa null. Bozuksa üstüne yazılıp büsbütün gitmesin diye yanına ".bozuk" adıyla ayırır. */
+private fun <T> okuDosya(f: File, coz: (String) -> T): T? = try {
+    if (f.isFile) coz(f.readText()) else null
+} catch (e: Exception) {
+    android.util.Log.w("Tini", "${f.name} okunamadı", e)
+    if (e !is IOException) f.renameTo(File(f.path + ".bozuk"))
+    null
+}
+
 class NotDosyasi(private val f: File) : Notlar {
-    override fun oku(): List<String> = try { Json.parseToJsonElement(f.readText()).jsonArray.map { it.jsonPrimitive.content } } catch (e: Exception) { emptyList() }
+    override fun oku(): List<String> = okuDosya(f) { m -> Json.parseToJsonElement(m).jsonArray.map { it.jsonPrimitive.content } }.orEmpty()
     @Synchronized
     override fun yaz(notlar: List<String>) = yazDosya(f, JsonArray(notlar.map { JsonPrimitive(it) }).toString())
 }
 
 class SohbetDosyasi(private val f: File) : Defter {
-    override fun oku(): List<Mesaj> = try {
-        Json.parseToJsonElement(f.readText()).jsonArray.map { it.jsonObject }.map { o ->
+    override fun oku(): List<Mesaj> = okuDosya(f) { m ->
+        Json.parseToJsonElement(m).jsonArray.map { it.jsonObject }.map { o ->
             Mesaj(
                 o["ben"]!!.jsonPrimitive.booleanOrNull == true, o["metin"]!!.jsonPrimitive.content,
                 resim = o["resim"]?.jsonPrimitive?.contentOrNull, tarif = o["tarif"]?.jsonPrimitive?.contentOrNull,
             )
         }
-    } catch (e: Exception) {
-        emptyList()
-    }
+    }.orEmpty()
 
     @Synchronized
     override fun yaz(mesajlar: List<Mesaj>) =
