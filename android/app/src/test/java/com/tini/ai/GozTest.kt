@@ -35,7 +35,7 @@ class GozTest {
     @Test fun yalniz_son_resim_uc_soru_boyunca_gider() {
         val i = istek(soru(1, "a.jpg"), "Bu ne?", "b.jpg")
         assertEquals("yeni resim varken eskisi gitmez", listOf(3 to b64("b.jpg")), resimler(i))
-        assertTrue(yazi(icerik(i)[3]).endsWith("Bu ne?") && "uydurma" in yazi(icerik(i)[3]))
+        assertTrue("Bu ne?" in yazi(icerik(i)[3]) && "uydurma" in yazi(icerik(i)[3]))
         assertEquals("soru 1", yazi(icerik(i)[1]))
         assertEquals(listOf(1 to b64("b.jpg")), resimler(istek(soru(2, "b.jpg"), "Rengi ne?")))
         assertEquals(listOf(1 to b64("b.jpg")), resimler(istek(soru(2, "b.jpg") + soru(3) + soru(4), "Peki boyu?")))
@@ -52,6 +52,53 @@ class GozTest {
         val uzun = (1..20).flatMap { listOf(Mesaj(true, "u".repeat(400)), Mesaj(false, "k".repeat(200))) }
         val harf = { i: JsonObject -> icerik(i).drop(1).sumOf { yazi(it).length } }
         assertTrue("resim yer kaplar, geçmiş kısalır", harf(istek(uzun, "Bu ne?", "b.jpg")) < 3_500 && harf(istek(uzun, "Bu ne?")) > 4_500)
+    }
+
+    @Test fun yazi_okutulunca_ve_cevirtince_hepsi_istenir() {
+        /** Kullanıcının son sözü ve cevabın bizim yazdığımız başı. */
+        fun son(i: JsonObject): Pair<String, String> {
+            val l = i["messages"]!!.jsonArray.map { it.jsonObject }
+            val bas = l.last().takeIf { it["role"]!!.jsonPrimitive.content == "assistant" }
+            return yazi((if (bas == null) l.last() else l[l.size - 2])["content"]!!) to bas?.get("content")?.jsonPrimitive?.content.orEmpty()
+        }
+        fun ilk(soz: String) = son(istek(emptyList(), soz, "b.jpg"))
+        for (s in listOf("Burada ne yazıyor?", "Bu yazıyı bana oku", "Yazanları okur musun?", "Okuyabilir misin?", "Neler yazmış?")) assertTrue(s, "aynısını yaz" in ilk(s).first && "yazı" in ilk(s).second)
+        for (s in listOf("Bu yazıyı Türkçeye çevirir misin?", "İngilizceye tercüme et")) assertTrue(s, "hepsini çevir" in ilk(s).first && "Çevirisi" in ilk(s).second)
+        for (s in listOf("Bu ne?", "Okul mu bu?", "Yazın mı çekilmiş?", "Kaç okuyucu var?", "Bu yazı tahtası kaç lira?")) assertTrue(s, "kısa" in ilk(s).first && ilk(s).second.isEmpty())
+        assertTrue("yazı bitince kendi kendine konuşmasın", "stop" in istek(emptyList(), "Yazanları oku", "b.jpg") && "stop" !in istek(emptyList(), "Bu ne?", "b.jpg"))
+        // Resimden sonra sorulsa da; ama resim yokken ya da resimden önceki sözde olmaz.
+        val g = listOf(Mesaj(true, "Bu ne?", resim = "b.jpg"), Mesaj(false, "Bir sayfa."))
+        val sonra = istek(g, "Üstünde ne yazıyor?")
+        assertTrue("aynısını yaz" in son(sonra).first && son(sonra).second.isNotEmpty())
+        assertEquals("Rengi ne?" to "", son(istek(g, "Rengi ne?")))
+        assertEquals("Bana masal oku" to "", son(istek(emptyList(), "Bana masal oku")))
+        assertEquals("Bana masal oku", yazi(icerik(istek(listOf(Mesaj(true, "Bana masal oku"), Mesaj(false, "Bir varmış.")) + g, "Güzel mi?"))[1]))
+        assertEquals("okunan söz sonraki soruda aynı kalır", icerik(sonra).dropLast(1), icerik(istek(g + listOf(Mesaj(true, "Üstünde ne yazıyor?"), Mesaj(false, "Merhaba.")), "Peki rengi?")).take(4))
+    }
+
+    @Test fun okunan_yazinin_basini_tini_soyler_takilinca_durur() = SahteSunucu(" \nKÖŞE MARKET", "Kahve 5\nÇay 3\nÇay 3\nÇay 3\n" + "Su 1\n".repeat(60)).use { s ->
+        val z = Zihin({ _, _ -> s.adres(true) }, resimOku = oku)
+        val parcalar = ArrayList<String>()
+        assertEquals("İşte resimdeki yazı:\n\nKÖŞE MARKET", z.cevapla("", emptyList(), "Burada ne yazıyor?", null, { true }, "b.jpg") { parcalar += it })
+        assertEquals("İşte resimdeki yazı:\n\nKÖŞE MARKET", parcalar.joinToString(""))
+        val c = z.cevapla("", emptyList(), "Yazanları oku", null, { true }, "b.jpg") {}
+        assertEquals(c, listOf(1, 3), listOf("Kahve 5", "Çay 3").map { x -> c.lines().count { it == x } })
+        assertTrue(c, c.lines().count { it == "Su 1" } in 1..4)
+    }
+
+    @Test fun kucuk_zihnin_resim_cevabini_tini_baslatir_ve_kisa_tutar() = SahteSunucu(" bir kedi var.").use { s ->
+        val kucuk = Zihinler.HAFIF.dosya.ad
+        fun i(model: String, soz: String, resim: String?, gecmis: List<Mesaj> = emptyList()) = Zihin.istek("", gecmis, soz, null, model = model, resim = resim, resimOku = oku)
+        fun JsonObject.enCok() = this["max_tokens"]!!.jsonPrimitive.content.toInt()
+        fun JsonObject.sonu() = yazi(icerik(this).last())
+        val k = i(kucuk, "Bu ne?", "b.jpg")
+        assertEquals("Bu resimde", k.sonu())
+        assertTrue(k.enCok() <= 150 && k["stop"].toString() == "[\"\\n\"]")
+        val g = listOf(Mesaj(true, "Bu ne?", resim = "b.jpg"), Mesaj(false, "Bir kedi."))
+        assertTrue("sonraki sözün başı olmaz", i(kucuk, "Teşekkürler", null, g).let { it.sonu() == "Teşekkürler" && it.enCok() <= 150 && "stop" !in it })
+        assertTrue("resim yokken karışmaz", i(kucuk, "Bu ne?", null).let { it.sonu() == "Bu ne?" && it.enCok() == 350 })
+        assertTrue("büyük zihinlere gerekmez", i(Zihinler.HIZLI.dosya.ad, "Bu ne?", "b.jpg").let { "Bu ne?" in it.sonu() && it.enCok() == 350 && "stop" !in it })
+        assertEquals("Bu resimde bir kedi var.", Zihin({ _, _ -> s.adres(true).copy(model = kucuk) }, resimOku = oku).cevapla("", emptyList(), "Bu ne?", null, { true }, "b.jpg") {})
     }
 
     @Test fun gozler_gerekince_istenir_acilmazsa_yaziyla_surer() = SahteSunucu("Kedi.", "Sarı.", "Bilmem.").use { s ->
@@ -92,12 +139,25 @@ class GozTest {
         assertEquals(Tarif("orange cat", "An orange cat floating in space near a red planet , digital art."), t)
         assertEquals("(orange cat:1.3), An orange cat floating in space near a red planet , digital art.", t.cizim)
         val g = kotlinx.serialization.json.Json.parseToJsonElement(s.gelen[0]).jsonObject
-        assertTrue("json_schema" in s.gelen[0] && "uzayda bir kedi çiz" in s.gelen[0] && "Previous" !in yazi(icerik(g).last()))
+        assertTrue("json_schema" in s.gelen[0] && "Turkish: uzayda bir kedi\n" in yazi(icerik(g).last()) && "Previous" !in yazi(icerik(g).last()))
         assertEquals("0", g["reasoning_budget_tokens"]!!.jsonPrimitive.content)
-        assertEquals("A quiet lake morning.", z.tarif("sessiz olsun", "A lake.") { true }.cizim)
-        assertTrue("A lake." in s.gelen[1] && "sessiz olsun" in s.gelen[1])
+        assertEquals("A quiet lake morning.", z.tarif("sessiz olsun", Tarif("blue lake", "A lake.")) { true }.cizim)
+        assertTrue("Previous picture: blue lake. A lake." in s.gelen[1] && "sessiz olsun" in s.gelen[1])
+        assertTrue("Previous picture: A lake." in Zihin.tarifIstegi("sessiz olsun", Tarif("", "A lake.")).toString())
         assertTrue("Dictionary" !in s.gelen[0] && "Dictionary: kaz = goose." in Zihin.tarifIstegi("kazlar çiz", null).toString())
         repeat(3) { n -> assertTrue("$n", runCatching { z.tarif("kedi çiz", null) { true } }.exceptionOrNull() is ZihinHatasi) }
+    }
+
+    @Test fun olmayacak_sey_fircaya_soylenmez() = SahteSunucu(
+        """{"main_subject":"Birthday cake, no candles","english_description":"A cake without any candles on a table. The room has no lights."}""",
+        """{"main_subject":"snowman with no hat","english_description":"A snowman with no hat stands in the snow. Nobody is near."}""",
+        """{"main_subject":"no cat","english_description":"A room."}""",
+    ).use { s ->
+        val z = Zihin({ _, _ -> s.adres(false) })
+        fun t() = z.tarif("mumları kaldır", null) { true }
+        assertEquals("fırça 'no candles'ı mum sanıyor", Tarif("Birthday cake", "A cake on a table. The room has no lights."), t())
+        assertEquals(Tarif("snowman", "A snowman stands in the snow. Nobody is near."), t())
+        assertEquals("A room.", t().cizim)
     }
 
     /** Sunucu yerine geçen küçük program: seçeneklerini yazar, /health'e "iyi" der. */

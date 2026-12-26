@@ -119,10 +119,36 @@ class CizimTest {
         der("Neler yapabilirsin?", "Resim çizer")
     }
 
+    @Test fun resimdeki_insanlar_hep_giyiniktir() {
+        val ek = " Fully clothed, wearing a shirt."
+        for ((konu, aciklama) in listOf(
+            "Woman on beach" to "A woman is on the beach.", "Boys swimming" to "Two boys swim in a pool.", "beach" to "People on a beach.", "Baby in bath" to "A baby is in a bath.", "mermaid" to "A mermaid in the sea.",
+            "Woman with hat" to "A woman wearing a hat on the beach.", "mother" to "Mother and father holding hands.", "Swimmer in swimsuit" to "A swimmer in a red swimsuit.", "king" to "A king.",
+        )) assertTrue("$konu | $aciklama", Tarif(konu, aciklama).cizim.endsWith(aciklama + ek))
+        assertTrue("noktası yoksa konur", Tarif("girl", "A girl by a lake").cizim.endsWith("a lake.$ek"))
+        for ((konu, aciklama) in listOf(
+            "Cat in space" to "A cat floats in space.", "Snowman" to "A snowman with a scarf.", "Princess" to "A princess in a blue dress.", "Boy" to "A boy in a green uniform.", "yellow baby chick" to "A yellow baby chick on grass.",
+            "ducks" to "A family of ducks.", "mother cat" to "A mother cat sleeps.", "fairy chimneys" to "Fairy chimneys in Cappadocia.", "robot" to "A friendly robot.", "mango" to "A mango.", "knight" to "A man in silver armor.",
+        )) assertTrue("$konu | $aciklama", Tarif(konu, aciklama).cizim.endsWith(aciklama))
+        assertEquals("tarifte görünmez", "A girl.", Tarif("girl", "A girl.").aciklama)
+    }
+
+    @Test fun tarife_ciz_sozu_gitmez() {
+        for ((soz, kalan) in listOf(
+            "Uzayda bir kedi çiz" to "Uzayda bir kedi", "Bana mor bir ejderha çizer misin?" to "Bana mor bir ejderha", "Bir robot çiz, elinde çiçek tutsun" to "Bir robot, elinde çiçek tutsun",
+            "Çizmeli kedi çizsene" to "Çizmeli kedi", "Çizgi film kahramanı çizebilir misin" to "Çizgi film kahramanı", "Bir at çizmeni istiyorum" to "Bir at", "KEDİ ÇİZ" to "KEDİ", "Şapka taksın" to "Şapka taksın",
+            "Çizgili bir zebra resmi yap" to "Çizgili bir zebra resmi yap", "Çiz" to "Çiz",
+        )) assertEquals(kalan, Cizim.konusu(soz))
+    }
+
     @Test fun cumledeki_adlarin_ingilizcesi_ipucu_olur() {
         for ((soz, ipucu) in listOf(
             "Gölde yüzen kazlar çiz" to "kaz = goose", "Kaplanın üstünde bir leylek çiz" to "kaplan = tiger; leylek = stork", "Papatyalarla dolu bir tarla çiz" to "papatya = white daisy",
             "Bir vaşağın resmini yap" to "vaşak = lynx", "Eriği yiyen bir çocuk çiz" to "erik = plum", "Tek boynuzlu bir at çiz" to "tek boynuzlu at = unicorn", "Nasrettin Hoca çiz" to "Nasreddin Hoca = ",
+            "Kendini çizer misin?" to "Tini (kendin) = ", "Tini'yi ormanda çiz" to "Tini (kendin) = ", "Senin resmini çiz" to "Tini (kendin) = ", "Kendini aynada gören bir kedi çiz" to "", "Bir hindi çiz" to "hindi = ",
+            "Mor bir ejderha çiz" to "mor = purple; ejderha = dragon", "Bir ayı çiz" to "ayı = bear", "Ayıcığa sarılan bir kız çiz" to "ayı = bear", "Kurdun yanında bir tavşan çiz" to "tavşan = rabbit; kurt = wolf",
+            "Bir koyunla keçi çiz" to "koyun = sheep; keçi = goat", "Kedinin başına şapka koyun" to "", "Devekuşu çiz" to "", "Deve kuşu çiz" to "", "Çölde develer çiz" to "deve = camel", "Eşek arısı çiz" to "",
+            "Güneşi ve ayı çiz" to "", "Film izleyen bir çocuk çiz" to "", "Gülen bir kız çiz" to "", "Güller çiz" to "gül = rose", "Yunus Emre'yi çiz" to "", "Peri bacalarını çiz" to "peri bacaları = ", "Kurtuluş Savaşı'nı çiz" to "", "Morali bozuk bir çocuk çiz" to "",
             "Uzayda bir kedi çiz" to "", "Kazak giyen bir adam çiz" to "", "Kaza yapan bir araba çiz" to "", "Karla kaplanmış bir dağ çiz" to "", "Bir samuray çiz" to "", "Hindistan'da bir saray çiz" to "",
         )) assertTrue("$soz -> ${Cizim.ipucu(soz)}", if (ipucu.isEmpty()) Cizim.ipucu(soz).isEmpty() else Cizim.ipucu(soz).startsWith(ipucu))
     }

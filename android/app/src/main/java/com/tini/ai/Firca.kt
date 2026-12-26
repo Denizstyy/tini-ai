@@ -58,8 +58,8 @@ class Firca(
             }
             return true
         } finally {
-            p.destroyForcibly()
-            p.waitFor(1, TimeUnit.SECONDS)
+            // Bitmiş programı "öldürmek" yazdığının okunmamış kalanını da atar.
+            if (p.isAlive) { p.destroyForcibly(); p.waitFor(1, TimeUnit.SECONDS) }
             okuyan?.join(1_000) // Döndükten sonra aşama bildirilmesin.
             gunluk.delete()
             if (!oldu) cikis.delete()
@@ -106,7 +106,7 @@ class TelefonRessami(
         val yeniden = onceki != null && Cizim.yenidenMi(istek)
         val tarif = if (yeniden) onceki.tarif else {
             asama("Ne çizeceğimi düşünüyorum…")
-            zihin.tarif(istek, eski, aktif)
+            zihin.tarif(istek, eski?.let { onceki?.tarif ?: Tarif("", it) }, aktif)
         }
         if (!aktif()) return null
         if (Cizim.uygunsuz("${tarif.konu} ${tarif.aciklama}")) throw ZihinHatasi("Bunu çizemem. Başka bir şey iste, onu çizeyim.")

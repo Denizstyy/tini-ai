@@ -57,7 +57,7 @@ enum class Zihinler(val ad: String, val aciklama: String, val dosya: ModelDosyas
         ),
     ),
     HAFIF(
-        "Hafif", "Belleği az telefonlar için. En küçüğü bu ama Türkçesi zayıf.",
+        "Hafif", "Belleği az telefonlar için. En küçüğü bu ama Türkçesi zayıf, resimlerden de az anlar.",
         ModelDosyasi(
             "Qwen3.5-2B-Q4_K_M.gguf",
             "$HF/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf",

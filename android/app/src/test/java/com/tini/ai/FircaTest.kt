@@ -114,7 +114,7 @@ echo "${'$'}tarif|${'$'}1|${'$'}3|${'$'}4" > "${'$'}2"
             val ilk = r.ciz("kedi çiz", null, { true }) {}!!
             val sapka = r.ciz("şapka taksın", ilk.tarif, { true }) {}!!
             assertEquals("aynı tohum: yalnız istenen değişir", cizilen(ilk)[2], cizilen(sapka)[2])
-            assertTrue("A cat." in s.gelen[1])
+            assertTrue("konu da söylenir", "Previous picture: cat. A cat." in s.gelen[1])
             val tekrar = r.ciz("beğenmedim, yeniden çiz", sapka.tarif, { true }) {}!!
             assertEquals("tarif aynı, zihne yeniden sorulmaz", cizilen(sapka)[0], cizilen(tekrar)[0])
             assertEquals(sapka.tarif, tekrar.tarif)
@@ -124,6 +124,7 @@ echo "${'$'}tarif|${'$'}1|${'$'}3|${'$'}4" > "${'$'}2"
             // Uygulama yeniden açılmış gibi: eskisini hatırlamaz, zihne sorar.
             r.ciz("yeniden çiz ama mavi olsun", "A cat.", { true }) {}
             assertEquals(4, s.gelen.size)
+            assertTrue("Previous picture: A cat." in s.gelen[3])
         }
 
     @Test fun bellek_azsa_cizmeden_once_zihin_kapanir() = SahteSunucu(tarif("cat", "A cat.")).use { s ->

@@ -36,6 +36,10 @@ object Cizim {
         return if (Regex("\\w{2}").containsMatchIn(konu)) Istek.KONULU else if (Regex("\\bduvar kagidi\\b").containsMatchIn(t)) null else Istek.KONUSUZ
     }
 
+    /** Sözden "çiz" çıkarılır, ne çizileceği kalır; yoksa zihin resmin içine bir de "çizim" koyuyor. */
+    fun konusu(soz: String): String = CIZ_SOZU.replace(soz, "").trim(' ', ',', '.', '!', '?').ifEmpty { soz }
+    private val CIZ_SOZU = Regex(" ?(?<!\\p{L})[çÇ][iİ]z(?:sene|sen|elim|in|iver|er m[iİ]s\\p{L}+|ebilir m[iİ]s\\p{L}+|men\\p{L}* ist\\p{L}+)?(?!\\p{L})", RegexOption.IGNORE_CASE)
+
     // --- çizilen resimden hemen sonra ---
     private const val YAPSIN = "olsun|taksin|giysin|tutsun|dursun|otursun|baksin|gulsun|gulumsesin|ucsun|binsin|uyusun|kossun|ziplasin|yuzsun|yesin|icsin|yatsin|oynasin|sarilsin|aglasin|kalksin|insin|ciksin|gitsin|gelsin|tasisin|surusun|" +
         "okusun|yurusun|parlasin|yagsin|batsin|dogsun|essin|yansin|acsin|kaplasin|dans etsin"
@@ -82,10 +86,16 @@ object Cizim {
 
     private const val EK = "(?:l[ae]r\\w*|y?[iu]|s[iu]\\w{0,2}|n?[iu]n|[dt][ae]n?|y?l[ae]|l[iu]|[iu]m\\w{0,2})?"
     private val SOZLUK = listOf(
+        "kendin(?:i|in) (?:bir )?(?:resmini )?ciz\\w*|senin (?:bir )?resmini|tini (?:yi|nin)" to "Tini (kendin) = a cute small purple creature with big pointed ears",
+        // En küçük zihin bunları da bilmiyor: "ejderha" için tavşan, "penguen" için kuş diyordu.
+        "mor" to "mor = purple", "ejder(?:ha)?(?:lar\\w*|ler\\w*|si|nin|yi|in|i)?" to "ejderha = dragon", "tavsan\\w*" to "tavşan = rabbit", "tilki\\w*" to "tilki = fox", "kur[td](?:lar\\w*|un?)?" to "kurt = wolf", "bir (?:\\w+ ){0,2}ayi|ayi(?:lar|ci[kg])\\w*|ayiyi" to "ayı = bear",
+        "fil(?:ler\\w*|in?)?" to "fil = elephant", "zurafa\\w*" to "zürafa = giraffe", "deve(?:ler\\w*|nin|yi)?(?! ?kus)" to "deve = camel", "koyun(?:lar\\w*|u|la)?(?! *$)" to "koyun = sheep", "keci(?:ler\\w*|nin|yi)?" to "keçi = goat", "ese[kg]\\w*(?! ari)" to "eşek = donkey",
+        "horoz\\w*" to "horoz = rooster", "civciv\\w*" to "civciv = yellow baby chick", "sinca[pb]\\w*" to "sincap = squirrel", "kartal\\w*" to "kartal = eagle", "penguen\\w*" to "penguen = penguin", "yunus(?:lar\\w*|un?)?(?! emre)" to "yunus = dolphin", "ahtapot\\w*" to "ahtapot = octopus",
+        "ugur boce\\w*" to "uğur böceği = ladybug", "salyangoz\\w*" to "salyangoz = snail", "gul(?:ler\\w*|un?)?" to "gül = rose", "peri(?:ler\\w*|nin|yi)?(?! baca)" to "peri = fairy", "cadi(?:lar\\w*|nin|yi)?" to "cadı = witch",
         "kaplan$EK" to "kaplan = tiger", "tek boynuz\\w*" to "tek boynuzlu at = unicorn", "nergis\\w*" to "nergis = daffodil", "kava[kg]$EK" to "kavak = poplar tree", "ayva$EK" to "ayva = quince",
         "kaz(?:lar\\w*|in|la|li)?" to "kaz = goose", "papatya\\w*" to "papatya = white daisy", "menekse\\w*" to "menekşe = violet flower", "gelinci[kg]\\w*" to "gelincik = red poppy", "cinar\\w*" to "çınar = plane tree",
         "eri[kg]$EK" to "erik = plum", "semaver\\w*" to "semaver = samovar", "korkulu[kg]\\w*" to "korkuluk = scarecrow", "deniz ana\\w*" to "deniz anası = jellyfish", "sirtlan\\w*" to "sırtlan = hyena",
-        "porsu[kg]\\w*" to "porsuk = badger", "samur$EK" to "samur = sable", "hindi$EK" to "hindi = turkey, a farm bird", "agackakan\\w*" to "ağaçkakan = woodpecker", "donme dola[pb]\\w*" to "dönme dolap = ferris wheel",
+        "porsu[kg]\\w*" to "porsuk = badger", "samur$EK" to "samur = sable", "hindi$EK" to "hindi = wild turkey with a fanned tail", "agackakan\\w*" to "ağaçkakan = woodpecker", "donme dola[pb]\\w*" to "dönme dolap = ferris wheel",
         "deniz ?at[il]\\w*" to "denizatı = seahorse", "istakoz\\w*" to "ıstakoz = lobster", "su aygir\\w*" to "su aygırı = hippopotamus", "vasa[kg]\\w*" to "vaşak = lynx", "kunduz\\w*" to "kunduz = beaver", "leyle[kg]\\w*" to "leylek = stork",
         "hamsi$EK" to "hamsi = anchovy fish", "lufer\\w*" to "lüfer = bluefish", "peygamber ?deve\\w*" to "peygamber devesi = praying mantis", "ney" to "ney = reed flute", "fayton\\w*" to "fayton = horse carriage",
         "yakamoz\\w*" to "yakamoz = sea sparkling with moonlight", "semazen\\w*" to "semazen = whirling dervish in a white robe", "peri baca\\w*" to "peri bacaları = fairy chimneys, tall cone rocks of Cappadocia",
