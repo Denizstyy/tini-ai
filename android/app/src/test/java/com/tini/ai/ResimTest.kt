@@ -149,6 +149,16 @@ class ResimTest {
         assertTrue(app.contentResolver.openInputStream(u)!!.use { it.readBytes() }.contentEquals(y.readBytes()))
     }
 
+    @Test fun bozuk_sohbet_dosyasi_silinmez_ayrilir() {
+        val f = File(app.cacheDir, "bozuk.json").apply { writeText("[{\"ben\":true,") }
+        val d = SohbetDosyasi(f)
+        assertEquals(emptyList<Mesaj>(), d.oku())
+        d.yaz(listOf(Mesaj(true, "Merhaba")))
+        assertEquals("Merhaba", d.oku().single().metin)
+        assertEquals("[{\"ben\":true,", File(f.path + ".bozuk").readText())
+        assertEquals(emptyList<Mesaj>(), SohbetDosyasi(File(app.cacheDir, "yok.json")).oku())
+    }
+
     @Test fun sohbet_dosyasi_resmi_ve_tarifi_saklar() {
         val f = File(app.cacheDir, "sohbet-deneme.json")
         f.writeText("""[{"ben":true,"metin":"Selam"}]""") // 1.1'in yazdığı

@@ -246,7 +246,10 @@ class SesDolabi(private val app: Context, private val modeller: ModelDeposu, pri
 
 internal fun yazDosya(f: File, metin: String) = try {
     val gecici = File(f.path + ".yeni")
-    gecici.writeText(metin)
+    gecici.outputStream().use {
+        it.write(metin.toByteArray())
+        it.fd.sync() // Telefon o an kapanırsa dosya boş kalmasın.
+    }
     gecici.renameTo(f)
     Unit
 } catch (e: IOException) {
@@ -254,23 +257,30 @@ internal fun yazDosya(f: File, metin: String) = try {
     Unit
 }
 
+/** [f]yi okur; yoksa null. Bozuksa üstüne yazılıp büsbütün gitmesin diye yanına ".bozuk" adıyla ayırır. */
+private fun <T> okuDosya(f: File, coz: (String) -> T): T? = try {
+    if (f.isFile) coz(f.readText()) else null
+} catch (e: Exception) {
+    android.util.Log.w("Tini", "${f.name} okunamadı", e)
+    if (e !is IOException) f.renameTo(File(f.path + ".bozuk"))
+    null
+}
+
 class NotDosyasi(private val f: File) : Notlar {
-    override fun oku(): List<String> = try { Json.parseToJsonElement(f.readText()).jsonArray.map { it.jsonPrimitive.content } } catch (e: Exception) { emptyList() }
+    override fun oku(): List<String> = okuDosya(f) { m -> Json.parseToJsonElement(m).jsonArray.map { it.jsonPrimitive.content } }.orEmpty()
     @Synchronized
     override fun yaz(notlar: List<String>) = yazDosya(f, JsonArray(notlar.map { JsonPrimitive(it) }).toString())
 }
 
 class SohbetDosyasi(private val f: File) : Defter {
-    override fun oku(): List<Mesaj> = try {
-        Json.parseToJsonElement(f.readText()).jsonArray.map { it.jsonObject }.map { o ->
+    override fun oku(): List<Mesaj> = okuDosya(f) { m ->
+        Json.parseToJsonElement(m).jsonArray.map { it.jsonObject }.map { o ->
             Mesaj(
                 o["ben"]!!.jsonPrimitive.booleanOrNull == true, o["metin"]!!.jsonPrimitive.content,
                 resim = o["resim"]?.jsonPrimitive?.contentOrNull, tarif = o["tarif"]?.jsonPrimitive?.contentOrNull,
             )
         }
-    } catch (e: Exception) {
-        emptyList()
-    }
+    }.orEmpty()
 
     @Synchronized
     override fun yaz(mesajlar: List<Mesaj>) =
