@@ -13,9 +13,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -45,10 +47,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -110,6 +114,12 @@ class MaskotServisi : Service() {
                 balon.metin = d.balon
                 yerlestir()
                 bildirimYenile()
+            }
+        }
+        kapsam.launch {
+            app.sohbet.durum.map { it.resim }.distinctUntilChanged().collectLatest { ad ->
+                balon.resim = ad?.let { withContext(Dispatchers.IO) { app.resimler.ac(it) } }
+                yerlestir()
             }
         }
         kapsam.launch {
@@ -340,7 +350,12 @@ class MaskotServisi : Service() {
             true
         }
         maskot.setOnClickListener { konus() }
-        balon.setOnClickListener { tini.sohbet.dur() }
+        balon.setOnClickListener {
+            val s = tini.sohbet
+            // Resme ya da "fırçamı indir" sözüne dokunan sohbeti görmek ister.
+            if (s.durum.value.resim != null || !s.mesgul && s.bekleyenCizim.value != null) ekranAc("sohbet")
+            s.dur()
+        }
     }
 
     // --- menü ---
@@ -485,6 +500,19 @@ class BalonGorunumu(c: Context) : View(c) {
             field = v
             contentDescription = v
         }
+    /** Yazının altında durur. */
+    var resim: Bitmap? = null
+        set(v) {
+            field = v
+            invalidate()
+        }
+    private val resimBoyasi = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    /** Resmin balondaki yeri: en çok 176 dp'lik kareye sığar. */
+    private fun resimYeri(r: Bitmap, sol: Float, ust: Float): RectF {
+        val o = 176 * d / maxOf(r.width, r.height)
+        return RectF(sol, ust, sol + r.width * o, ust + r.height * o)
+    }
 
     /** Balonun boyu (en, boy). */
     fun olc(enCok: Int): Pair<Int, Int> {
@@ -497,7 +525,8 @@ class BalonGorunumu(c: Context) : View(c) {
             olculenEn = enCok
         }
         val y = duzen!!
-        return (y.width + 32 * d).toInt() to (y.height + 34 * d).toInt()
+        val r = resim?.let { resimYeri(it, 0f, 8 * d) }
+        return (maxOf(y.width.toFloat(), r?.width() ?: 0f) + 32 * d).toInt() to (y.height + (r?.bottom ?: 0f) + 34 * d).toInt()
     }
 
     override fun onDraw(t: Canvas) {
@@ -522,6 +551,7 @@ class BalonGorunumu(c: Context) : View(c) {
         t.save()
         t.translate(16 * d, 11 * d)
         y.draw(t)
+        resim?.let { t.drawBitmap(it, null, resimYeri(it, 0f, y.height + 8 * d), resimBoyasi) }
         t.restore()
     }
 

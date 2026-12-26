@@ -140,6 +140,8 @@ open class Paket(
     protected fun indiMi(d: ModelDosyasi) = yol(d).let { it.isFile && it.length() == d.boy }
     fun gerekenler(): List<ModelDosyasi> = gerek()
     fun eksikler() = gerekenler().filterNot(::indiMi)
+    /** Paketin tamamı, bayt. */
+    val boy: Long get() = gerekenler().sumOf { it.boy }
     /** İnecek bayt. */
     val inecek: Long get() = eksikler().sumOf { it.boy }
 

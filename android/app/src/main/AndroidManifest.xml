@@ -68,6 +68,12 @@
                 <action android:name="android.intent.action.VOICE_COMMAND" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- Başka uygulamada "Paylaş" denip Tini seçilince resim yazı alanına düşer -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
         </activity>
 

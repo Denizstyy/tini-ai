@@ -85,13 +85,31 @@ class MaskotCizimi(svg: InputStream) {
                 tuval.drawRect((q.x + dx).toFloat(), (q.y + dy).toFloat(), (q.x + dx + q.en).toFloat(), (q.y + dy + 1).toFloat(), boya)
             }
         }
+        if (o.hal == Hal.CIZ) firca(tuval, k)
         tuval.restore()
+    }
+
+    /** Çizerken boştaki elinde bir fırça olur; ucu renkten renge geçer, boyası havada kalır. */
+    private fun firca(t: Canvas, k: Int) {
+        fun kutu(x: Int, y: Int, en: Int, boy: Int, renk: Int) {
+            boya.color = renk
+            t.drawRect(x.toFloat(), y.toFloat(), (x + en).toFloat(), (y + boy).toFloat(), boya)
+        }
+        val renk = k / 24
+        val y = 35 + intArrayOf(0, 1, 2, 1)[k / 4 % 4]
+        kutu(5, y + 1, 5, 6, KOYU); kutu(6, y, 3, 14, KOYU)
+        kutu(6, y + 2, 3, 3, BOYA[renk % BOYA.size]); kutu(7, y + 1, 1, 1, BOYA[renk % BOYA.size])
+        kutu(6, y + 5, 3, 1, 0xFFFFE7A3.toInt())
+        kutu(7, y + 6, 1, 7, 0xFFC87A24.toInt())
+        for ((i, yer) in listOf(2 to 36, 1 to 41, 2 to 46).withIndex()) if (k / 8 % 4 > i) kutu(yer.first, yer.second, 2, 2, BOYA[(renk + i + 1) % BOYA.size])
     }
 
     companion object {
         const val EN = 48
         const val BOY = 56
         const val UST = 4
+        private const val KOYU = 0xFF24123D.toInt()
+        private val BOYA = intArrayOf(0xFFE8673A.toInt(), 0xFFF5B342.toInt(), 0xFFE8766D.toInt(), 0xFFB58AE8.toInt())
         private val YOL = Regex("M(\\d+) (\\d+)h(\\d+)")
 
         @Volatile private var tek: MaskotCizimi? = null

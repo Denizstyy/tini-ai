@@ -54,8 +54,18 @@ class TiniApp : Application() {
     val taslak = MutableStateFlow<String?>(null)
     private val resimKilidi = Any()
 
-    /** Seçilen, çekilen ya da paylaşılan resmi yazı alanına ekler. Biraz sürer: ekranı tutan iş parçacığında çağrılmaz. */
-    fun resimEkle(adres: Uri) = synchronized(resimKilidi) { taslak.value = resimler.ekle(adres) }
+    /** Seçilen, çekilen ya da paylaşılan resmi arka planda yazı alanına ekler. */
+    fun resimAl(adres: Uri) {
+        kapsam.launch(Dispatchers.IO) {
+            try { synchronized(resimKilidi) { taslak.value = resimler.ekle(adres) } } catch (e: ResimHatasi) { sohbet.bildir(e.message.orEmpty()) }
+        }
+    }
+
+    /** Eklenen resimden vazgeçildi. */
+    fun resmiKaldir() {
+        taslak.value = null
+        resimleriTemizle()
+    }
 
     /** Ne sohbette ne yazı alanında olan resimleri siler. */
     private fun resimleriTemizle() {

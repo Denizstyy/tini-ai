@@ -3,12 +3,8 @@ package com.tini.ai
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.os.Looper
 import android.view.View
 import androidx.test.core.app.ActivityScenario
-import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,35 +15,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSettings
 import java.io.File
-import java.time.Duration
 
-/** Gerçek ekranları açar, çökme arar ve görüntülerini build/ekranlar'a yazar. */
+/** Gerçek ekranları açar ve çökme arar. */
 @RunWith(RobolectricTestRunner::class)
-class EkranTest {
-    private val app get() = ApplicationProvider.getApplicationContext<TiniApp>()
-
-    private fun bekle(n: Int = 20) = repeat(n) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); Thread.sleep(10) }
-
-    private fun cek(v: View, ad: String, en: Int = 1080, boy: Int = 2340) {
-        v.measure(View.MeasureSpec.makeMeasureSpec(en, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(boy, View.MeasureSpec.EXACTLY))
-        v.layout(0, 0, en, boy)
-        bekle(4)
-        val b = Bitmap.createBitmap(en, boy, Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(b))
-        File(File("build/ekranlar").apply { mkdirs() }, "$ad.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-
-    /** Dosya inmiş gibi yapar: boyu doğru, içi boş. */
-    private fun inmis(vararg dosyalar: ModelDosyasi) = dosyalar.forEach { d ->
-        java.io.RandomAccessFile(app.modeller.yol(d).apply { parentFile!!.mkdirs() }, "rw").use { it.setLength(d.boy) }
-    }
-
-    private fun modeller() {
-        inmis(*app.modeller.gerekenler().toTypedArray())
-        app.modeller.basla()
-        assertEquals(ModelHali.Hazir, app.modeller.hal.value)
-    }
-
+class EkranTest : EkranDenemesi() {
     private fun ekran(ad: String, nere: String? = null, hazirla: () -> Unit = {}) {
         hazirla()
         ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java).putExtra("nere", nere)).use { s ->

@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class AnaEkran : ComponentActivity() {
@@ -67,7 +68,16 @@ class AnaEkran : ComponentActivity() {
     }
 
     private fun nereye(i: Intent) {
-        istenen = if (i.action == Intent.ACTION_ASSIST || i.action == Intent.ACTION_VOICE_COMMAND) "konus" else i.getStringExtra("nere")
+        // Son uygulamalardan dönülünce eski istek yeniden gelir; o iş çoktan yapıldı.
+        if (i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        istenen = when (i.action) {
+            Intent.ACTION_ASSIST, Intent.ACTION_VOICE_COMMAND -> "konus"
+            Intent.ACTION_SEND -> {
+                IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.let(tini::resimAl)
+                "sohbet"
+            }
+            else -> i.getStringExtra("nere")
+        }
     }
 
     override fun onResume() {
