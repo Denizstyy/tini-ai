@@ -224,7 +224,13 @@ class Sohbet(
         // Resimle gelen söz resme söylenmiştir: "feneri aç" yazan bir tabela fener açtırmasın.
         val el = if (resim != null) null else eller.yap(soz, resme = Zihin.bakilan(gecmis, null) != null) { goster(aktif, Durum(Hal.DUSUN, "$it…")) }
         if (!aktif()) return Sonrasi(bitir = true)
-        if (el is ElSonucu.Ciz) return cizdir(el, sesli, aktif)
+        if (el is ElSonucu.Ciz) {
+            // "Feneri aç ve kedi çiz": fener yandı bile; çizmek dakikalar sürebildiğinden önce o söylenir.
+            el.once?.let { soyle(Mesaj(false, it.metin), sesli, aktif) }
+            if (!aktif()) return Sonrasi(bitir = true)
+            val s = cizdir(el.copy(once = null), sesli, aktif)
+            return Sonrasi(s.bitir || el.once?.bitir == true, s.kalan)
+        }
         if (el is ElSonucu.Cevap) {
             soyle(Mesaj(false, el.metin), sesli, aktif)
             return Sonrasi(el.bitir)

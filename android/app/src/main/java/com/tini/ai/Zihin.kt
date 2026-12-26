@@ -88,9 +88,11 @@ class Zihin(
         // Fırça "olmasın"dan anlamaz: "no candles" görünce mum çiziyor.
         val konu = al("main_subject", 80).replace(Regex("(?:^|,? )(?:with no|without|no) .*", RegexOption.IGNORE_CASE), "")
         val aciklama = al("english_description", 400).replace(Regex(",? (?:with no|without)(?: any)? \\w+", RegexOption.IGNORE_CASE), "")
-        return Tarif(konu, aciklama).also {
-            if (it.aciklama.isEmpty() && aktif()) throw ZihinHatasi("Ne çizeceğimi anlayamadım. Başka türlü söyler misin?")
+        if (aciklama.isEmpty()) {
+            if (aktif()) throw ZihinHatasi("Ne çizeceğimi anlayamadım. Başka türlü söyler misin?")
+            return Tarif(konu, aciklama)
         }
+        return Tarif(konu, aciklama).let { if (eski == null) it else Cizim.konuyuKoru(soz, eski, it) }
     }
 
     /**

@@ -65,8 +65,8 @@ sealed interface ElSonucu {
     ) : ElSonucu
     /** Model cevaplasın; [bilgi] internetten bulunanlar. */
     data class Bilgi(val bilgi: String) : ElSonucu
-    /** Resim çizilecek; [eski]: değiştirilecek resmin tarifi. */
-    data class Ciz(val istek: String, val eski: String?) : ElSonucu
+    /** Resim çizilecek; [eski]: değiştirilecek resmin tarifi, [once]: aynı sözde istenip yapılmış öbür işlerin cevabı. */
+    data class Ciz(val istek: String, val eski: String?, val once: Cevap? = null) : ElSonucu
 }
 
 /**
@@ -108,7 +108,51 @@ class Eller(
             if (Regex("(yok |hayir )?(bosver\\w*|vazgec\\w*|hayir|iptal( et)?|neyse|gerek yok|istemiyorum|istemem)").matches(t)) return cevap("Tamam, vazgeçtim.")
             if (b.serbest || !KOMUT.containsMatchIn(t)) b.cevap(soz, t)?.let { return it }
         }
-        return ikisiBirden(soz, t, resme, anlat) ?: tek(soz, t, resme, anlat)
+        return yapVeCiz(soz, resme, anlat) ?: ikisiBirden(soz, t, resme, anlat) ?: tek(soz, t, resme, anlat)
+    }
+
+    /**
+     * "Feneri aç ve bir kedi çiz": işleri yapar, sözün kalanını çizdirir. Kalan bölünmez: "iki kedi ve bir köpek çiz" tek resimdir.
+     * Telefonda yapılacak bir iş olduğu belli olmayan parça da resme aittir: "bir ev çiz, bacasını kırmızı yap".
+     */
+    private fun yapVeCiz(soz: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? {
+        if (Regex("^(not|unutma|aklinda|sunu|bunu yaz)\\b").containsMatchIn(hazirla(soz))) return null
+        // "Açıp koşan bir adam": ikisini de yapan resimdeki adamdır.
+        val duz = ULAC.replace(soz) { m -> if (ORTAC.containsMatchIn(hazirla(soz.substring(m.range.last + 1)))) m.value else "${m.groupValues[1]} ve " }
+        val isler = ArrayList<String>()
+        val resim = StringBuilder()
+        var bas = 0
+        var baglac = ""
+        for (m in BAGLAC.findAll(duz).toList() + null) {
+            val p = duz.substring(bas, m?.range?.first ?: duz.length)
+            if (telefonIsiMi(hazirla(p), p)) isler += p else if (p.isNotBlank() && !SESLENIS.matches(sade(p))) {
+                if (resim.isNotEmpty()) resim.append(baglac)
+                resim.append(p.trim())
+            }
+            if (m != null) { bas = m.range.last + 1; baglac = m.value }
+        }
+        if (isler.isEmpty() || resim.isEmpty()) return null
+        val r = resim.toString()
+        val rt = hazirla(r)
+        if (Cizim.istek(rt) == null && (sonCizim() == null || !Cizim.degisiklikMi(rt))) return null
+        val cikan = isler.map { p -> tek(p, hazirla(p), resme, anlat) as? ElSonucu.Cevap ?: cevap("\"${p.trim()}\" kısmını anlayamadım.") }
+        val once = ElSonucu.Cevap(cikan.joinToString(" ") { it.metin }, cikan.any { it.bitir })
+        return when (val c = cizim(r, rt)) {
+            is ElSonucu.Ciz -> c.copy(once = once)
+            is ElSonucu.Cevap -> ElSonucu.Cevap("${once.metin} ${c.metin}", once.bitir)
+            else -> once
+        }
+    }
+
+    private fun telefonIsiMi(t: String, soz: String): Boolean {
+        if (Cizim.istek(t) != null || !IS_FIILI.containsMatchIn(t)) return false
+        if (Regex("\\bhatirlat").containsMatchIn(t)) return Zaman.gunBul(t, simdi().toLocalDate()) != null || Zaman.sureBul(t) != null || Zaman.saatBul(t, kesin = true) != null
+        // "Eline fener yap" resme söylenmiştir; "sesi yüzde otuz yap" telefona.
+        if (Regex("\\byap\\w*( misin)?$").containsMatchIn(t)) return Regex("\\b(sesi?|parlaklig\\w*)\\b").containsMatchIn(t)
+        if (IS_ADI.containsMatchIn(t)) return true
+        if (!Regex("\\b(ac|baslat|calistir)\\w*( misin)?$").containsMatchIn(t)) return false
+        val kok = adKoku(soz, "ac|acar|acsana|acabilir|baslat|calistir")
+        return (listOf(kok) + hallerden(kok)).any { uygulamaBul(it, telefon.uygulamalar()) != null }
     }
 
     /** "Feneri aç ve sesi kıs": iki yanı da işse sırayla yapar. */
@@ -682,6 +726,21 @@ class Eller(
         private val KOMUT = Regex("\\b(ac|acar|kapat\\w*|kur|kurar|cal|ara|arar|hatirlat\\w*|kac|ne|nasil\\w*|nedir|kimdir|neden|mi|misin|musun)\\b")
         /** İki işi birleştiren sözün her yanı bunlardan biriyle bitmeli. */
         private val FIIL = Regex("\\b(ac|kapat|kapa|kur|cal|durdur|duraklat|kis|yukselt|yap|ayarla|artir|azalt|sustur|oynat|baslat|sondur|yak|soyle|say|gec|don)(ar misin|sana|ir misin|iver)?( misin)?$")
+        /** Çizimle birlikte söylenen işin bittiği söz ve o işin telefonda yapılacağını belli eden ad. */
+        private val IS_FIILI = Regex("\\b(ac|kapat|kapa|kur|cal|durdur|duraklat|kis|yukselt|yap|ayarla|artir|azalt|sustur|oynat|baslat|calistir|sondur|yak|say|gec|anlat|sor|at|uyandir|hatirlat)([aei]r misin|s[ae]na|[ae]bilir misin|iver)?$")
+        private val IS_ADI = Regex("\\b(fener\\w*|flas\\w*|muzi[kg]\\w*|sarki\\w*|video\\w*|ses(i|ini)?|alarm\\w*|uyandir\\w*|sayac\\w*|zamanlayici\\w*|kronometre\\w*|(dakika|saniye) say|fikra|bilmece|zar|yazi tura|youtube|google|internet\\w*|wifi|wi fi|bluetooth|parlaklig\\w*|ucak modu\\w*|\\S+\\.(com|net|org|tr))\\b")
+        private val BAGLAC = Regex(
+            "\\s*[,;]\\s+(?:(?:ve|sonra|ardından|bir de)\\s+)?(?:da\\s+)?|[.!?]+\\s+|\\s+(?:ve(?:\\s+(?:sonra|ardından|bir de))?|(?:ondan\\s+)?(?<!(?:saniye|dakika|saat|gün|hafta)\\s)sonra(?:\\s+da)?|ardından|bir de)\\s+|" +
+                // Kulak virgül koymayabilir: "feneri aç bir kedi çiz".
+                "(?<=\\s(?:aç|kapat|kıs|yak|söndür|durdur|başlat|çal|kur))\\s+(?=(?:bir|bana)\\s)",
+            RegexOption.IGNORE_CASE,
+        )
+        /** "Tini, feneri aç ve kedi çiz": Tini de çizilmesin. */
+        private val SESLENIS = Regex("(?:hey |tini |lutfen |hadi |peki |tamam )*(?:hey|tini|lutfen|hadi|peki|tamam)")
+        /** "Feneri açıp", "feneri açtıktan sonra". */
+        private val ULAC = Regex("(?<!\\p{L})(aç|kapat|kıs|yak|kur|çal|durdur|başlat|oynat|söndür|yükselt|artır|azalt|anlat|çiz)(?:[ıiuü]p|[td][ıiuü]ktan\\s+sonra)\\s+", RegexOption.IGNORE_CASE)
+        /** Bir adı niteleyen fiil: "koşan bir adam"; "bir aslan çiz"deki değil. */
+        private val ORTAC = Regex("(?<!\\bbir )\\b\\w{2,}[ae]n (?!ciz|resm|ve\\b|ile\\b)\\w+")
         private val BILGI = Regex("\\b(kimdir|kim|nedir|ne demek(tir)?|nerede(dir)?|nerededir|kim (buldu|icat etti|yazdi|kurdu)|ne zaman (kuruldu|dogdu|oldu|basladi|bitti|icat edildi|kesfedildi|fethedildi|bulundu|yapildi|ilan edildi|alindi)|nufusu\\w*( kac| ne kadar)?|baskenti( neresi| nedir)?|hangi yil\\w*( \\w+)?|kac yilinda( \\w+)?|yuksekligi( ne kadar| kac metre)?|hakkinda (kisaca )?bilgi( ver\\w*)?)( misin)?$")
         private val BILGI_DEGIL = Regex("\\b(sen|sence|senin|sana|seni|ben|benim|bana|bence|beni|bu|su|o|onun|bunun|sunun|onlar|biz|bizim|adin|adim|ismin|burada|orada|sorun|derdin|\\w+(dig|tig|dug|tug)(im|in|imiz|um|un)\\w*|annem\\w*|babam\\w*|sevgilim\\w*|arkadasim\\w*|kapida|gelen|arayan|anlami|hayatin)\\b")
         private val HAVA_GUNU = Regex("(pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)(ye|ya|yi)?|obur|gunu?|haftaya|\\d+|ocak\\w*|subat\\w*|mart\\w*|nisan\\w*|mayis\\w*|haziran\\w*|temmuz\\w*|agustos\\w*|eylul\\w*|ekim\\w*|kasim\\w*|aralik\\w*")

@@ -81,6 +81,81 @@ class CizimTest {
         cizmez("Güzel ama kedi kırmızı şapka taksın", "Arka plan mavi olsun", "Yanına bir köpek ekle", "Gece olsun", "Mavi yap", "Kediyi köpek yap")
     }
 
+    /** [is_] yapılır, sözün geri kalanı [cizilen] diye çizilir. */
+    private fun yaparCizer(soz: String, cizilen: String, vararg is_: String, eski: String? = null) {
+        t.olan.clear()
+        val c = eller.yap(soz) as? ElSonucu.Ciz
+        assertEquals(soz, ElSonucu.Ciz(cizilen, eski, c?.once), c)
+        assertTrue("$soz: yaptığını söyler", c?.once != null && "anlayamadım" !in c.once.metin)
+        assertEquals(soz, is_.toList(), t.olan)
+    }
+
+    @Test fun ayni_sozdeki_is_de_resim_de_yapilir() {
+        val ac = "fener:true"
+        for ((soz, cizilen) in listOf(
+            "Feneri aç ve bir kedi çiz" to "bir kedi çiz", "Bir kedi çiz ve feneri aç" to "Bir kedi çiz", "Feneri aç, sonra da bana bir kedi çizer misin?" to "bana bir kedi çizer misin?",
+            "Feneri açar mısın, bir de kedi çizsene" to "kedi çizsene", "Feneri açabilir misin, sonra bir kedi çiz" to "bir kedi çiz", "Feneri açıp bir aslan çiz" to "bir aslan çiz", "Feneri açtıktan sonra bir kedi çiz" to "bir kedi çiz", "Bir kedi çizip feneri aç" to "Bir kedi çiz",
+            "Feneri aç. Bir kedi çiz." to "Bir kedi çiz.", "Feneri aç bir kedi çiz" to "bir kedi çiz", "Feneri aç ve kedi resmi yap" to "kedi resmi yap", "FENERİ AÇ VE BİR KEDİ ÇİZ" to "BİR KEDİ ÇİZ",
+            // Kalan bölünmez: hepsi tek resimdir.
+            "Feneri aç ve iki kedi ve bir köpek çiz" to "iki kedi ve bir köpek çiz", "Feneri aç, bir ev çiz, bacasını kırmızı yap" to "bir ev çiz, bacasını kırmızı yap",
+        )) yaparCizer(soz, cizilen, ac)
+        yaparCizer("Tini, müziği durdur, feneri kapat ve bir kuş çiz", "bir kuş çiz", "medya:DURAKLAT", "fener:false")
+        yaparCizer("Yediye alarm kur ve bir gemi çiz", "bir gemi çiz", "alarm:7:0")
+        yaparCizer("Sesi yüzde otuz yap ve uzayda bir kedi çiz", "uzayda bir kedi çiz"); assertEquals(30, t.ses)
+        yaparCizer("Yarın dokuzda ilacımı hatırlat ve bir kedi çiz", "bir kedi çiz")
+        yaparCizer("Bir kedi çiz ve on dakika sonra çayı hatırlat", "Bir kedi çiz")
+        yaparCizer("Fıkra anlat ve bir kedi çiz", "bir kedi çiz")
+        yaparCizer("Spotify'ı aç ve bir kedi çiz", "bir kedi çiz", "ac:Spotify")
+        assertTrue("başka uygulama açıldı, sesli sohbet biter", (eller.yap("Spotify'ı aç ve bir kedi çiz") as ElSonucu.Ciz).once!!.bitir)
+    }
+
+    @Test fun is_yapilir_resim_sorulur_ya_da_cizilmez() {
+        der("Feneri aç ve resim çiz", "Feneri açtım. Çizerim! Ne çizeyim?")
+        assertEquals(ElSonucu.Ciz("Mor bir kedi", null), eller.yap("Mor bir kedi"))
+        der("Feneri kapat ve çıplak bir kadın çiz", "Feneri kapattım. Bunu çizemem")
+        assertEquals(listOf("fener:true", "fener:false"), t.olan)
+    }
+
+    @Test fun resmin_parcasi_is_sanilmaz() = cizer(
+        "Bir ev çiz, bacasını kırmızı yap", "Karnı aç bir kedi çiz", "Müziği açıp dans eden bir kedi çiz", "Bir adam çiz, eline fener yap", "Bir robot çiz, elinde çiçek tutsun", "Fener tutan ve şapka takan bir adam çiz",
+        "Bir kedi çiz ve yanına bir köpek çiz",
+    )
+
+    @Test fun hava_ve_vakit_az_onceki_resme_soylenir() {
+        son = "A small red house by a lake."
+        cizer(
+            "Kar yağsın", "Kar da yağsın", "Bir de kar yağsın", "Üstüne kar yağsın", "Kar yağdır", "Kar yağdırır mısın?", "Kar yağarken çiz", "Kar yağarken resmini çiz", "Karlı bir havada çiz", "Kışın çiz", "Kış olsun", "Mevsim sonbahar olsun",
+            "Hava karlı olsun", "Hava güneşli olsun", "Her yer karla kaplansın", "Kar yağmasın", "Yağmur yağdır", "Yağmur yağarken çizer misin", "Gün batımında çiz", "Şimdi gece çiz",
+            eski = son,
+        )
+        cizer("Kar yağarken bir kedi çiz", "Kış manzarası çiz", "Karlı bir dağ çiz", eski = null)
+        yaparCizer("Kar yağsın ve feneri aç", "Kar yağsın", "fener:true", eski = son)
+        yaparCizer("Feneri aç, bir de kar yağsın", "kar yağsın", "fener:true", eski = son)
+        cizmez("Yarın kar yağacak mı?", "Hava nasıl?", "Kar yağıyor mu?")
+        son = null
+        cizmez("Kar yağdır", "Kış olsun", "Hava karlı olsun")
+    }
+
+    @Test fun degisiklikte_konu_dusmez() {
+        val ev = Tarif("small red house", "A small red house by a lake.")
+        val kar = Tarif("snow", "Snow is falling.")
+        for (s in listOf("Kar yağsın", "Kar yağdır", "Bir de kar yağsın", "Kış olsun", "Hava karlı olsun", "Kar yağarken çiz", "Karlı yap", "Arka plana kar ekle"))
+            assertEquals(s, Tarif("small red house", "A small red house by a lake. Snow is falling."), Cizim.konuyuKoru(s, ev, kar))
+        fun ayni(soz: String, eski: Tarif, yeni: Tarif) = assertEquals(soz, yeni, Cizim.konuyuKoru(soz, eski, yeni))
+        ayni("Kar yağsın", ev, Tarif("snowy red house", "A red house covered in snow."))
+        ayni("Kar yağsın", Tarif("two cats", "Two cats play."), Tarif("cats in snow", "Two cats play in the snow."))
+        assertEquals("konu düştü, tarif sağlam", Tarif("small red house", "A house in snow."), Cizim.konuyuKoru("Kar yağsın", ev, Tarif("snow on house", "A house in snow.")))
+        // Çizilen şeyin kendisi değişsin isteniyor.
+        val kedi = Tarif("orange cat", "An orange cat.")
+        for (s in listOf("Kediyi köpek yap", "Kedi yerine köpek olsun", "Köpek olsun", "Kedi gitsin, köpek gelsin", "Başka bir hayvan ekle")) ayni(s, kedi, Tarif("dog", "A dog."))
+        ayni("Şapka taksın", kedi, Tarif("cat wearing a red hat", "An orange cat with a red hat."))
+        ayni("Yanına bir köpek ekle", kedi, Tarif("dog and cat", "A dog and an orange cat."))
+        // Uygulama yeniden açılmış: konu bilinmez, tarifi bilinir.
+        val eski = Tarif("", "An orange cat floats in space.")
+        assertEquals(Tarif("", "An orange cat floats in space. Snow is falling."), Cizim.konuyuKoru("Kar yağsın", eski, kar))
+        ayni("Kar yağsın", eski, Tarif("orange cat", "An orange cat in snow."))
+    }
+
     @Test fun duvar_kagidini_degistiremedigini_soyler() {
         for (s in listOf("Bunu duvar kağıdı yap", "Çizdiğin resmi duvar kağıdı yap", "Duvar kağıdımı değiştir")) der(s, "galeri")
     }
