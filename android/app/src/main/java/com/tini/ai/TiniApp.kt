@@ -47,6 +47,7 @@ class TiniApp : Application() {
     lateinit var hatirlaticilar: HatirlaticiDeposu private set
     lateinit var notlar: NotDosyasi private set
     lateinit var hafiza: NotDosyasi private set
+    lateinit var liste: NotDosyasi private set
     lateinit var resimler: Resimler private set
 
     /** Ekranda gezen Tini açık ama kenara çekildi; bildirimden ya da "ekrana gel" deyince döner. */
@@ -54,12 +55,19 @@ class TiniApp : Application() {
 
     /** Yazı alanına eklenmiş, henüz gönderilmemiş resmin adı. */
     val taslak = MutableStateFlow<String?>(null)
+
+    /** Başka uygulamadan paylaşılan, yazı alanına konmayı bekleyen yazı. */
+    val gelenYazi = MutableStateFlow<String?>(null)
     private val resimKilidi = Any()
+
+    /** Resim eklenemeyince nedeni; yazı alanının üstünde, okunana kadar durur. */
+    val uyari = MutableStateFlow<String?>(null)
 
     /** Seçilen, çekilen ya da paylaşılan resmi arka planda yazı alanına ekler. */
     fun resimAl(adres: Uri) {
+        uyari.value = null
         kapsam.launch(Dispatchers.IO) {
-            try { synchronized(resimKilidi) { resimler.ekle(adres).let { yeni -> taslak.getAndUpdate { yeni } } }?.let { resimleriSil(setOf(it)) } } catch (e: ResimHatasi) { sohbet.bildir(e.message.orEmpty()) }
+            try { synchronized(resimKilidi) { resimler.ekle(adres).let { yeni -> taslak.getAndUpdate { yeni } } }?.let { resimleriSil(setOf(it)) } } catch (e: ResimHatasi) { uyari.value = e.message }
         }
     }
 
@@ -77,6 +85,38 @@ class TiniApp : Application() {
         kapsam.launch(Dispatchers.IO) { synchronized(resimKilidi) { resimler.temizle(sohbet.resimler + setOfNotNull(taslak.value)) } }
     }
 
+    private val yedek get() = Yedek(ayarlar, notlar, hafiza, liste, hatirlaticilar, sohbet)
+
+    /** Yedeği seçilen dosyaya yazar; olup biteni söyleyen cümleyi döner. */
+    fun yedekAl(adres: Uri): String = try {
+        // "wt": üstüne yazılan dosya daha uzunsa sonunda eskisi kalmasın.
+        (contentResolver.openOutputStream(adres, "wt") ?: throw IOException("dosya açılamadı")).use { it.write(yedek.al().toByteArray()) }
+        "Yedeği kaydettim."
+    } catch (e: Exception) {
+        android.util.Log.w("Tini", "Yedek yazılamadı", e)
+        "Yedeği kaydedemedim. Başka bir yer seçip yeniden dene."
+    }
+
+    fun yedekYukle(adres: Uri): String = try {
+        val b = (contentResolver.openInputStream(adres) ?: throw IOException("dosya açılamadı")).use { g ->
+            val cikan = java.io.ByteArrayOutputStream()
+            val t = ByteArray(16_384)
+            while (true) {
+                val n = g.read(t)
+                if (n < 0) break
+                cikan.write(t, 0, n)
+                if (cikan.size() > Yedek.EN_BUYUK) throw YedekHatasi("Bu dosya bir Tini yedeği değil.")
+            }
+            cikan.toByteArray()
+        }
+        yedek.yukle(b.decodeToString())
+    } catch (e: YedekHatasi) {
+        e.message.orEmpty()
+    } catch (e: Exception) {
+        android.util.Log.w("Tini", "Yedek okunamadı", e)
+        "Dosyayı okuyamadım."
+    }
+
     /** Uygulamanın kendisi ekranda mı; öyleyse gezen Tini kenara çekilir. */
     private val _onde = MutableStateFlow(false)
     val onde: StateFlow<Boolean> = _onde
@@ -92,13 +132,18 @@ class TiniApp : Application() {
         hatirlaticilar = HatirlaticiDeposu(this)
         notlar = NotDosyasi(File(filesDir, "notlar.json"))
         hafiza = NotDosyasi(File(filesDir, "hafiza.json"))
+        liste = NotDosyasi(File(filesDir, "liste.json"))
         resimler = Resimler(this)
-        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz }, sonCizim = { sohbet.sonCizim })
+        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz }, sonCizim = { sohbet.sonCizim }, liste = liste)
         val adres = { goz: Boolean, aktif: () -> Boolean ->
             val z = modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç.")
-            motor.ensureRunning(z, if (goz) modeller.gozYolu() else null, aktif)
+            motor.ensureRunning(z, if (goz) modeller.gozYolu() else null, isActive = aktif)
         }
-        val zihin = Zihin(adres, { hafiza.oku() }, { resimler.yol(it)?.readBytes() }) { motor.done() }
+        val okumaAdresi = { aktif: () -> Boolean ->
+            val z = modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç.")
+            motor.ensureRunning(z, modeller.gozYolu(), ince = true, isActive = aktif)
+        }
+        val zihin = Zihin(adres, { hafiza.oku() }, { resimler.oku(it) }, okumaAdresi) { motor.done() }
         val ressam = TelefonRessami(zihin, firca, resimler, modeller::fircaYolu, { ModelDeposu.bosBellek(this) }, motor::stop, cacheDir)
         sohbet = Sohbet(
             kapsam, { ayarlar.simdi }, eller, zihin, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")), ressam, ::resimleriSil,
@@ -168,7 +213,7 @@ class SesDolabi(private val app: Context, private val modeller: ModelDeposu, pri
             val kulak = Kulak(modeller::yol, sezgiDosyasi(app), n)
             val agiz = try { Agiz(modeller::yol, n) } catch (e: Throwable) { kulak.close(); throw e }
             Takim(kulak, agiz).also { takim = it }
-        } catch (e: UnsatisfiedLinkError) {
+        } catch (e: LinkageError) { // İkinci denemede NoClassDefFoundError gelir.
             throw SesHatasi("Sesim bu telefonun işlemcisinde çalışmıyor (64 bit ARM gerekiyor).")
         }
     }

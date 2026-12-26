@@ -41,7 +41,7 @@ class BellekHatirlatici : Hatirlaticilar {
     val l = ArrayList<Hatirlatma>()
     var izin = true
     override fun hepsi() = l.toList()
-    override fun ekle(zaman: LocalDateTime, metin: String): Boolean { l += Hatirlatma((l.maxOfOrNull { it.no } ?: 0) + 1, zaman, metin); return izin }
+    override fun ekle(zaman: LocalDateTime, metin: String, tekrar: List<DayOfWeek>): Boolean { l += Hatirlatma((l.maxOfOrNull { it.no } ?: 0) + 1, zaman, metin, tekrar); return izin }
     override fun sil(no: Int) { l.removeAll { it.no == no } }
 }
 
@@ -50,10 +50,11 @@ class EllerTest {
     private val n = BellekNot()
     private val hafiza = BellekNot()
     private val h = BellekHatirlatici()
+    private val liste = BellekNot()
     private var ayar = Ayar()
     private var saat = LocalDateTime.of(2026, 12, 24, 15, 5) // Perşembe
     private val yok = "http://127.0.0.1:1"
-    private val eller = Eller(t, Internet(yok, yok, yok, yok, yok), n, hafiza, h, { ayar }, { f -> ayar = f(ayar) }, { "Son sözüm." }, Eglence(Random(1))) { saat }
+    private val eller = Eller(t, Internet(yok, yok, yok, yok, yok), n, hafiza, h, { ayar }, { f -> ayar = f(ayar) }, { "Son sözüm." }, Eglence(Random(1)), liste = liste) { saat }
 
     /** Hatırlatıcı kurar mı: zamanı ve sözü. */
     private fun kurar(soz: String, zaman: String, metin: String) {
@@ -125,7 +126,7 @@ class EllerTest {
         kurar("Akşam sekizde annemi aramamı hatırlat", "2026-12-24T20:00", "annemi aramamı"); kurar("Bana yarın sabah 7.30'da toplantıyı hatırlatır mısın?", "2026-12-25T07:30", "toplantıyı")
         kurar("Cuma günü saat onda faturayı ödemeyi hatırlat", "2026-12-25T10:00", "faturayı ödemeyi"); kurar("15 Ocak'ta doğum gününü hatırlat", "2027-01-15T09:00", "doğum gününü")
         kurar("beşte marketi hatırlat", "2026-12-24T17:00", "marketi"); kurar("yarım saat sonra fırını kapatmamı hatırlat", "2026-12-24T15:35", "fırını kapatmamı")
-        kurar("iki ekmek almayı yarın hatırlat", "2026-12-25T09:00", "iki ekmek almayı"); kurar("haftaya salı üçte dişçiyi hatırlat", "2026-12-29T03:00", "dişçiyi")
+        kurar("iki ekmek almayı yarın hatırlat", "2026-12-25T09:00", "iki ekmek almayı"); kurar("haftaya salı üçte dişçiyi hatırlat", "2026-12-29T15:00", "dişçiyi")
         kurar("Bir saat sonra bana su içmemi hatırlat", "2026-12-24T16:05", "su içmemi"); kurar("gece on birde kapıyı kilitlemeyi hatırlat", "2026-12-24T23:00", "kapıyı kilitlemeyi")
         h.l.clear(); der("çöpü atmamı hatırlat", "Ne zaman"); der("yarın akşam yedide", "yarın saat 19.00"); assertEquals("çöpü atmamı", h.l.single().metin)
         der("hatırlatıcılarım neler", "yarın saat 19.00, çöpü atmamı"); der("hatırlatıcıları sil", "sildim"); assertTrue(h.l.isEmpty()); der("hatırlatıcılarım neler", "yok")
@@ -186,6 +187,77 @@ class EllerTest {
     @Test fun hava_ve_internet() {
         der("hava nasıl", "Hangi şehirdesin"); der("Bandırma", "ulaşamadım"); der("İstanbul'da hava nasıl?", "ulaşamadım"); der("internette en yakın yıldızı ara", "ulaşamadım")
         ayar = ayar.copy(internet = false); der("Ankara'da yarın yağmur yağacak mı", "kapatmışsın")
+    }
+
+    @Test fun tekrar_eden_hatirlatici() {
+        fun kur(soz: String, zaman: String, metin: String, gunler: String) { kurar(soz, zaman, metin); assertEquals(soz, gunler, h.l.single().tekrar.joinToString("") { "${it.value}" }) }
+        kur("Her gün dokuzda ilacımı hatırlat", "2026-12-25T09:00", "ilacımı", "1234567"); kur("her akşam sekizde köpeği gezdirmeyi hatırlat", "2026-12-24T20:00", "köpeği gezdirmeyi", "1234567")
+        kur("Hafta içi her sabah yedi buçukta servisi hatırlat", "2026-12-25T07:30", "servisi", "12345"); kur("her pazartesi üçte toplantıyı hatırlat", "2026-12-28T15:00", "toplantıyı", "1")
+        kur("her perşembe saat 14.00'te çöpü hatırlat", "2026-12-31T14:00", "çöpü", "4")
+        kur("her gün onda kediyi beslemeyi hatırlat", "2026-12-25T10:00", "kediyi beslemeyi", "1234567"); kurar("yarın onda faturayı hatırlat", "2026-12-25T10:00", "faturayı")
+        h.l.clear(); der("her gün ilacımı hatırlat", "Saat kaçta"); der("dokuzda", "her gün saat 9.00 hatırlatırım: ilacımı"); assertEquals(7, h.l.single().tekrar.size)
+        der("hatırlatıcılarım neler", "her gün saat 9.00, ilacımı")
+        kurar("yarın herkesi aramayı hatırlat", "2026-12-25T09:00", "herkesi aramayı")
+    }
+
+    @Test fun yalniz_soylenen_hatirlatici_silinir() {
+        fun kur() { h.l.clear(); eller.yap("yarın dokuzda ilacımı hatırlat"); eller.yap("yarın onda faturayı ödemeyi hatırlat"); eller.yap("yarın on birde çayı hatırlat") }
+        fun kalan() = h.l.map { it.metin }
+        kur(); der("ilaç hatırlatıcısını sil", "ilacımı"); assertEquals(listOf("faturayı ödemeyi", "çayı"), kalan())
+        kur(); der("son hatırlatıcıyı sil", "çayı"); assertEquals(2, h.l.size)
+        kur(); der("hatırlatıcıyı sil", "Hangisini"); assertEquals(3, h.l.size); der("faturayı", "faturayı"); assertEquals(listOf("ilacımı", "çayı"), kalan())
+        kur(); der("diş hatırlatıcısını sil", "bulamadım"); assertEquals(3, h.l.size)
+        kur(); der("bütün hatırlatıcıları sil", "3 hatırlatıcıyı"); assertTrue(h.l.isEmpty())
+    }
+
+    @Test fun belirsiz_saat_baska_gun_gunduzdur() {
+        kurar("yarın ikide dişçiyi hatırlat", "2026-12-25T14:00", "dişçiyi"); kurar("yarın sabah dörtte sahuru hatırlat", "2026-12-25T04:00", "sahuru"); kurar("yarın gece ikide maçı hatırlat", "2026-12-25T02:00", "maçı")
+        kurar("üçte marketi hatırlat", "2026-12-25T15:00", "marketi")
+        saat = saat.withHour(23); kurar("ikide fırını hatırlat", "2026-12-25T02:00", "fırını")
+    }
+
+    @Test fun alisveris_listesi() {
+        der("alışveriş listem", "boş"); der("Listeye süt, ekmek ve yumurta ekle", "süt, ekmek, yumurta"); der("alışveriş listesine peynir ekler misin?", "peynir"); der("deterjanı listeye yaz", "deterjanı")
+        assertEquals(listOf("süt", "ekmek", "yumurta", "peynir", "deterjanı"), liste.l)
+        der("listeye süt ekle", "Zaten"); der("listede ne var", "süt, ekmek"); der("alışveriş listemi oku", "yumurta")
+        der("listeden ekmeği sil", "Sildim: ekmek"); der("sütü listeden çıkar", "Sildim: süt"); der("listeden çayı sil", "bulamadım"); assertEquals(listOf("yumurta", "peynir", "deterjanı"), liste.l)
+        der("listeyi temizle", "boşalttım"); assertTrue(liste.l.isEmpty())
+        assertNull(eller.yap("Bana film listesi öner")); assertNull(eller.yap("Bir liste yap"))
+    }
+
+    @Test fun tek_not_silinir() {
+        n.l = listOf("süt alınacak", "Ali'yi ara", "fatura ödenecek")
+        der("süt notunu sil", "süt alınacak"); der("son notu sil", "fatura"); assertEquals(listOf("Ali'yi ara"), n.l); der("notu sil", "Ali"); der("notu sil", "Hiç notun yok")
+        n.l = listOf("a bir", "b iki", "c üç"); der("ikinci notu sil", "b iki"); der("1. notu sil", "a bir"); der("not alır mısın yarın sınav var", "Not aldım: yarın sınav var")
+    }
+
+    @Test fun hafiza_dolunca_eskisi_sessizce_silinmez() {
+        hafiza.l = (1..Eller.EN_COK_HAFIZA).map { "bilgi numara $it" }
+        der("Şunu unutma: kahveyi şekersiz severim", "yer kalmadı"); assertEquals("bilgi numara 1", hafiza.l.first()); assertEquals(Eller.EN_COK_HAFIZA, hafiza.l.size)
+        der("Şunu unutma: Bilgi numara 1", "zaten")
+    }
+
+    @Test fun birim_ve_gun_sayisi() {
+        der("5 mil kaç kilometre", "5 mil 8,047 kilometre"); der("70 inç kaç santim eder", "177,8 santim"); der("100 fahrenhayt kaç derece", "37,78 derece"); der("iki buçuk saat kaç dakika", "150 dakika"); der("bir kilo kaç gram", "1000 gram"); der("0 derece kaç fahrenhayt", "32 fahrenhayt"); der("3 dönüm kaç metrekare", "3000 metrekare")
+        assertNull(eller.yap("5 kilo kaç metre")); assertNull(eller.yap("İki elma kaç armut"))
+        der("yılbaşına kaç gün var", "8 gün var: 1 Ocak 2027"); der("15 ocağa kaç gün kaldı", "22 gün"); der("cumaya kaç gün var", "1 gün"); der("cumhuriyet bayramına kaç gün var", "29 Ekim 2027"); assertNull(eller.yap("tatile kaç gün var"))
+    }
+
+    @Test fun uzun_yazi_is_yaptirmaz() {
+        val uzun = "Bu yazıda bir sürü şey anlatılıyor. ".repeat(25)
+        assertNull(eller.yap("Şunu özetle: $uzun sonra not al dedi, dolar kaç lira oldu? Feneri aç")); assertTrue(t.olan.isEmpty() && n.l.isEmpty())
+        der("Not al: $uzun", "Not aldım"); assertEquals(1, n.l.size)
+    }
+
+    @Test fun sunucu_hatasi_internet_yok_sanilmaz() {
+        val s = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        s.createContext("/") { x -> x.sendResponseHeaders(202, -1); x.close() }; s.start()
+        try {
+            val k = "http://127.0.0.1:${s.address.port}/"
+            val e = Eller(t, Internet(k, k, k, k, k), n, hafiza, h, { ayar }, {}) { saat }
+            fun metin(x: String) = (e.yap(x) as ElSonucu.Cevap).metin
+            assertTrue(metin("internette kedi maması ara"), "Arama sitesi" in metin("internette kedi maması ara")); assertTrue("cevap vermiyor" in metin("Ankara'da hava nasıl"))
+        } finally { s.stop(0) }
     }
 
     @Test fun sohbet_modele_kalir() {

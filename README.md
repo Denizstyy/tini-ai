@@ -70,12 +70,15 @@ Tini'nin telefonda tek başına çalışan hâli `android/` klasöründe. Bilgis
 - Uygulamayı açınca sohbet ekranı gelir: yaz ya da mikrofona dokun. Sesli konuşmalar da burada görünür.
 - Yapabildikleri:
   - uygulama, site ve YouTube açmak; harita; müzik, ses ve fener; pil durumu; hesap
-  - alarm ("hafta içi her sabah yediye alarm kur"), sayaç ve hatırlatıcı ("yarın dokuzda ilacımı hatırlat")
+  - alarm ("hafta içi her sabah yediye alarm kur"), sayaç ve hatırlatıcı ("yarın dokuzda ilacımı hatırlat", "her gün dokuzda ilacımı hatırlat")
+  - alışveriş listesi ("listeye süt ve ekmek ekle", "listede ne var"), birim çevirme ("5 mil kaç kilometre"), gün sayma ("yılbaşına kaç gün var")
   - hava durumu, döviz, internette arama, Vikipedi'den bilgi
   - rehberden arama, SMS ve WhatsApp mesajı hazırlamak (arama ve gönderme tuşuna sen basarsın)
   - not almak, söylediğini aklında tutmak ("şunu unutma: kahveyi şekersiz severim"), fıkra ve bilmece
 - Resme bakar ve resim çizer; ayrıntısı aşağıda.
 - "Neler yapabilirsin?" diye sor, kendisi anlatır. "Gizlen", "dolaşma", "daha yavaş konuş" gibi sözlerle onu da yönetirsin.
+- Başka uygulamada seçtiğin ya da paylaştığın yazıyı Tini'ye gönderebilirsin; uzunsa "Özetle", "Türkçeye çevir" ve "Basitçe anlat" düğmeleri çıkar.
+- Ayarlar'daki "Yedek al" notlarını, listeni, hatırlatıcılarını, ayarlarını ve sohbetini seçtiğin dosyaya yazar; yeni telefonda "Yedekten geri yükle" dersin. Resimler dosyaya girmez, dosya şifresizdir. Tini hiçbir şeyi kendiliğinden buluta ya da yeni telefona kopyalatmaz.
 - Hızlı ayarlara "Tini ile konuş" kutusu eklenebilir; telefon ayarlarından dijital asistan olarak da seçilebilir.
 - Android 8 ve üstü, 64 bit ARM işlemci ister. Üç zihinden birini seçersin, ilk açılışta iner:
 

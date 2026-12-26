@@ -3,6 +3,8 @@ package com.tini.ai
 import android.Manifest
 import android.content.Intent
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -186,6 +188,12 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
     val bekleyenCizim by sohbet.bekleyenCizim.collectAsStateWithLifecycle()
     var buyuk by rememberSaveable { mutableStateOf<String?>(null) }
     buyuk?.let { BuyukResim(it) { buyuk = null } }
+    val uyari by c.tini.uyari.collectAsStateWithLifecycle()
+    val tekrarOlur by sohbet.tekrarOlur.collectAsStateWithLifecycle()
+    val gelenYazi by c.tini.gelenYazi.collectAsStateWithLifecycle()
+    LaunchedEffect(gelenYazi) {
+        gelenYazi?.let { metin = if (metin.isBlank()) it else "$metin\n$it"; c.tini.gelenYazi.compareAndSet(it, null) }
+    }
     val mesgul = durum.hal != Hal.BOS
     // Balon, gezen Tini içindir; sohbette zaten yazan söz başlıkta bir daha durmasın.
     val baslikta = if (mesajlar.any { !it.ben && it.metin == durum.balon }) durum.copy(balon = "") else durum
@@ -233,8 +241,10 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
         if (model != ModelHali.Hazir) ModelKarti(Modifier.padding(16.dp))
         val liste = rememberLazyListState()
         val ciziyor = durum.hal == Hal.CIZ
-        LaunchedEffect(mesajlar.size, mesajlar.lastOrNull()?.metin?.length, ciziyor) {
-            if (mesajlar.isNotEmpty()) liste.scrollToItem(if (ciziyor) mesajlar.size else mesajlar.lastIndex, 100_000)
+        // Son cevabın altındaki düğmeler; iş sürerken ve resmin altında olmaz.
+        val altSatir = !mesgul && mesajlar.lastOrNull()?.let { !it.ben && it.resim == null } == true
+        LaunchedEffect(mesajlar.size, mesajlar.lastOrNull()?.metin?.length, ciziyor, altSatir) {
+            if (mesajlar.isNotEmpty()) liste.scrollToItem(if (ciziyor || altSatir) mesajlar.size else mesajlar.lastIndex, 100_000)
         }
         // Klavye açılınca liste kısalır; son söz klavyenin üstünde kalsın.
         LaunchedEffect(liste) {
@@ -263,13 +273,18 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 itemsIndexed(mesajlar) { i, m -> MesajSatiri(m, i == degisen) { buyuk = it } }
-                if (ciziyor) item { CizimYeri() }
+                if (ciziyor) item { CizimYeri() } else if (altSatir) item { CevapDugmeleri(mesajlar.last(), tekrarOlur, konusabilir) }
             }
         }
         if (bekleyenCizim != null && fircaHali != ModelHali.Hazir) {
             PaketKarti(c.tini.modeller.firca, "Fırçayı indir", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), vazgec = sohbet::cizimdenVazgec) {
                 Text("Çizmek için fırçam gerekiyor. Bir kez iner, sonra internetsiz de çizerim.", fontSize = 15.sp, lineHeight = 21.sp)
             }
+        }
+        uyari?.let { UyariSatiri(it) { c.tini.uyari.value = null } }
+        if (taslak == null && metin.length > UZUN_YAZI) UzunYazi(metin, konusabilir) { istek ->
+            sohbet.yaz("$istek:\n$metin")
+            metin = ""
         }
         taslak?.let { ad ->
             if (!gorebilir) {
@@ -337,6 +352,38 @@ private fun MesajSatiri(m: Mesaj, degisir: Boolean, buyut: (String) -> Unit) = B
     }
 }
 
+/** Son cevabın altında: kopyala, sesli oku; cevap olmadıysa yeniden dene. */
+@Composable
+private fun CevapDugmeleri(m: Mesaj, tekrarOlur: Boolean, konusabilir: Boolean) {
+    val c = LocalContext.current
+    val sohbet = c.tini.sohbet
+    Row {
+        if (m.hata) {
+            if (tekrarOlur) OutlinedButton(sohbet::yenidenDene) { Text("Yeniden dene") }
+        } else {
+            val bosluk = androidx.compose.foundation.layout.PaddingValues(end = 20.dp)
+            TextButton({ c.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Tini", m.metin)) }, contentPadding = bosluk) { Text("Kopyala") }
+            if (konusabilir) TextButton({ sohbet.sesliOku(m.metin) }, contentPadding = bosluk) { Text("Sesli oku") }
+        }
+    }
+}
+
+/** Yazı alanında uzun bir yazı var, büyük ihtimalle yapıştırıldı ya da paylaşıldı: ne yapılacağı tek dokunuşla seçilir. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UzunYazi(metin: String, konusabilir: Boolean, yap: (istek: String) -> Unit) = Column(Modifier.padding(horizontal = 16.dp)) {
+    if (metin.length > Sohbet.EN_UZUN - 40) {
+        Text("Yazı çok uzun; ilk ${"%,d".format(TR, Sohbet.EN_UZUN)} harfini okuyabilirim.", Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((ad, istek) in listOf("Özetle" to "Şunu kısaca özetle", "Türkçeye çevir" to "Şunu Türkçeye çevir", "Basitçe anlat" to "Şunu basitçe anlat")) {
+            FilterChip(false, { yap(istek) }, { Text(ad, fontSize = 15.sp) }, enabled = konusabilir)
+        }
+    }
+}
+
+private const val UZUN_YAZI = 200
+
 @Composable
 private fun MikrofonDugmesi(mesgul: Boolean, dokun: () -> Unit) {
     val uzeri = MaterialTheme.colorScheme.onPrimary
@@ -391,6 +438,7 @@ fun PaketKarti(
                     Text(h.bekleme.ifEmpty { "İniyor: yüzde ${(h.oran * 100).toInt()}" }, fontWeight = FontWeight.SemiBold)
                     LinearProgressIndicator({ h.oran }, Modifier.fillMaxWidth())
                     Text("${ModelDeposu.gb(h.inen)} / ${ModelDeposu.gb(h.toplam)}. Uygulamadan çıkabilirsin, indirme sürer.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (h.bekleme == Paket.WIFI_BEKLIYOR) TextButton({ paket.mobilVeriyle() }) { Text("Mobil veriyle indir (${ModelDeposu.gb(paket.inecek)})") }
                     OutlinedButton({ paket.iptal() }) { Text("İndirmeyi durdur") }
                 }
                 ModelHali.Yok, is ModelHali.Hata -> {
@@ -577,7 +625,9 @@ fun AyarEkrani(izinler: Izinler, geri: () -> Unit) {
             )
             Anahtar("İnternete bakabilsin", "Hava durumu, döviz, arama ve bilgi soruları (Vikipedi) için. Kapalıyken hiçbir şey sormam.", ayar.internet) { v -> app.ayarlar.degistir { it.copy(internet = v) } }
 
-            Aklimdakiler()
+            var yuklenen by remember { mutableIntStateOf(0) }
+            androidx.compose.runtime.key(yuklenen) { Aklimdakiler() }
+            YedekBolumu { yuklenen++ }
 
             Baslik("Zihni")
             ZihinSecimi()
@@ -610,17 +660,43 @@ private fun Aklimdakiler() {
     val hatirlatmalar by app.hatirlaticilar.liste.collectAsStateWithLifecycle()
     var notlar by remember { mutableStateOf(app.notlar.oku()) }
     var hafiza by remember { mutableStateOf(app.hafiza.oku()) }
+    var alinacak by remember { mutableStateOf(app.liste.oku()) }
     val bugun = java.time.LocalDate.now()
     Baslik("Aklımdakiler")
-    if (hatirlatmalar.isEmpty() && notlar.isEmpty() && hafiza.isEmpty()) {
+    if (hatirlatmalar.isEmpty() && notlar.isEmpty() && hafiza.isEmpty() && alinacak.isEmpty()) {
         Text(
             "Henüz bir şey yok. \"Yarın dokuzda ilacımı hatırlat\", \"Not al: süt alınacak\" ya da \"Şunu unutma: kahveyi şekersiz severim\" diyebilirsin.",
             lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    for (h in hatirlatmalar) AkilSatiri(h.metin, Zaman.anYaz(h.zaman, bugun)) { app.hatirlaticilar.sil(h.no) }
+    for (h in hatirlatmalar) AkilSatiri(h.metin, h.neZaman(bugun)) { app.hatirlaticilar.sil(h.no) }
+    alinacak.forEachIndexed { i, n -> AkilSatiri(n, "Alışveriş listesi") { app.liste.yaz(alinacak.filterIndexed { k, _ -> k != i }); alinacak = app.liste.oku() } }
     notlar.forEachIndexed { i, n -> AkilSatiri(n, "Not") { app.notlar.yaz(notlar.filterIndexed { k, _ -> k != i }); notlar = app.notlar.oku() } }
     hafiza.forEachIndexed { i, n -> AkilSatiri(n, "Aklımda") { app.hafiza.yaz(hafiza.filterIndexed { k, _ -> k != i }); hafiza = app.hafiza.oku() } }
+}
+
+/** Notları, hatırlatıcıları, ayarları ve sohbeti kullanıcının seçtiği dosyaya yazar, oradan geri alır. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun YedekBolumu(yuklendi: () -> Unit) {
+    val app = LocalContext.current.tini
+    val kapsam = rememberCoroutineScope()
+    var bilgi by remember { mutableStateOf("") }
+    val yazan = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { yer -> if (yer != null) kapsam.launch { bilgi = withContext(Dispatchers.IO) { app.yedekAl(yer) } } }
+    val okuyan = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { yer ->
+        if (yer != null) kapsam.launch { bilgi = withContext(Dispatchers.IO) { app.yedekYukle(yer) }; yuklendi() }
+    }
+    fun ac(f: () -> Unit) = try { f() } catch (e: android.content.ActivityNotFoundException) { bilgi = "Telefonunda dosya seçtiren bir uygulama bulamadım." }
+    Baslik("Yedek")
+    Text(
+        "Telefon değiştirirken notların, listen, hatırlatıcıların, ayarların ve sohbetin tek dosyada gelir; resimler gelmez. Dosya şifresizdir, güvendiğin bir yere koy.",
+        lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton({ ac { yazan.launch("tini-yedek-${java.time.LocalDate.now()}.json") } }) { Text("Yedek al") }
+        OutlinedButton({ ac { okuyan.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } }) { Text("Yedekten geri yükle") }
+    }
+    if (bilgi.isNotEmpty()) Text(bilgi, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
 }
 
 @Composable

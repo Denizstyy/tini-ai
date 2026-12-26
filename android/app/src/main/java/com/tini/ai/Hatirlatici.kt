@@ -17,12 +17,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.File
+import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -32,12 +34,13 @@ import java.time.ZoneId
  */
 class HatirlaticiDeposu(private val c: Context, private val f: File = File(c.filesDir, "hatirlaticilar.json")) : Hatirlaticilar {
     private val alarm = c.getSystemService(AlarmManager::class.java)
+    private val kayit = c.getSharedPreferences("hatirlatici", Context.MODE_PRIVATE)
     private val _liste = MutableStateFlow(oku())
     val liste: StateFlow<List<Hatirlatma>> = _liste
 
     private fun oku(): List<Hatirlatma> = try {
         Json.parseToJsonElement(f.readText()).jsonArray.map { it.jsonObject }.map {
-            Hatirlatma(it["no"]!!.jsonPrimitive.int, LocalDateTime.parse(it["zaman"]!!.jsonPrimitive.content), it["metin"]!!.jsonPrimitive.content)
+            Hatirlatma(it["no"]!!.jsonPrimitive.int, LocalDateTime.parse(it["zaman"]!!.jsonPrimitive.content), it["metin"]!!.jsonPrimitive.content, gunler(it["gunler"]?.jsonPrimitive?.contentOrNull))
         }
     } catch (e: Exception) {
         emptyList()
@@ -45,14 +48,17 @@ class HatirlaticiDeposu(private val c: Context, private val f: File = File(c.fil
 
     private fun yaz(l: List<Hatirlatma>) {
         _liste.value = l.sortedBy { it.zaman }
-        yazDosya(f, JsonArray(l.map { h -> buildJsonObject { put("no", h.no); put("zaman", h.zaman.toString()); put("metin", h.metin) } }).toString())
+        yazDosya(f, JsonArray(l.map { h -> buildJsonObject { put("no", h.no); put("zaman", h.zaman.toString()); put("metin", h.metin); if (h.tekrar.isNotEmpty()) put("gunler", gunYazisi(h.tekrar)) } }).toString())
     }
 
     override fun hepsi(): List<Hatirlatma> = _liste.value
 
     @Synchronized
-    override fun ekle(zaman: LocalDateTime, metin: String): Boolean {
-        val h = Hatirlatma((hepsi().maxOfOrNull { it.no } ?: 0) + 1, zaman.withNano(0), metin.take(200))
+    override fun ekle(zaman: LocalDateTime, metin: String, tekrar: List<DayOfWeek>): Boolean {
+        // Numara yeniden kullanılmaz: ekranda duran eski bildirimin yerine yenisi geçmesin, "ertele"si yenisini ertelemesin.
+        val no = maxOf(kayit.getInt("no", 0), hepsi().maxOfOrNull { it.no } ?: 0) + 1
+        kayit.edit().putInt("no", no).apply()
+        val h = Hatirlatma(no, zaman.withNano(0), metin.take(200), tekrar)
         yaz(hepsi() + h)
         kur(h)
         return Build.VERSION.SDK_INT < 33 || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -64,11 +70,14 @@ class HatirlaticiDeposu(private val c: Context, private val f: File = File(c.fil
         yaz(hepsi().filter { it.no != no })
     }
 
-    /** Zamanı gelmiş olanları listeden çıkarıp döner. */
+    /** Zamanı gelmiş olanları döner. Bir kerelikler listeden çıkar, tekrar edenler sıradaki gününe kurulur. */
     @Synchronized
     fun gelenler(simdi: LocalDateTime = LocalDateTime.now()): List<Hatirlatma> {
         val (gelen, kalan) = hepsi().partition { it.zaman <= simdi.plusSeconds(5) }
-        if (gelen.isNotEmpty()) yaz(kalan)
+        if (gelen.isEmpty()) return gelen
+        val siradaki = gelen.filter { it.tekrar.isNotEmpty() }.map { it.copy(zaman = Zaman.siradaki(it.tekrar, it.zaman.toLocalTime(), maxOf(simdi, it.zaman))) }
+        yaz(kalan + siradaki)
+        siradaki.forEach(::kur)
         return gelen
     }
 
@@ -92,6 +101,10 @@ class HatirlaticiDeposu(private val c: Context, private val f: File = File(c.fil
         }
     }
 }
+
+/** Tekrar günleri dosyada "135" gibi durur: pazartesi, çarşamba, cuma. */
+internal fun gunYazisi(g: List<DayOfWeek>) = g.joinToString("") { "${it.value}" }
+internal fun gunler(s: String?): List<DayOfWeek> = s.orEmpty().mapNotNull { x -> DayOfWeek.entries.find { "${it.value}" == "$x" } }.distinct()
 
 /** Hatırlatıcının zamanı geldi, telefon açıldı, saat değişti ya da Tini güncellendi. */
 class HatirlaticiAlici : BroadcastReceiver() {

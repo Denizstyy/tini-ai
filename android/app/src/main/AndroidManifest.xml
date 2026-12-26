@@ -73,6 +73,13 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- Başka uygulamada seçilen yazının menüsünde "Tini'ye sor" -->
+            <intent-filter android:label="@string/sor">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
         </activity>

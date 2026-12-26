@@ -132,6 +132,9 @@ open class Paket(
     private val _hal = MutableStateFlow<ModelHali>(ModelHali.Yok)
     val hal: StateFlow<ModelHali> = _hal.asStateFlow()
     private var izleyen: Job? = null
+    /** Durdurma arayüzden, izleme arkadan gelir: iptal edilen bir inişin geç kalan sözü yeni durumu ezmesin. */
+    private val kilit = Any()
+    private var sira = 0
     private val kotaliKaydi = "kotaliDa$ad"
 
     private val klasor: File? get() = app.getExternalFilesDir("modeller")
@@ -224,8 +227,15 @@ open class Paket(
         e.apply()
     }
 
-    fun iptal() {
+    /** Wi-Fi beklerken mobil veriye geçer. İndirici bunu süren inişte değiştiremez, yarım dosya baştan iner. */
+    fun mobilVeriyle() {
+        iptal()
+        indir(kotaliDa = true)
+    }
+
+    fun iptal() = synchronized(kilit) {
         izleyen?.cancel()
+        sira++
         birak(hepsi)
         _hal.value = if (eksikler().isEmpty()) ModelHali.Hazir else ModelHali.Yok
     }
@@ -250,13 +260,15 @@ open class Paket(
      * denenir; [DENEME] kez olmazsa söylenir ve "İndir" yalnızca kalanı indirir.
      */
     private fun izle() {
-        izleyen?.cancel()
+        val benim = synchronized(kilit) { izleyen?.cancel(); ++sira }
         val inecekler = gerekenler()
         val toplam = inecekler.sumOf { it.boy }
         _hal.value = ModelHali.Iniyor(inecekler.filter(::indiMi).sumOf { it.boy }, toplam)
         izleyen = kapsam.launch(Dispatchers.IO) {
             val yeniden = HashMap<ModelDosyasi, Long>() // dosya -> ne zaman yeniden denenecek
             var sorun = ""
+            /** Bu iniş hâlâ geçerliyse yapar; durdurulduysa false. */
+            fun yap(is_: () -> Unit): Boolean = synchronized(kilit) { (sira == benim).also { if (it) is_() } }
             fun olmadi(d: ModelDosyasi, metin: String) {
                 kayit.edit().remove(d.ad).apply()
                 sorun = metin
@@ -265,19 +277,21 @@ open class Paket(
                 if (n <= DENEME) yeniden[d] = System.nanoTime() + n * bekleNs
             }
             while (isActive) {
-                for ((d, an) in yeniden.toMap()) if (System.nanoTime() >= an) {
-                    yeniden.remove(d)
-                    try {
-                        kayit.edit().putLong(d.ad, sirala(d, kayit.getBoolean(kotaliKaydi, false))).apply()
-                    } catch (e: RuntimeException) {
-                        sorun = "İndirme yeniden başlatılamadı."
+                val gecerli = yap {
+                    for ((d, an) in yeniden.toMap()) if (System.nanoTime() >= an) {
+                        yeniden.remove(d)
+                        try {
+                            kayit.edit().putLong(d.ad, sirala(d, kayit.getBoolean(kotaliKaydi, false))).apply()
+                        } catch (e: RuntimeException) {
+                            sorun = "İndirme yeniden başlatılamadı."
+                        }
                     }
                 }
+                if (!gecerli) return@launch
                 val kalan = suren()
                 if (kalan.isEmpty() && yeniden.isEmpty()) {
                     val tamam = eksikler().isEmpty()
-                    _hal.value = if (tamam) ModelHali.Hazir else if (sorun.isEmpty()) ModelHali.Yok else ModelHali.Hata(sorun)
-                    if (tamam) indi()
+                    if (yap { _hal.value = if (tamam) ModelHali.Hazir else if (sorun.isEmpty()) ModelHali.Yok else ModelHali.Hata(sorun) } && tamam) indi()
                     return@launch
                 }
                 var inen = inecekler.filter(::indiMi).sumOf { it.boy }
@@ -286,19 +300,28 @@ open class Paket(
                 for ((d, no) in kalan) {
                     val s = sor(no)
                     when (s?.hal) {
-                        null -> kayit.edit().remove(d.ad).apply()
-                        DownloadManager.STATUS_SUCCESSFUL -> {
-                            if (kalan.size == 1) _hal.value = ModelHali.Denetleniyor
-                            val sonuc = yerlestir(d)
-                            if (sonuc == null) {
-                                kayit.edit().remove(d.ad).apply()
-                                inen += d.boy
-                            } else {
-                                olmadi(d, sonuc)
-                            }
-                            indirici.remove(no) // Dosya taşındıktan sonra: remove() indirdiğini de siler.
+                        null -> suruyor = true // İndirici şu an cevap vermedi; birazdan yine sorulur.
+                        KAYIP -> yap {
+                            // Bildirimden ya da İndirilenler'den kaldırılmış: kullanıcı istemediyse kendiliğinden yeniden başlamaz.
+                            parca(d).delete()
+                            kayit.edit().remove(d.ad).apply()
+                            sorun = "İndirme, telefonun indirme listesinden kaldırılmış. İstersen yeniden başlat; biten dosyalar baştan inmez."
                         }
-                        DownloadManager.STATUS_FAILED -> {
+                        DownloadManager.STATUS_SUCCESSFUL -> {
+                            if (kalan.size == 1) yap { _hal.value = ModelHali.Denetleniyor }
+                            val saglam = saglamMi(d) // Büyük dosyada uzun sürer; o arada durdurulabilsin.
+                            yap {
+                                val sonuc = yerlestir(d, saglam)
+                                if (sonuc == null) {
+                                    kayit.edit().remove(d.ad).apply()
+                                    inen += d.boy
+                                } else {
+                                    olmadi(d, sonuc)
+                                }
+                                indirici.remove(no) // Dosya taşındıktan sonra: remove() indirdiğini de siler.
+                            }
+                        }
+                        DownloadManager.STATUS_FAILED -> yap {
                             indirici.remove(no)
                             if (s.neden == DownloadManager.ERROR_INSUFFICIENT_SPACE) denemeler[d.ad] = DENEME // Yeniden denemek yer açmaz.
                             olmadi(d, sebep(s.neden))
@@ -306,21 +329,22 @@ open class Paket(
                         else -> {
                             inen += s.inen
                             if (s.hal != DownloadManager.STATUS_PAUSED) suruyor = true
-                            else bekleme = if (s.neden == DownloadManager.PAUSED_QUEUED_FOR_WIFI) "Wi-Fi bekleniyor" else "İnternet bekleniyor"
+                            else bekleme = if (s.neden == DownloadManager.PAUSED_QUEUED_FOR_WIFI) WIFI_BEKLIYOR else "İnternet bekleniyor"
                         }
                     }
                 }
-                if (suren().isNotEmpty() || yeniden.isNotEmpty()) _hal.value = ModelHali.Iniyor(inen, toplam, if (suruyor) "" else bekleme)
+                if (suren().isNotEmpty() || yeniden.isNotEmpty()) yap { _hal.value = ModelHali.Iniyor(inen, toplam, if (suruyor) "" else bekleme) }
                 delay(700)
             }
         }
     }
 
-    /** Biten dosyayı denetleyip yerine koyar; olmadıysa nedenini döner. */
-    private fun yerlestir(d: ModelDosyasi): String? {
+    private fun saglamMi(d: ModelDosyasi) = parca(d).let { p -> try { p.length() == d.boy && ozet(p) == d.ozet } catch (e: IOException) { false } }
+
+    /** Biten dosyayı yerine koyar; olmadıysa nedenini döner. */
+    private fun yerlestir(d: ModelDosyasi, saglam: Boolean): String? {
         val p = parca(d)
-        val tamam = try { p.length() == d.boy && ozet(p) == d.ozet } catch (e: IOException) { false }
-        if (!tamam) {
+        if (!saglam) {
             p.delete()
             return "İnen dosya bozuk çıktı. Yeniden dene."
         }
@@ -331,9 +355,10 @@ open class Paket(
 
     private class Satir(val hal: Int, val neden: Int, val inen: Long)
 
+    /** İnişin hâli: listede yoksa [KAYIP], indirici cevap vermediyse null. */
     private fun sor(no: Long): Satir? = try {
         indirici.query(DownloadManager.Query().setFilterById(no))?.use { c ->
-            if (!c.moveToFirst()) null else Satir(
+            if (!c.moveToFirst()) Satir(KAYIP, 0, 0) else Satir(
                 c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
                 c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)),
                 c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)).coerceAtLeast(0),
@@ -353,6 +378,8 @@ open class Paket(
     companion object {
         private const val PAY = 300L * 1024 * 1024
         private const val DENEME = 4
+        private const val KAYIP = -1
+        const val WIFI_BEKLIYOR = "Wi-Fi bekleniyor"
         /** Yeniden denemeden önceki bekleme; denemelerde kısaltılır. */
         internal var bekleNs = 8_000_000_000L
 

@@ -134,6 +134,27 @@ class SohbetTest {
         assertEquals(Mesaj(false, "Çizemedim. Bir daha dener misin?", hata = true), sonMesaj)
     }
 
+    @Test fun olmayan_cevap_yeniden_denenir() {
+        ressam.is_ = { throw FircaHatasi("Çizemedim.") }
+        de("Feneri aç ve bir kedi çiz")
+        assertTrue(sohbet.tekrarOlur.value && sonMesaj.hata)
+        ressam.is_ = { Cizilen("2-a.png", "a cat") }
+        sohbet.yenidenDene(); bekle()
+        assertEquals("fener bir daha yanmaz, hata satırı kalkar", listOf("Feneri aç ve bir kedi çiz", "Feneri açtım.", "İşte çizdim!"), sohbet.mesajlar.value.map { it.metin })
+        assertEquals(listOf("fener:true"), telefon.olan)
+        assertFalse(sohbet.tekrarOlur.value)
+        sohbet.yenidenDene(); bekle(); assertEquals(3, sohbet.mesajlar.value.size)
+        ressam.is_ = { throw FircaHatasi("Çizemedim.") }
+        de("Bir ev çiz"); de("Saat kaç?")
+        assertFalse("sonra başka söz söylendi", sohbet.tekrarOlur.value)
+    }
+
+    @Test fun yedekteki_sohbet_acik_sohbeti_ezmez() {
+        assertTrue(sohbet.geriYukle(listOf(Mesaj(true, "eski"), Mesaj(false, "evet"))))
+        assertEquals(sohbet.mesajlar.value, defter.l)
+        assertFalse(sohbet.geriYukle(listOf(Mesaj(true, "başka")))); assertEquals("eski", sohbet.mesajlar.value[0].metin)
+    }
+
     @Test fun gosterilen_resme_zihin_bakar_eller_karismaz() {
         de("Feneri aç", "1-foto.jpg")
         assertEquals("söz resme söylendi", emptyList<String>(), telefon.olan)

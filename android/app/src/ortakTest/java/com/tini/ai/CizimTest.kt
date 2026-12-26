@@ -8,10 +8,12 @@ import org.junit.Test
 /** Çizim isteğini sözden tanıma. Başka bir elin sözü kapmadığı da denenir. */
 class CizimTest {
     private val t = SahteTelefon()
+    private val n = BellekNot()
+    private val hafiza = BellekNot()
     private var son: String? = null
     private var ayar = Ayar()
     private val yok = "http://127.0.0.1:1"
-    private val eller = Eller(t, Internet(yok, yok, yok, yok, yok), BellekNot(), BellekNot(), BellekHatirlatici(), { ayar }, { f -> ayar = f(ayar) }, sonCizim = { son })
+    private val eller = Eller(t, Internet(yok, yok, yok, yok, yok), n, hafiza, BellekHatirlatici(), { ayar }, { f -> ayar = f(ayar) }, sonCizim = { son })
 
     private fun cizer(vararg sozler: String, eski: String? = null) {
         for (s in sozler) assertEquals(s, ElSonucu.Ciz(s, eski), eller.yap(s))
@@ -114,6 +116,29 @@ class CizimTest {
         assertEquals(ElSonucu.Ciz("Mor bir kedi", null), eller.yap("Mor bir kedi"))
         der("Feneri kapat ve çıplak bir kadın çiz", "Feneri kapattım. Bunu çizemem")
         assertEquals(listOf("fener:true", "fener:false"), t.olan)
+    }
+
+    @Test fun once_cizim_sonra_yazi_ayrilir() {
+        yaparCizer("Bir kedi çiz ve not al: süt alınacak", "Bir kedi çiz"); assertEquals(listOf("süt alınacak"), n.l)
+        yaparCizer("Bir kedi çiz, sonra anneme mesaj at geç kalacağım", "Bir kedi çiz", "sms:111:geç kalacağım")
+        yaparCizer("Feneri aç, bir kedi çiz ve şunu unutma: kahveyi şekersiz severim", "bir kedi çiz", "fener:true"); assertEquals(listOf("kahveyi şekersiz severim"), hafiza.l)
+        t.olan.clear(); der("Feneri aç ve not al: ekmek ve süt", "Not aldım: ekmek ve süt"); assertEquals(listOf("fener:true"), t.olan)
+        // Metni olmayan yazı işi: çizim ayrıdır, metin sorulur.
+        yaparCizer("Not al ve bir kedi çiz", "bir kedi çiz"); der("ekmek", "Not aldım: ekmek")
+    }
+
+    @Test fun yazidan_sonraki_cizim_sorulur() {
+        val soz = "Not al: süt alınacak ve bir kedi çiz"
+        der(soz, "\"bir kedi çiz\" kısmını çizeyim mi, yoksa nota mı yazayım?"); assertTrue(n.l.isEmpty())
+        val c = eller.yap("Çiz") as ElSonucu.Ciz
+        assertEquals("bir kedi çiz", c.istek); assertEquals("Not aldım: süt alınacak.", c.once!!.metin); assertEquals(listOf("süt alınacak"), n.l)
+        for (yanit in listOf("Nota yaz", "Hayır", "çizme, nota yaz")) { n.l = emptyList(); der(soz, "çizeyim mi"); der(yanit, "Not aldım"); assertEquals(yanit, listOf("süt alınacak ve bir kedi çiz"), n.l) }
+        n.l = emptyList(); der(soz, "çizeyim mi"); der("Vazgeç", "vazgeçtim"); assertTrue(n.l.isEmpty())
+        der("Anneme mesaj at geç kalacağım, sonra bir gemi çiz", "yoksa mesaja mı"); assertEquals("bir gemi çiz", (eller.yap("ikisini de yap") as ElSonucu.Ciz).istek); assertEquals(listOf("sms:111:geç kalacağım"), t.olan)
+        der("Şunu unutma: kedim turuncu ve bir kedi çiz", "aklımda mı")
+        eller.yap("vazgeç")
+        // Bağlaç yoksa ya da "sonra" vakitse söz bütünüyle nottur.
+        n.l = emptyList(); der("Not al: ödev için harita çiz", "Not aldım"); der("Not al: okuldan sonra ağaç çiz", "Not aldım"); assertEquals(listOf("ödev için harita çiz", "okuldan sonra ağaç çiz"), n.l)
     }
 
     @Test fun resmin_parcasi_is_sanilmaz() = cizer(

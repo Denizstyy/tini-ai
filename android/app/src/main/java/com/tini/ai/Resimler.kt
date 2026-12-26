@@ -41,6 +41,14 @@ class Resimler(private val app: Context) {
 
     fun ac(ad: String): Bitmap? = yol(ad)?.let { BitmapFactory.decodeFile(it.path) }
 
+    /** Zihnin bakacağı hâli; silinmiş ya da bozulmuşsa null. */
+    fun oku(ad: String): ByteArray? {
+        val f = yol(ad) ?: return null
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.path, o)
+        return if (o.outWidth <= 0) null else try { f.readBytes() } catch (e: IOException) { null }
+    }
+
     /** Hazır bir dosyayı klasöre taşır, yeni adını döner. */
     fun al(f: File): String {
         val ad = "${System.currentTimeMillis()}-${sira.incrementAndGet()}.${f.extension}"

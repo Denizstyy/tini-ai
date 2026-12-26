@@ -127,6 +127,38 @@ class GozTest {
         assertEquals(0, acik)
     }
 
+    @Test fun yazi_okunurken_gozler_ayrintili_acilir_uzun_satir_yinelenmez() {
+        val uzun = "Bu satır bir kez yazıyor ama model onu iki kez okudu."
+        SahteSunucu("$uzun\n$uzun\nEkmek 15,00\nEkmek 15,00\n", "Kedi.").use { s ->
+            var ince = 0; var duz = 0; var bitti = 0
+            val z = Zihin({ g, _ -> duz++; s.adres(g) }, resimOku = oku, okumaAdresi = { ince++; s.adres(true) }) { bitti++ }
+            val c = z.cevapla("", emptyList(), "Burada ne yazıyor?", null, { true }, "b.jpg") {}
+            assertEquals(listOf(1, 2), listOf(uzun, "Ekmek 15,00").map { x -> c.lines().count { it == x } })
+            z.cevapla("", emptyList(), "Bu ne?", null, { true }, "b.jpg") {}
+            assertEquals(listOf(1, 1, 2), listOf(ince, duz, bitti))
+        }
+    }
+
+    @Test fun bolum_bolum_takilan_okuma_durur() = SahteSunucu("Başlık\n" + "birinci uzun satır\nikinci uzun satır\n".repeat(40)).use { s ->
+        val c = Zihin({ _, _ -> s.adres(true) }, resimOku = oku).cevapla("", emptyList(), "Yazanları oku", null, { true }, "b.jpg") {}
+        assertTrue(c, c.lines().count { it == "ikinci uzun satır" } in 1..4)
+    }
+
+    @Test fun cok_uzun_yazismada_da_resmi_gorur_silinince_uydurmaz() {
+        val g = listOf(Mesaj(true, "Bu ne?", resim = "b.jpg"), Mesaj(false, "Bir sayfa. " + "y".repeat(3_500)))
+        val i = istek(g, "Rengi ne?")
+        assertEquals("resmin mesajı düştü, resim soruyla gider", listOf(b64("b.jpg")), resimler(i).map { it.second })
+        assertTrue("Rengi ne?" in yazi(icerik(i).last()))
+        val yok = istek(soru(1, "yok.jpg"), "Rengi ne?")
+        assertTrue(yazi(icerik(yok).last()), "artık göremiyorsun" in yazi(icerik(yok).last()))
+        assertTrue("göremiyorsun" !in istek(soru(1), "Rengi ne?").toString())
+    }
+
+    @Test fun uzun_yazinin_cevirisi_kisaltilmaz() {
+        fun enCok(s: String) = Zihin.istek("", emptyList(), s, null).let { it["max_tokens"]!!.jsonPrimitive.content.toInt() to ("Hepsini çevir" in it.toString()) }
+        assertEquals(1_400 to true, enCok("Şunu Türkçeye çevir:\n" + "The cat sat on the mat. ".repeat(20))); assertEquals(350 to false, enCok("Cat ne demek, çevir"))
+    }
+
     @Test fun gozleri_inmemis_tini_resim_sorusunda_soyler() = SahteSunucu("Bilmem.").use { s ->
         val z = Zihin({ _, _ -> s.adres(false) }, resimOku = oku)
         val h = runCatching { z.cevapla("", emptyList(), "Bu ne?", null, { true }, "b.jpg") {} }.exceptionOrNull()
@@ -198,9 +230,12 @@ http.server.HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])
             assertTrue(b.goz); assertNotEquals(a, b)
             assertEquals("gözlü motor düz soruya da bakar", b, m.ensureRunning(zihin))
             assertEquals(b, m.ensureRunning(zihin, goz))
+            val ince = m.ensureRunning(zihin, goz, ince = true)
+            assertNotEquals("yazı okumak için gözler yeniden açılır", b, ince)
+            assertEquals("ayrıntılı göz düz resme de bakar", ince, m.ensureRunning(zihin, goz))
             assertTrue(!m.ensureRunning(zihin2).goz)
             val acilislar = File(p.path + ".log").readLines()
-            assertEquals(listOf(false, true, false), acilislar.map { "--mmproj ${goz.path}" in it })
+            assertEquals(listOf(false, true, true, false), acilislar.map { "--mmproj ${goz.path}" in it }); assertEquals(listOf(false, false, true, false), acilislar.map { "--image-min-tokens 560" in it })
             val h = runCatching { m.ensureRunning(zihin, f("oldur.gguf")) }.exceptionOrNull()
             assertTrue("Android belleği geri aldıysa öyle denir: $h", h is MotorHatasi && "bellek" in h.message!!)
         } finally {

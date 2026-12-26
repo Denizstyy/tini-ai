@@ -46,6 +46,7 @@ class EkranTest : EkranDenemesi() {
         modeller()
         app.ayarlar.degistir { it.copy(kurulduMu = true, isim = "Deniz", sehir = "Bandırma") }
         app.hatirlaticilar.ekle(java.time.LocalDateTime.now().plusDays(1).withHour(9).withMinute(0), "ilacımı almayı")
+        app.hatirlaticilar.ekle(java.time.LocalDateTime.now().plusDays(1).withHour(21).withMinute(0), "köpeği gezdirmeyi", java.time.DayOfWeek.entries.take(5)); app.liste.yaz(listOf("ekmek"))
         app.notlar.yaz(listOf("süt alınacak")); app.hafiza.yaz(listOf("kahveyi şekersiz severim"))
         ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java).putExtra("nere", "ayarlar")).use { s -> bekle(); s.onActivity { cek(it.window.decorView, "5-ayarlar", 1080, 7600) } }
     }
@@ -83,6 +84,34 @@ class EkranTest : EkranDenemesi() {
         assertEquals(2, saatler.scheduledAlarms.size)
         d.hepsi().forEach { d.sil(it.no) }
         assertEquals(0, saatler.scheduledAlarms.size)
+    }
+
+    @Test @Config(sdk = [35]) fun tekrar_eden_hatirlatici_siradaki_gune_kurulur() {
+        val saatler = shadowOf(app.getSystemService(android.app.AlarmManager::class.java))
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val d = app.hatirlaticilar
+        val dun = java.time.LocalDateTime.now().minusDays(1).withNano(0)
+        d.ekle(dun, "ilacımı", java.time.DayOfWeek.entries)
+        HatirlaticiAlici().onReceive(app, Intent(HatirlaticiAlici.CAL)); bekle(10)
+        val h = HatirlaticiDeposu(app).hepsi().single()
+        assertEquals(7, h.tekrar.size)
+        assertTrue("${h.zaman}", h.zaman > java.time.LocalDateTime.now() && h.zaman <= dun.plusDays(2) && h.zaman.toLocalTime() == dun.toLocalTime())
+        assertEquals("tek alarm, sıradaki güne", 1, saatler.scheduledAlarms.size)
+        assertEquals("Hatırlatayım: ilacımı.", app.sohbet.mesajlar.value.last().metin)
+        d.gelenler(); assertEquals("hemen yeniden çalmaz", 1, app.sohbet.mesajlar.value.size)
+        d.sil(h.no); assertEquals(0, saatler.scheduledAlarms.size)
+    }
+
+    @Test @Config(sdk = [35]) fun yeni_hatirlatici_eski_bildirimin_yerine_gecmez() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        for (m in listOf("ilacımı", "çayı")) {
+            app.hatirlaticilar.ekle(java.time.LocalDateTime.now().minusSeconds(1), m)
+            HatirlaticiAlici().onReceive(app, Intent(HatirlaticiAlici.CAL)); bekle(5)
+        }
+        val b = shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications
+        assertEquals(2, b.size)
+        fun ertelenen(n: android.app.Notification) = shadowOf(n.actions[0].actionIntent).savedIntent.getStringExtra("metin")
+        assertEquals(setOf("ilacımı", "çayı"), b.map(::ertelenen).toSet())
     }
 
     @Test @Config(sdk = [34]) fun mikrofonsuz_maskot_uygulamayi_acar() {
@@ -206,6 +235,47 @@ class EkranTest : EkranDenemesi() {
         app.modeller.iptal()
         assertEquals(0, s.requestCount)
         assertEquals(ModelHali.Yok, app.modeller.hal.value)
+    }
+
+    @Test @Config(sdk = [35]) fun listeden_kaldirilan_indirme_soylenir() {
+        val s = indirici()
+        val m = app.modeller.firca
+        m.indir()
+        app.getSystemService(android.app.DownloadManager::class.java).remove(0L) // Kullanıcı bildirimden kaldırdı.
+        sonuna { m.hal.value is ModelHali.Hata }
+        assertTrue("${m.hal.value}", "kaldırılmış" in (m.hal.value as ModelHali.Hata).metin)
+        assertEquals("kendiliğinden yeniden başlamaz", 0, s.requestCount)
+        m.indir(); assertTrue(m.hal.value is ModelHali.Iniyor)
+        m.iptal(); bekle(30); assertEquals("durdurulan iniş geri gelmez", ModelHali.Yok, m.hal.value)
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun wifi_beklerken_mobil_veriye_gecilir() {
+        val s = indirici()
+        modeller(); app.ayarlar.degistir { it.copy(kurulduMu = true) }
+        val m = app.modeller.goz
+        // Sahte indirici bekleme nedenini veremiyor; durum elle konur.
+        org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<ModelHali>>(m, "_hal").value = ModelHali.Iniyor(0, 1, Paket.WIFI_BEKLIYOR)
+        ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java).putExtra("nere", "ayarlar")).use { a -> bekle(); a.onActivity { dokun(it.window.decorView, "Mobil veriyle indir") } }
+        assertEquals(1, s.requestCount)
+        assertTrue("yeni istek mobil veriyle", shadowOf(s.getRequest(0)).allowedOverMetered)
+        m.iptal()
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun cevabin_altindaki_dugmeler() {
+        sohbetli()
+        ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java)).use { a ->
+            bekle()
+            a.onActivity { x ->
+                val v = x.window.decorView
+                dokun(v, "Kopyala")
+                assertEquals("Sonuç 144.", app.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text)
+                assertTrue("Sesli oku" in yazilar(v))
+                app.uyari.value = "Bu resmi açamadım."; bekle(); cek(v, "23-uyari")
+                assertTrue("Bu resmi açamadım." in yazilar(v)); dokun(v, "Tamam"); assertEquals(null, app.uyari.value)
+                app.sohbet.yaz("Bugün çok yoruldum"); sonuna { !app.sohbet.mesgul }; bekle(); cek(v, "24-yeniden-dene")
+                assertTrue(yazilar(v), "Yeniden dene" in yazilar(v) && "Kopyala" !in yazilar(v))
+            }
+        }
     }
 
     @Test @Config(sdk = [35]) fun sinama_modelsiz_de_cokmez() {

@@ -116,6 +116,7 @@ fun CizimYeri() {
 }
 
 private const val KARE = 12
+private const val YOK = "Bu resim artık telefonda yok."
 val CIZIM_BOYU = 280.dp
 private val BOYALAR = listOf(0xFF6B3FA6, 0xFFB58AE8, 0xFFFFBF73, 0xFFE8673A, 0xFFFDEEDA, 0xFFE8766D, 0xFFF5B342).map { Color(it) }
 
@@ -128,7 +129,7 @@ fun ResimDugmesi() {
     val ceken = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { oldu -> if (oldu) app.resimAl(app.resimler.kameraYeri()) }
     fun ac(yoksa: String, f: () -> Unit) {
         acik = false
-        try { f() } catch (e: ActivityNotFoundException) { app.sohbet.bildir(yoksa) }
+        try { f() } catch (e: ActivityNotFoundException) { app.uyari.value = yoksa }
     }
     val renk = MaterialTheme.colorScheme.primary
     Box {
@@ -147,6 +148,16 @@ private fun DrawScope.resimSimgesi(renk: Color) {
     drawRoundRect(renk, Offset(1.5f * u, 3.5f * u), Size(21 * u, 17 * u), CornerRadius(3 * u), style = Stroke(2.2f * u))
     drawCircle(renk, 1.9f * u, Offset(7.6f * u, 9 * u))
     drawPath(Path().apply { for ((i, p) in listOf(4f to 17.6f, 9.4f to 12.6f, 12.4f to 15.2f, 16.4f to 10.4f, 20f to 14.6f, 20f to 17.6f).withIndex()) if (i == 0) moveTo(p.first * u, p.second * u) else lineTo(p.first * u, p.second * u); close() }, renk)
+}
+
+/** Resim eklenemedi: nedeni, okunana kadar yazı alanının üstünde durur. */
+@Composable
+fun UyariSatiri(metin: String, kapat: () -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).padding(start = 14.dp, end = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(metin, Modifier.weight(1f).padding(vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, fontSize = 15.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.error)
+    TextButton(kapat) { Text("Tamam") }
 }
 
 /** Yazı alanının üstünde: eklenmiş ama gönderilmemiş resim. */
@@ -168,7 +179,9 @@ fun BuyukResim(ad: String, kapat: () -> Unit) {
     val kapsam = rememberCoroutineScope()
     var bilgi by remember { mutableStateOf("") }
     val kaydet = {
-        kapsam.launch { bilgi = if (withContext(Dispatchers.IO) { resimler.galeriyeKaydet(ad) }) "Galeriye kaydettim." else "Kaydedemedim. Telefonda yer kalmamış olabilir." }
+        kapsam.launch {
+            bilgi = withContext(Dispatchers.IO) { if (resimler.yol(ad) == null) YOK else if (resimler.galeriyeKaydet(ad)) "Galeriye kaydettim." else "Kaydedemedim. Telefonda yer kalmamış olabilir." }
+        }
         Unit
     }
     val izinliKaydet = izinIsteyici(Manifest.permission.WRITE_EXTERNAL_STORAGE, kaydet)
@@ -183,7 +196,7 @@ fun BuyukResim(ad: String, kapat: () -> Unit) {
                     if (Build.VERSION.SDK_INT < 29) izinliKaydet else kaydet, Modifier.heightIn(min = 52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB35C), contentColor = Color(0xFF2C1748)),
                 ) { Text("Galeriye kaydet", fontWeight = FontWeight.Bold) }
-                OutlinedButton({ resimler.paylas(ad)?.let(c::startActivity) }, Modifier.heightIn(min = 52.dp), colors = beyaz) { Text("Paylaş", fontWeight = FontWeight.Bold) }
+                OutlinedButton({ resimler.paylas(ad).let { if (it == null) bilgi = YOK else c.startActivity(it) } }, Modifier.heightIn(min = 52.dp), colors = beyaz) { Text("Paylaş", fontWeight = FontWeight.Bold) }
             }
         }
     }
