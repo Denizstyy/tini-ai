@@ -121,6 +121,32 @@ class EkranTest : EkranDenemesi() {
         assertTrue("2 ders: matematik, fizik" in b.extras.getString("android.text")!!)
     }
 
+    @Test @Config(sdk = [26, 35], qualifiers = "w411dp-h891dp-420dpi") fun yeni_sohbet_eskisini_kaybetmez() {
+        app.ayarlar.degistir { it.copy(kurulduMu = true, isim = "Deniz") }
+        fun konus(vararg m: Mesaj) { app.sohbet.geriYukle(m.toList()); app.sohbet.yeniSohbet() }
+        konus(Mesaj(false, "Hatırlatayım: çayı.")); assertEquals("Tini'nin tek başına söylediği sohbet değildir.", 0, app.arsiv.liste.value.size)
+        konus(Mesaj(true, "Fotosentez nedir?"), Mesaj(false, "Bitkilerin besin yapması."), Mesaj(false, "olmadı", hata = true))
+        konus(Mesaj(true, "Tarih sınavıma nasıl çalışayım, konular çok uzun ve zamanım az kaldı"), Mesaj(false, "Önce özet çıkar."))
+        val l = app.arsiv.liste.value
+        assertEquals(listOf(2, 2), l.map { it.adet }); assertEquals("Fotosentez nedir?", l[1].baslik); assertTrue(l[0].neZaman(), l[0].neZaman().startsWith("Bugün "))
+        assertEquals("dosyadan okunur", l, SohbetArsivi(File(app.filesDir, "sohbetler")) { }.also { it.yenile() }.liste.value)
+        modeller()
+        ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java)).use { x -> bekle(); x.onActivity { val v = it.window.decorView; assertTrue(yazilar(v), "Eski sohbetler" in yazilar(v) && "Fotosentez nedir?" in yazilar(v)); cek(v, "12-eski-sohbetler", 1080, 3000) } }
+        app.sohbet.eskiyiAc(l[1].no); bekle(5)
+        assertEquals(listOf("Fotosentez nedir?", "Bitkilerin besin yapması."), app.sohbet.mesajlar.value.map { it.metin }); assertEquals(1, app.arsiv.liste.value.size)
+        app.sohbet.eskiyiAc(l[0].no); assertEquals("açık sohbetin üstüne yazmaz", 2, app.sohbet.mesajlar.value.size); assertEquals(1, app.arsiv.liste.value.size)
+    }
+
+    @Test @Config(sdk = [35]) fun eski_sohbet_silinince_resmi_de_gider() {
+        val dusen = ArrayList<Set<String>>()
+        val d = SohbetArsivi(File(app.cacheDir, "arsiv"), 2) { dusen += it }
+        fun koy(an: Long, resim: String) = d.koy(listOf(Mesaj(true, "s$an", resim = resim), Mesaj(false, "c")), an)
+        koy(1, "a.png"); koy(1, "b.png"); koy(5, "b.png")
+        assertEquals("en eskisi yer açar", listOf(5L, 2L), d.liste.value.map { it.no }); assertEquals(listOf(setOf("a.png")), dusen)
+        d.sil(2); assertEquals("öbür sohbette geçen resim durur", 1, dusen.size)
+        assertEquals(setOf("b.png"), d.resimler()); d.hepsiniSil(); assertEquals(setOf("b.png"), dusen.last()); assertEquals(0, d.liste.value.size)
+    }
+
     @Test @Config(sdk = [35]) fun yeni_hatirlatici_eski_bildirimin_yerine_gecmez() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         for (m in listOf("ilacımı", "çayı")) {

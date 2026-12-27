@@ -23,7 +23,7 @@ Ubuntu 26.04 üzerinde geliştirildi. Testler her değişiklikte Ubuntu'da ve Fe
 ## Kullanım
 
 - Üstüne tıkla ve konuş. Fareyle tutup taşı. Sağ tıkla: yazılı sohbet, durdur, gizle, kapat.
-- Yazılı ve sesli sohbet tektir: sesle konuştukların yazılı sohbette görünür, Tini ikisinde de öncekileri hatırlar. Tini'yi kapatsan da kalır; baştan başlamak için yazılı sohbette "Yeni sohbet"e bas.
+- Yazılı ve sesli sohbet tektir: sesle konuştukların yazılı sohbette görünür, Tini ikisinde de öncekileri hatırlar. Tini'yi kapatsan da kalır; baştan başlamak için yazılı sohbette "Yeni sohbet"e bas. Telefonda eskisi kaybolmaz, boş sohbet ekranındaki "Eski sohbetler"e geçer; dokununca kaldığı yerden sürer.
 - Üst çubukta, Discord gibi uygulamaların yanında Tini simgesi durur. Tıkla: konuş, Tini'yi gizle ya da göster, yazılı sohbet, ses seçimi, model seçimi, izinler, API, kapat. Fedora'da simgenin görünmesi için GNOME'un AppIndicator eklentisi açık olmalı.
 - Ses menüsünden beş kadın ve beş erkek sesinden birini seç. Tini yeni sesiyle kısa bir cümle söyler, seçimin yeniden kurulumda da kalır.
 - Model menüsünden (ya da yazılı sohbetteki Model düğmesinden) Tini'nin hangi modelle düşüneceğini seç. Ayrıntısı aşağıda.
@@ -54,7 +54,7 @@ Hatırlatıcılar yalnızca bilgisayar ve Tini açıkken çalar. Kapalıyken zam
 
 ## Resimler
 
-**Resme bakma:** Yazılı sohbetteki resim düğmesine bas ya da resmi yapıştır veya sürükleyip bırak, sonra sorunu yaz: "Bu ne?", "Bu fişte toplam ne kadar?" Seçtiğin model bakar, ek bir şey inmez. Küçük modeller yanılabilir. Eklediğin resimler `~/tini-ai/gorseller` klasöründe durur, "Yeni sohbet" deyince silinir.
+**Resme bakma:** Yazılı sohbetteki resim düğmesine bas ya da resmi yapıştır veya sürükleyip bırak, sonra sorunu yaz: "Bu ne?", "Bu fişte toplam ne kadar?" Seçtiğin model bakar, ek bir şey inmez. Küçük modeller yanılabilir. Eklediğin resimler `~/tini-ai/gorseller` klasöründe durur, "Yeni sohbet" deyince silinir. Telefonda "Yeni sohbet" eskisini saklar (en çok 30 sohbet), oradan "Sil" ile silersin.
 
 **Resim çizme:** Yazarak ya da konuşarak iste. İlk seferde Tini izin ister ve bir kez 5,2 GB indirir. Resimler sohbette çıkar ve Resimler içindeki Tini klasörüne kaydedilir.
 

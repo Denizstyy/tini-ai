@@ -204,16 +204,6 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
             if (!sohbet.mesgul) konus()
         }
     }
-    var siliniyor by remember { mutableStateOf(false) }
-    if (siliniyor) {
-        AlertDialog(
-            onDismissRequest = { siliniyor = false },
-            title = { Text("Yeni sohbet açılsın mı?") },
-            text = { Text("Bu sohbet silinir. Notların, hatırlatıcıların ve aklımda tuttuklarım kalır.") },
-            confirmButton = { TextButton({ siliniyor = false; sohbet.yeniSohbet() }) { Text("Yeni sohbet") } },
-            dismissButton = { TextButton({ siliniyor = false }) { Text("Vazgeç") } },
-        )
-    }
     val yazili = metin.isNotBlank() || taslak != null
     val basladi = metin.length >= 3
     LaunchedEffect(basladi) { if (basladi) c.tini.yaziliyor() }
@@ -232,7 +222,7 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
                     Text("Tini", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
                     Text(halYazisi(baslikta), fontSize = 14.sp, maxLines = 2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
-                if (mesajlar.isNotEmpty()) TextButton(onClick = { siliniyor = true }) { Text("Yeni sohbet", color = MaterialTheme.colorScheme.onPrimaryContainer) }
+                if (mesajlar.isNotEmpty()) TextButton(onClick = sohbet::yeniSohbet) { Text("Yeni sohbet", color = MaterialTheme.colorScheme.onPrimaryContainer) }
                 TextButton(onClick = ayarlaraGit) { Text("Ayarlar", color = MaterialTheme.colorScheme.onPrimaryContainer) }
             }
             // Klavye açıkken sahne küçülür ki yazılanlar görünsün.
@@ -265,9 +255,10 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
                 Text("Mikrofona dokunup konuş ya da yaz.", Modifier.padding(top = 4.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ayar.ekranda && ustte) Text("Uygulamadan çıkınca ekranında gezerim.", Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (o in ONERILER) {
-                    Text(o, Modifier.fillMaxWidth().clickable(role = Role.Button, enabled = konusabilir) { sohbet.yaz(o) }.heightIn(min = 48.dp).padding(vertical = 13.dp), fontSize = 17.sp)
+                    Text(o, Modifier.fillMaxWidth().clickable(role = Role.Button) { sohbet.yaz(o) }.heightIn(min = 48.dp).padding(vertical = 13.dp), fontSize = 17.sp)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 2.dp)
                 }
+                EskiSohbetler()
             }
         } else {
             LazyColumn(
@@ -319,6 +310,43 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
     }
 }
 
+/** Kaldırılmış sohbetler: dokununca kaldığı yerden sürer. */
+@Composable
+private fun EskiSohbetler() {
+    val app = LocalContext.current.tini
+    val eskiler by app.arsiv.liste.collectAsStateWithLifecycle()
+    if (eskiler.isEmpty()) return
+    var hepsi by rememberSaveable { mutableStateOf(false) }
+    var silinecek by remember { mutableStateOf<EskiSohbet?>(null) }
+    var hepsiSilinecek by remember { mutableStateOf(false) }
+    if (silinecek != null || hepsiSilinecek) {
+        val kapat = { silinecek = null; hepsiSilinecek = false }
+        AlertDialog(
+            onDismissRequest = kapat,
+            title = { Text(if (hepsiSilinecek) "Eski sohbetlerin hepsi silinsin mi?" else "Bu sohbet silinsin mi?") },
+            text = { Text(silinecek?.baslik ?: "${eskiler.size} sohbet silinir ve geri gelmez.") },
+            confirmButton = { TextButton({ val s = silinecek; kapat(); if (s != null) app.arsiv.sil(s.no) else app.arsiv.hepsiniSil() }) { Text("Sil") } },
+            dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
+        )
+    }
+    Text("Eski sohbetler", Modifier.padding(top = 28.dp, bottom = 4.dp).semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    for (e in if (hepsi) eskiler else eskiler.take(3)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).clickable(onClickLabel = "Bu sohbeti aç", role = Role.Button) { app.sohbet.eskiyiAc(e.no) }.padding(vertical = 10.dp)) {
+                Text(e.baslik, fontSize = 17.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(e.neZaman(), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton({ silinecek = e }, Modifier.semantics { contentDescription = "Sil: ${e.baslik}" }) { Text("Sil") }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 2.dp)
+    }
+    val bosluk = androidx.compose.foundation.layout.PaddingValues(end = 20.dp)
+    Row {
+        if (eskiler.size > 3) TextButton({ hepsi = !hepsi }, contentPadding = bosluk) { Text(if (hepsi) "Daha az göster" else "Hepsini göster (${eskiler.size})") }
+        if (hepsi || eskiler.size <= 3) TextButton({ hepsiSilinecek = true }, contentPadding = bosluk) { Text("Hepsini sil") }
+    }
+}
+
 @Composable
 private fun WindowInsets.getBottomDp(): Int {
     val d = androidx.compose.ui.platform.LocalDensity.current
@@ -338,7 +366,7 @@ private fun MesajSatiri(m: Mesaj, degisir: Boolean, buyut: (String) -> Unit) = B
     } else {
         Column(Modifier.widthIn(max = 560.dp).padding(end = 24.dp)) {
             SelectionContainer {
-                Text(m.metin, fontSize = 17.sp, lineHeight = 26.sp, color = if (m.hata) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground)
+                Text(remember(m.metin) { bicimli(m.metin) }, fontSize = 17.sp, lineHeight = 26.sp, color = if (m.hata) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground)
             }
             m.resim?.let {
                 Spacer(Modifier.height(8.dp))
@@ -364,7 +392,8 @@ private fun CevapDugmeleri(m: Mesaj, tekrarOlur: Boolean, konusabilir: Boolean) 
             if (tekrarOlur) OutlinedButton(sohbet::yenidenDene) { Text("Yeniden dene") }
         } else {
             val bosluk = androidx.compose.foundation.layout.PaddingValues(end = 20.dp)
-            TextButton({ c.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Tini", m.metin)) }, contentPadding = bosluk) { Text("Kopyala") }
+            TextButton({ c.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Tini", bicimli(m.metin).text)) }, contentPadding = bosluk) { Text("Kopyala") }
+            if (konusabilir && m.metin.endsWith("…")) TextButton({ sohbet.yaz("Devam et") }, contentPadding = bosluk) { Text("Devam et") }
             if (konusabilir) TextButton({ sohbet.sesliOku(m.metin) }, contentPadding = bosluk) { Text("Sesli oku") }
         }
     }

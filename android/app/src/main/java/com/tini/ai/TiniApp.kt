@@ -41,6 +41,7 @@ class TiniApp : Application() {
     lateinit var ayarlar: AyarDeposu private set
     lateinit var modeller: ModelDeposu private set
     lateinit var sohbet: Sohbet private set
+    lateinit var arsiv: SohbetArsivi private set
     private lateinit var motor: Motor
     private lateinit var firca: Firca
     lateinit var ses: SesDolabi private set
@@ -90,7 +91,7 @@ class TiniApp : Application() {
 
     /** Uygulama açılırken, ne sohbette ne yazı alanında olan resimleri siler. */
     private fun resimleriTemizle() {
-        temizlik = kapsam.launch(Dispatchers.IO) { synchronized(resimKilidi) { resimler.temizle(sohbet.resimler + setOfNotNull(taslak.value)) } }
+        temizlik = kapsam.launch(Dispatchers.IO) { synchronized(resimKilidi) { resimler.temizle(sohbet.resimler + arsiv.resimler() + sohbet.resimler + setOfNotNull(taslak.value)) } }
     }
 
     private val yedek get() = Yedek(ayarlar, notlar, hafiza, liste, hatirlaticilar, sohbet, dersler, takvim)
@@ -152,10 +153,12 @@ class TiniApp : Application() {
         }
         val zihin = Zihin(adres, { hafiza.oku() }, { resimler.oku(it) }, { resimler.kucukOku(it) }, bitti = { motor.done() }, baskaIs = motor::baskaIs)
         val ressam = TelefonRessami(zihin, firca, resimler, modeller::fircaYolu, { ModelDeposu.bosBellek(this) }, motor::stop, cacheDir)
+        arsiv = SohbetArsivi(File(filesDir, "sohbetler"), resimDustu = ::resimleriSil)
         sohbet = Sohbet(
             kapsam, { ayarlar.simdi }, eller, zihin, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")), ressam, ::resimleriSil,
-            bitti = ses::kullanildi, unutuldu = motor::unut,
+            bitti = ses::kullanildi, unutuldu = motor::unut, arsiv = arsiv,
         )
+        kapsam.launch(Dispatchers.IO) { arsiv.yenile() }
         resimleriTemizle() // Uygulama yarıda kapandıysa kalanlar.
         kapsam.launch {
             // Fırça inince beklettiği isteği çizer; konuşma sürüyorsa bitmesini bekler.

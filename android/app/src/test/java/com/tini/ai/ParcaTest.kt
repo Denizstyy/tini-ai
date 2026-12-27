@@ -71,6 +71,22 @@ class ParcaTest {
         } finally { s.stop(0) }
     }
 
+    @Test fun uzun_istenince_uzun_yazar() {
+        for (x in listOf("Fotosentezi ayrıntılı anlat", "Bana uzun bir masal anlat", "Arkadaşlık hakkında bir kompozisyon yaz", "Bir hikâye anlat", "devam et", "Devamını anlat")) assertTrue(x, Zihin.uzunIstendi(x))
+        for (x in listOf("Kısa bir masal anlat", "Uzun boylu biri miyim", "Fotosentez nedir", "Yol çok uzun", "Hikâyeyi beğendim")) assertTrue(x, !Zihin.uzunIstendi(x))
+        fun enCok(s: String) = Zihin.istek("", emptyList(), s, null)["max_tokens"].toString().toInt()
+        assertTrue(enCok("Uzun bir masal anlat") > 2 * enCok("Fotosentez nedir"))
+        val t = SahteTelefon()
+        fun e(son: String) = Eller(t, Internet("http://127.0.0.1:1"), BellekNot(), BellekNot(), BellekHatirlatici(), { Ayar() }, {}, { son }).yap("devam et")
+        assertEquals("yarıda kalan masal sürer", null, e("Sincap ormana girmiş…")); assertTrue(t.olan.isEmpty()); e("Tamam."); assertEquals(listOf("medya:OYNAT"), t.olan)
+    }
+
+    @Test fun yildizlar_bicime_doner() {
+        val b = bicimli("### Nedenler\n* **Savaş**: uzun\n- iki * üç = 6\n2 ** 3")
+        assertEquals("Nedenler\n• Savaş: uzun\n• iki * üç = 6\n2 ** 3", b.text)
+        assertEquals(listOf("Nedenler", "Savaş"), b.spanStyles.map { b.text.substring(it.start, it.end) })
+    }
+
     @Test fun yardimcilar() {
         assertEquals("905321234567", AndroidTelefon.uluslararasi("0532 123 45 67")); assertEquals("905321234567", AndroidTelefon.uluslararasi("+90 532 123 45 67")); assertEquals("905321234567", AndroidTelefon.uluslararasi("532 123 4567"))
         assertEquals("491701234567", AndroidTelefon.uluslararasi("0049 170 1234567"))
