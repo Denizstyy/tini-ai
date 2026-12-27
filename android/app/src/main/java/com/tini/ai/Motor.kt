@@ -28,6 +28,8 @@ class Motor(
     private val binary: File = File(libDir, "libllama-server.so"),
     private val logFile: File = File(context.cacheDir, "tini-server.log"),
     private val threads: Int = defaultThreads(),
+    /** Tini ekranda değilken boş duran model kaç saniye bellekte kalır. */
+    private val gizliyken: Long = HIDDEN_S,
 ) {
     private var process: Process? = null
     private var endpoint: MotorAdresi? = null
@@ -134,6 +136,11 @@ class Motor(
         timer.execute { synchronized(this) { hidden = true; if (process?.isAlive == true && !inUse) scheduleIdleStop() } }
     }
 
+    /** Tini is on the screen again: the model gets its full idle time back. */
+    fun gorunur() {
+        timer.execute { synchronized(this) { hidden = false; if (process?.isAlive == true && !inUse) scheduleIdleStop() } }
+    }
+
     /**
      * Android is short of memory, or the app went to the background: stop soon, but let a
      * running turn finish (opening an app also sends the app to the background). Returns at
@@ -171,7 +178,7 @@ class Motor(
 
     private fun scheduleIdleStop() {
         idleStop?.cancel(false)
-        val seconds = if (memoryShort) MEMORY_SHORT_S else if (hidden) HIDDEN_S else TimeUnit.MINUTES.toSeconds(IDLE_MINUTES)
+        val seconds = if (memoryShort) MEMORY_SHORT_S else if (hidden) gizliyken else TimeUnit.MINUTES.toSeconds(IDLE_MINUTES)
         idleStop = timer.schedule({ stopIfIdle() }, seconds, TimeUnit.SECONDS)
     }
 
