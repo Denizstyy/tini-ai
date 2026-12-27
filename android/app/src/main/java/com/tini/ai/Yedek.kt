@@ -23,7 +23,7 @@ class YedekHatasi(metin: String) : Exception(metin)
  */
 class Yedek(
     private val ayarlar: AyarDeposu, private val notlar: Notlar, private val hafiza: Notlar, private val liste: Notlar,
-    private val hatirlaticilar: Hatirlaticilar, private val sohbet: Sohbet, private val dersler: Notlar, private val takvim: Notlar,
+    private val hatirlaticilar: Hatirlaticilar, private val sohbet: Sohbet, private val dersler: Notlar, private val takvim: Notlar, private val puanlar: Notlar,
 ) {
     fun al(): String {
         val a = ayarlar.simdi
@@ -34,7 +34,7 @@ class Yedek(
                 put("dolas", a.dolas); put("sesliOku", a.sesliOku); put("internet", a.internet)
             })
             put("notlar", dizi(notlar.oku())); put("hafiza", dizi(hafiza.oku())); put("liste", dizi(liste.oku()))
-            put("dersler", dizi(dersler.oku())); put("takvim", dizi(takvim.oku()))
+            put("dersler", dizi(dersler.oku())); put("takvim", dizi(takvim.oku())); put("karne", dizi(puanlar.oku()))
             put("hatirlaticilar", JsonArray(hatirlaticilar.hepsi().map { h -> buildJsonObject { put("zaman", h.zaman.toString()); put("metin", h.metin); put("gunler", gunYazisi(h.tekrar)); put("her", h.her) } }))
             put("sohbet", JsonArray(sohbet.mesajlar.value.filterNot { it.hata }.map { m -> buildJsonObject { put("ben", m.ben); put("metin", m.metin) } }))
         }.toString()
@@ -70,12 +70,13 @@ class Yedek(
         if (gunlukler.isNotEmpty()) dersler.yaz(eldeki + gunlukler)
         val gelenDers = gunlukler.count { it[0] != '0' }
         val gelenIs = ekle(takvim, o.sozler("takvim").filter { Regex("\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2})? .{1,100}").matches(it) }, 200)
+        val gelenPuan = ekle(puanlar, o.sozler("karne").filter { Karne.SATIR.matches(it) }, 300)
         val yeni = hatirlatmalar.filter { y -> hatirlaticilar.hepsi().none { it.copy(no = 0) == y } }.take(200)
         for (h in yeni) hatirlaticilar.ekle(h.zaman, h.metin, h.tekrar, h.her)
         val sohbetGeldi = mesajlar.isNotEmpty() && sohbet.geriYukle(mesajlar)
         val gelen = listOfNotNull(
             "$gelenNot not".takeIf { gelenNot > 0 }, "$gelenBilgi bilgi".takeIf { gelenBilgi > 0 }, "$gelenListe liste maddesi".takeIf { gelenListe > 0 },
-            "$gelenDers ders".takeIf { gelenDers > 0 }, "$gelenIs sınav ya da ödev".takeIf { gelenIs > 0 },
+            "$gelenDers ders".takeIf { gelenDers > 0 }, "$gelenIs sınav ya da ödev".takeIf { gelenIs > 0 }, "$gelenPuan sınav notu".takeIf { gelenPuan > 0 },
             "${yeni.size} hatırlatıcı".takeIf { yeni.isNotEmpty() }, "sohbetin".takeIf { sohbetGeldi },
         )
         val sonuc = if (gelen.isEmpty()) "Ayarların geri geldi, eklenecek başka bir şey yoktu." else "Geri geldi: ${gelen.joinToString()}. Ayarların da yüklendi."

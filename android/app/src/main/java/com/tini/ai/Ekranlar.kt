@@ -122,6 +122,11 @@ fun CanliTini(durum: Durum, modifier: Modifier = Modifier, dokun: () -> Unit) {
             kare++
         }
     }
+    val sevinc by c.tini.sevinc.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        val ilk = sevinc
+        snapshotFlow { sevinc }.collect { if (it != ilk) { oyun.zipla(1f); mutluSonu = kare + 50 } }
+    }
     oyun.hal = durum.hal
     Canvas(
         modifier.clip(RoundedCornerShape(24.dp)).clickable(onClickLabel = "Tini'ye dokun", role = Role.Button) { mutluSonu = kare + 30; dokun() }
@@ -131,7 +136,7 @@ fun CanliTini(durum: Durum, modifier: Modifier = Modifier, dokun: () -> Unit) {
         val b = minOf(size.width / MaskotCizimi.EN, size.height / (MaskotCizimi.BOY + MaskotCizimi.UST)).toInt().coerceAtLeast(1).toFloat()
         drawIntoCanvas { t ->
             t.nativeCanvas.save()
-            t.nativeCanvas.translate((size.width - MaskotCizimi.EN * b) / 2, size.height - (MaskotCizimi.BOY + MaskotCizimi.UST) * b + b)
+            t.nativeCanvas.translate((size.width - MaskotCizimi.EN * b) / 2, (oyun.y + MaskotCizimi.BOY + MaskotCizimi.UST - 1).coerceAtMost(0f) * b + size.height - (MaskotCizimi.BOY + MaskotCizimi.UST) * b + b)
             cizim.ciz(t.nativeCanvas, b, oyun)
             t.nativeCanvas.restore()
         }

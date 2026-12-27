@@ -95,13 +95,29 @@ object Sayilar {
         val cikis = ArrayList<String>()
         var toplam = -1
         var son = 0
+        var binler = 0
         fun bosalt(ek: String? = null) {
-            if (toplam >= 0) cikis += toplam.toString()
+            if (toplam >= 0 || binler > 0) cikis += (binler + maxOf(toplam, 0)).toString()
             if (ek != null) cikis += ek
             toplam = -1
+            binler = 0
         }
         val sozler = sade.split(' ')
         for ((i, s) in sozler.withIndex()) {
+            val sonraki = sozler.getOrNull(i + 1)
+            // "Bin" tek başına "otobüse bin" de olur; sayının içinde ya da ölçünün önünde bindir.
+            if (s == "bin" && binler == 0 && (toplam > 0 || sonraki != null && (sonraki in ISLEM || sonraki in OLCU || sonraki != "bir" && sonraki in DEGER))) {
+                binler = maxOf(toplam, 1) * 1000
+                toplam = 0
+                son = 1000
+                continue
+            }
+            if (s.length <= 3 && s.all(Char::isDigit) && (sonraki == "bin" || binler > 0 && toplam <= 0)) {
+                if (sonraki == "bin") bosalt()
+                toplam = s.toInt()
+                son = 1
+                continue
+            }
             val m = SOZ.matchEntire(s)
             val belirsiz = s in BELIRSIZ && !(s == "bir" && toplam >= 10) &&
                 !(s == "bir" && sozler.getOrNull(i + 1)?.let { it.startsWith("bucu") || it.startsWith("saat") || it.startsWith("dakika") || it in ISLEM } == true) &&
@@ -115,7 +131,7 @@ object Sayilar {
             val v = DEGER.getValue(m.groupValues[1])
             val ek = m.groupValues[2].ifEmpty { null }
             toplam = when {
-                toplam < 0 -> v
+                toplam < 0 || binler > 0 && toplam == 0 -> v
                 v == 100 && toplam in 2..9 -> toplam * 100
                 v < son && (son == 100 || son >= 10 && v < 10) -> toplam + v
                 else -> { bosalt(); v }
@@ -132,6 +148,7 @@ object Sayilar {
     /** "Yarın onda", "her gün birde": günden sonra bulunma ekiyle söylenen de saattir; "yarın onu ara" değildir. */
     private val GUN_ONCE = Regex("yarin|bugun|gun|gunu|ici|pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar")
     internal fun saatOncesi(once: String?, s: String) = once in SAAT_ONCE || once != null && s in setOf("onda", "birde") && GUN_ONCE.matches(once)
+    private val OLCU = setOf("lira", "tl", "metre", "kilometre", "gram", "kilo", "litre", "dolar", "euro", "yil", "adim", "kere", "kez")
     private val ISLEM = setOf("arti", "eksi", "carpi", "bolu")
     private val GECE = setOf("ceyrek", "kala", "gece")
 }

@@ -27,6 +27,7 @@ class SahteTelefon : Telefon {
     override var ses: Int = 50
     override fun medya(tus: Tus) { olan.add("medya:$tus") }
     override fun paylas(metin: String): Boolean = olan.add("paylas:$metin")
+    override fun sevin(): Boolean = olan.add("sevin")
     override fun kimlik() = "Vivo V2247, Android 15."
     override fun durum() = "Pil yüzde 80."
     override fun rehber(ad: String) = kisiler?.filter { " ${sade(it.ad)} ".contains(" ${sade(ad)} ") }
@@ -244,7 +245,7 @@ class EllerTest {
     @Test fun birim_ve_gun_sayisi() {
         der("5 mil kaç kilometre", "5 mil 8,047 kilometre"); der("70 inç kaç santim eder", "177,8 santim"); der("100 fahrenhayt kaç derece", "37,78 derece"); der("iki buçuk saat kaç dakika", "150 dakika"); der("bir kilo kaç gram", "1000 gram"); der("0 derece kaç fahrenhayt", "32 fahrenhayt"); der("3 dönüm kaç metrekare", "3000 metrekare")
         assertNull(eller.yap("5 kilo kaç metre")); assertNull(eller.yap("İki elma kaç armut"))
-        der("yılbaşına kaç gün var", "8 gün var: 1 Ocak 2027"); der("15 ocağa kaç gün kaldı", "22 gün"); der("cumaya kaç gün var", "1 gün"); der("cumhuriyet bayramına kaç gün var", "29 Ekim 2027"); assertNull(eller.yap("tatile kaç gün var"))
+        der("yılbaşına kaç gün var", "8 gün var: 1 Ocak 2027"); der("15 ocağa kaç gün kaldı", "22 gün"); der("cumaya kaç gün var", "1 gün"); der("cumhuriyet bayramına kaç gün var", "29 Ekim 2027"); der("tatile kaç gün var", "ilk tatil Yılbaşı")
     }
 
     @Test fun baska_araliklarla_hatirlatir() {
@@ -359,5 +360,35 @@ class EllerTest {
         val c = (eller.yap("Ayşe, Çağan ve Işık arasından seç") as ElSonucu.Cevap).metin; assertTrue(c, c in setOf("Ayşe!", "Çağan!", "Işık!"))
         val s = (eller.yap("şifre üret") as ElSonucu.Cevap).metin.substringBefore(' '); assertTrue(s, s.length == 14 && s.any { it.isUpperCase() } && s.any { it.isDigit() } && s.any { !it.isLetterOrDigit() })
         for (x in listOf("ödevi ertele", "toplantıyı yarına ertele")) assertNull(x, eller.yap(x))
+    }
+
+    @Test fun kisa_sozler_modeli_uyandirmaz() {
+        // Tini'nin son sözü "Son sözüm."; soru sorduysa "tamam" zihne kalır.
+        for (x in listOf("tamam", "anladım", "hmm")) der(x, "buradayım")
+        assertNull(Sozler.kisa("tamam", soruVardi = true))
+        der("şaka yaptım", "inanıyordum"); der("özür dilerim", "önemli değil"); der("bildirimlerimi oku", "iznim yok"); der("konuştuklarımız gizli mi", "telefonunda kalır"); olur("zıpla", "sevin")
+        olur("wifi ayarlarını aç", "ayar:WIFI"); der("yüzde 20 si 50 olan sayı", "250"); der("iki bin beş yüz artı üç bin", "5500"); der("yüz bin eksi bir", "99999")
+        kurar("akşam 9da ilacımı hatırlat", "2026-12-24T21:00", "ilacımı")
+        for (x in listOf("otobüse bin", "tamam ama neden öyle")) assertNull(x, eller.yap(x))
+    }
+
+    @Test fun adam_asmaca_ve_genel_kultur() {
+        val ilk = (eller.yap("adam asmaca oynayalım") as ElSonucu.Cevap).metin
+        val harf = Regex("\\((\\d+) harf").find(ilk)!!.groupValues[1].toInt()
+        assertEquals(harf, ilk.count { it == '_' }); assertTrue(ilk, harf >= 5)
+        var son = ""
+        for (c in "aeıioöuübcçdfgğhjklmnprsştvyz") { son = (eller.yap("$c") as? ElSonucu.Cevap)?.metin ?: break; if ("Buldun" in son || "bitti" in son) break }
+        assertTrue(son, "Buldun" in son || "bitti" in son)
+        der("tarih sorusu sor", "?"); eller.yap("yeter"); der("bana soru sor", "?")
+    }
+
+    @Test fun sinav_notlari() {
+        val k = BellekNot(); val e = Eller(t, Internet(yok, yok, yok, yok, yok), n, hafiza, h, { ayar }, {}, karne = Karne(k) { saat }) { saat }
+        fun d(s: String, vararg p: String) { val c = (e.yap(s) as? ElSonucu.Cevap)?.metin; for (x in p) assertTrue("$s -> $c", c?.contains(x) == true) }
+        d("notlarımın ortalaması kaç", "bilmiyorum"); d("matematikten 85 aldım", "matematik 85"); d("matematik sınavından 70 aldım", "77,5"); d("dün fizikten 45 aldım", "fizik 45")
+        assertEquals(listOf("2026-12-24 85 matematik", "2026-12-24 70 matematik", "2026-12-23 45 fizik"), k.l)
+        d("matematik notum kaç", "85, 70", "77,5"); d("ders notlarım", "Fizik 45", "61,25"); d("matematik ortalamam 80 olsun diye kaç almam lazım", "en az 85"); d("ingilizceden 105 aldım", "100'den büyük")
+        d("son fizik notumu sil", "fizik 45"); assertEquals(2, k.l.size); d("karnemi sil", "sildim"); assertTrue(k.l.isEmpty())
+        assertNull(e.yap("marketten 3 ekmek aldım"))
     }
 }

@@ -178,6 +178,15 @@ class MaskotOyunu(private val zar: Random = Random.Default) {
         }
     }
 
+    /** Olduğu yerde sevinçle zıplar. */
+    fun zipla(b: Float) {
+        if (tutuluyor || hizY != 0f) return
+        hizY = -4.4f * b
+        y -= 1
+        is_ = Is.DUR
+        isSonu = kare + 38
+    }
+
     fun tut() {
         tutuluyor = true
         hizY = 0f

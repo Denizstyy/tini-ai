@@ -74,6 +74,12 @@ class AndroidTelefon(private val c: Context) : Telefon {
         )
     }
 
+    override fun sevin(): Boolean {
+        if (!c.tini.onde.value && !MaskotServisi.calisiyor) return false
+        c.tini.sevinc.value++
+        return true
+    }
+
     override fun anaEkran(): Boolean = baslat(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
 
     override fun maskot(gez: Boolean): Boolean {

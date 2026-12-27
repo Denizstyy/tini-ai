@@ -54,7 +54,7 @@ class Okul(
 
     private fun hatirlatmalar(i: OkulIsi) = setOf(hatirlatma(i), hatirlatma(i, BIR_SAAT))
 
-    fun yap(soz: String, t: String): String? = takvimeYaz(soz, t) ?: okulVarMi(t) ?: simdikiDers(t) ?: dersSaati(t) ?: gundem(t) ?: dogumGunu(soz, t) ?: programSor(t) ?: programYaz(soz, t) ?: isSor(t) ?: isYaz(soz, t)
+    fun yap(soz: String, t: String): String? = takvimeYaz(soz, t) ?: okulVarMi(t) ?: dersNe(t) ?: simdikiDers(t) ?: dersSaati(t) ?: gundem(t) ?: dogumGunu(soz, t) ?: programSor(t) ?: programYaz(soz, t) ?: isSor(t) ?: isYaz(soz, t)
 
     /** "Yarın ne var?", "bugünkü programım", "bu hafta ne var": dersler, işler ve hatırlatıcılar bir arada. */
     private fun gundem(t: String): String? {
@@ -118,6 +118,29 @@ class Okul(
             program().isNotEmpty() -> "$ad için bana söylediğin bir ders yok."
             else -> "$ad resmî tatil değil, okul var görünüyor. Ders programını söylersen derslerini de söylerim."
         }
+    }
+
+    /** "İlk dersim ne", "Tarih dersim hangi gün", "Teneffüs ne zaman". */
+    private fun dersNe(t: String): String? {
+        Regex("(?:bugun )?(ilk|son) ders(?:im|imiz)?(?: (?:ne|hangisi|hangi ders|nedir))").matchEntire(t)?.let { m ->
+            if (program().isEmpty()) return BOS
+            val l = program()[simdi().dayOfWeek] ?: return "Bugün dersin yok."
+            return "Bugün ${m.groupValues[1]} dersin ${if (m.groupValues[1] == "ilk") l.first() else l.last()}."
+        }
+        Regex("(\\w+(?: \\w+)?) ders(?:im|imiz|i)? (?:ne zaman|hangi gun(?:ler|leri)?|ne gunu)(?: var)?").matchEntire(t)?.let { m ->
+            val d = m.groupValues[1].takeIf { it in DERSLER } ?: return null
+            if (program().isEmpty()) return BOS
+            val g = program().filter { (_, l) -> l.any { sade(it).startsWith(d) } }.keys
+            return if (g.isEmpty()) "Ders programında böyle bir ders yok." else "${g.joinToString(transform = ::gunAdi)} günü var."
+        }
+        if (!Regex("(?:teneffus|zil)(?:e)? (?:ne zaman|kacta|kac dakika (?:var|kaldi)|ne kadar (?:var|kaldi))(?: (?:cal\\w*|bas\\w*))?|(?:ders|zil) ne zaman (?:bitiyor|bitecek|caliyor|calacak)|dersin bitmesine (?:kac dakika|ne kadar) (?:var|kaldi)").matches(t)) return null
+        if (program().isEmpty()) return BOS
+        val l = program()[simdi().dayOfWeek] ?: return "Bugün dersin yok."
+        val s = saatler() ?: return SAAT_BOS
+        val an = simdi().toLocalTime()
+        val bitis = s.bas.take(l.size).map { it.plusMinutes(s.sure) }
+        val i = s.bas.take(l.size).indices.firstOrNull { an >= s.bas[it] && an < bitis[it] } ?: return simdikiDers("sonraki ders")
+        return "Bu ders saat ${saatYaz(bitis[i])} olunca biter, ${ChronoUnit.MINUTES.between(an, bitis[i])} dakika var."
     }
 
     private fun simdikiDers(t: String): String? {
@@ -308,7 +331,7 @@ class Okul(
     // --- sınav ve ödev ---
     /** Söze uyan işler; [t] "matematik sınavımı sil" ya da "tarih ödevimi bitirdim" değilse null. */
     fun silinecek(t: String): List<OkulIsi>? {
-        val m = Regex("(.*?)\\b($IS)(?:im|m|imiz|miz|um|umuz)?(?:i|u|yi|yu|ni|nu)? (?:sil|iptal (?:et|oldu)|kaldir|unut|bitirdim|yaptim|bitti|oldum|teslim ettim)\\w*(?: misin)?").matchEntire(t) ?: return null
+        val m = Regex("(.*?)\\b($IS)(?:im|m|imiz|miz|um|umuz|in|un)?(?:i|u|yi|yu|ni|nu)? (?:sil|iptal (?:et|oldu)|kaldir|unut|bitirdim|yaptim|bitti|oldum|teslim ettim)\\w*(?: misin)?").matchEntire(t) ?: return null
         return uyan(m.groupValues[1], m.groupValues[2]).ifEmpty { null }
     }
 
