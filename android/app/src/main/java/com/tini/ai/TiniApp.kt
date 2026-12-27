@@ -174,6 +174,9 @@ class TiniApp : Application() {
         kapsam.launch(Dispatchers.IO) { motor.stop() }
     }
 
+    /** Sohbet ekranı yeniden göründü. */
+    fun gorunur() = motor.gorunur()
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND || level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {

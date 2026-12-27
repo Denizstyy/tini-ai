@@ -217,7 +217,8 @@ class Zihin(
         /** Resimden sonraki kaç mesaj boyunca Tini ona yine bakar: üç soru, üç cevap. */
         private const val RESIM_SURER = 6
 
-        private val DIKKATLI = Regex("\\b(dikkat|ayrintili|detayli|yakindan|iyice|iyi|tekrar|yeniden|bir daha)\\w*\\b.{0,30}\\b(oku|bak)|\\byanlis oku")
+        /** "iyi" yalnız hemen ardından "bak" ya da "oku" gelince sayılır: "iyi çizmişsin, bakalım" bir övgüdür. */
+        private val DIKKATLI = Regex("\\b(dikkat|ayrintili|detayli|yakindan|iyice|tekrar|yeniden|bir daha)\\w*\\b.{0,30}\\b(oku(?!l)|bak(?!kal))|\\biyi (bir |bi )?(oku|okur|bak|bakar|baksana)\\b|\\byanlis oku")
 
         /** Resme büyük hâliyle bakılması istendi mi; istendiyse sonraki sorularda da aynı resim gider ki baştan bakılmasın. */
         internal fun ayrintili(gecmis: List<Mesaj>, soz: String, resim: String?): Boolean =

@@ -174,6 +174,12 @@ class GozTest {
         assertEquals("büyüğüne bir kez bakınca o kalır", listOf("kucuk-b.jpg", "kucuk-b.jpg", "b.jpg", "b.jpg"), s.gelen.map { i -> listOf("kucuk-b.jpg", "b.jpg").single { "base64," + b64(it) + "\"" in i } })
     }
 
+    @Test fun yalniz_dikkatli_bakmasi_istenince_buyuk_resim() {
+        fun buyuk(soz: String) = Zihin.ayrintili(emptyList(), soz, "b.jpg")
+        for (s in listOf("Daha dikkatli bak", "Resme iyi bak", "Daha iyi bakar mısın?", "İyi bir bak", "İyice bak", "Yakından bak", "Tekrar oku", "Bir daha okur musun?", "Fişi ayrıntılı oku", "Yanlış okudun")) assertTrue(s, buyuk(s))
+        for (s in listOf("Bu resmi iyi çizmişsin, bakalım", "Bu resmi iyi çizmişsin bakalım", "İyi bakalım, bu ne?", "İyi okumuşsun", "Yeniden merhaba, okulum burası", "Bu iyi bir bakkal mı?", "Dikkat çekici, bakkal nerede?")) assertTrue(s, !buyuk(s))
+    }
+
     @Test fun soru_yazilirken_resme_bakilir() = SahteSunucu("x", "Kedi.").use { s ->
         var acik = 0
         val z = Zihin({ _, _ -> acik++; s.adres(true) }, resimOku = oku) { acik-- }
@@ -285,6 +291,23 @@ http.server.HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])
             assertEquals(listOf(false, true, false), acilislar.map { "--mmproj ${goz.path}" in it })
             val h = runCatching { m.ensureRunning(zihin, f("oldur.gguf")) }.exceptionOrNull()
             assertTrue("Android belleği geri aldıysa öyle denir: $h", h is MotorHatasi && "bellek" in h.message!!)
+        } finally {
+            m.stop()
+        }
+    }
+
+    @Test fun geri_donulunce_motor_kapanmaz() {
+        val k = File(ApplicationProvider.getApplicationContext<android.app.Application>().cacheDir, "motor2").apply { mkdirs() }
+        val m = Motor(ApplicationProvider.getApplicationContext(), k, sahteMotor(k), File(k, "gunluk"), 2, gizliyken = 1)
+        try {
+            m.ensureRunning(File(k, "z.gguf").apply { writeText("x") }); m.done()
+            m.arkaPlanda(); m.gorunur()
+            Thread.sleep(2500)
+            assertTrue("Tini yine ekranda: model bellekte kalır", m.running)
+            m.arkaPlanda()
+            val son = System.nanoTime() + 10_000_000_000
+            while (m.running && System.nanoTime() < son) Thread.sleep(50)
+            assertTrue("arkada kalınca kapanır", !m.running)
         } finally {
             m.stop()
         }

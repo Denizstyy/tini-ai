@@ -91,6 +91,11 @@ class AnaEkran : ComponentActivity() {
         if (!yazi.isNullOrBlank()) tini.gelenYazi.value = yazi.toString().trim().take(20_000)
     }
 
+    override fun onStart() {
+        super.onStart()
+        tini.gorunur()
+    }
+
     override fun onResume() {
         super.onResume()
         tazele++
