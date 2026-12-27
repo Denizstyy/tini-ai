@@ -1,5 +1,10 @@
 package com.tini.ai
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import java.util.Locale
 
 val TR: Locale = Locale.forLanguageTag("tr")
@@ -30,6 +35,25 @@ fun okunur(metin: String): String = metin
     .replace(Regex("```.*?```", RegexOption.DOT_MATCHES_ALL), " ")
     .replace(Regex("[^\\p{L}\\p{M}\\p{N}\\s.,;:!?'’\"()%+=/°-]"), " ")
     .replace(Regex("\\s+"), " ").replace(Regex(" (?=[.,;:!?])"), "").trim()
+
+/** Ekranda görünecek cevap: zihnin yıldızları koyu yazıya, madde işaretine ve başlığa döner. */
+fun bicimli(metin: String): AnnotatedString = buildAnnotatedString {
+    val koyu = SpanStyle(fontWeight = FontWeight.Bold)
+    metin.split('\n').forEachIndexed { i, ham ->
+        if (i > 0) append('\n')
+        val baslik = Regex("^\\s*#{1,6}\\s+(.+)$").matchEntire(ham)?.groupValues?.get(1)
+        val s = (baslik ?: ham).replace(Regex("^(\\s*)[*-]\\s+(?=\\S)"), "$1• ")
+        if (baslik != null) pushStyle(koyu)
+        var son = 0
+        for (m in Regex("\\*\\*(?=\\S)(.+?)(?<=\\S)\\*\\*").findAll(s)) {
+            append(s.substring(son, m.range.first))
+            withStyle(koyu) { append(m.groupValues[1]) }
+            son = m.range.last + 1
+        }
+        append(s.substring(son))
+        if (baslik != null) pop()
+    }
+}
 
 /** Akarak gelen cevabı cümlelere böler; böylece Tini cevabın sonunu beklemeden konuşur. */
 class CumleBolucu {

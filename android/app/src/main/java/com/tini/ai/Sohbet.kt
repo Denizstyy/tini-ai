@@ -57,6 +57,8 @@ class Sohbet(
     private val bitti: () -> Unit = {},
     /** Sohbet silindi. */
     private val unutuldu: () -> Unit = {},
+    /** Yeni sohbet açılınca eskisi buraya kalkar; yoksa silinir. */
+    private val arsiv: SohbetArsivi? = null,
 ) {
     private val _durum = MutableStateFlow(Durum())
     val durum: StateFlow<Durum> = _durum.asStateFlow()
@@ -135,7 +137,15 @@ class Sohbet(
         val eski = _mesajlar.getAndUpdate { emptyList() }
         sakla()
         unutuldu()
-        resimleriBirak(eski)
+        if (arsiv == null) resimleriBirak(eski) else if (eski.isNotEmpty()) arsiv.koy(eski)
+    }
+
+    /** Sohbet boşken eskisini kaldığı yerden açar. */
+    fun eskiyiAc(no: Long) {
+        val l = arsiv?.oku(no).orEmpty()
+        if (l.isEmpty() || mesajlar.value.isNotEmpty()) return
+        dur()
+        if (geriYukle(l)) arsiv?.cikar(no)
     }
 
     /** Yedekteki sohbeti geri koyar; açık bir sohbet varsa dokunmaz. */

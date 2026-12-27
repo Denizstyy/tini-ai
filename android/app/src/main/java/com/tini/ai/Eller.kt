@@ -685,7 +685,7 @@ class Eller(
         if (Regex("(?:bana |bir |bi )*tekerleme(?: daha)?(?: (?:soyle|oku|anlat)\\w*)?(?: misin)?").matches(t)) return cevap(Eglence.TEKERLEMELER[eglence.sec(Eglence.TEKERLEMELER.size) - 1])
         if (Regex("(?:bana |bir |bi |biraz )*(?:gunun sozu|guzel (?:bir )?soz|atasozu|motivasyon|ozlu soz|beni motive et)(?: (?:ver|soyle|oku|yap)\\w*)?(?: misin)?").matches(t)) return cevap(Eglence.SOZLER[eglence.sec(Eglence.SOZLER.size) - 1])
         if (Regex("(?:bana |bir |bi )*(?:ilginc|enteresan|yeni)(?: bir)? (?:bilgi|sey)(?: daha)?(?: (?:ver|soyle|anlat|ogret)\\w*)?(?: misin)?|bunu biliyor muydun|(?:bana )?bir sey ogret").matches(t)) return cevap(Eglence.ILGINC[eglence.sec(Eglence.ILGINC.size) - 1])
-        if (Regex("(?:bana |bir |guclu |yeni |rastgele )*(?:sifre|parola)(?: (?:uret|yap|olustur|oner|sec|ver)\\w*)(?: misin)?").matches(t)) return cevap("${sifre()} Bunu bir yere yaz; sohbette de görünür, işin bitince \"Yeni sohbet\"e dokun.")
+        if (Regex("(?:bana |bir |guclu |yeni |rastgele )*(?:sifre|parola)(?: (?:uret|yap|olustur|oner|sec|ver)\\w*)(?: misin)?").matches(t)) return cevap("${sifre()} Bunu bir yere yaz. Sohbette de görünür; işin bitince \"Yeni sohbet\"e dokunup onu Eski sohbetler'den sil.")
         Regex("(.+?)(?: arasindan| icinden) (?:birini |bir tane |bir )?sec\\w*(?: misin)?").matchEntire(t)?.let { m ->
             val asil = Regex("(?i)^(.+?)\\s+(?:arasından|içinden)\\s").find(soz.trim())?.groupValues?.get(1) ?: m.groupValues[1]
             val l = asil.split(if (',' in asil || Regex("(?i)\\s(?:ve|ile|veya|ya da)\\s").containsMatchIn(asil)) Regex("(?i)\\s*,\\s*|\\s+(?:ve|ile|veya|ya da)\\s+") else Regex("\\s+")).filter { it.isNotBlank() }
@@ -923,6 +923,7 @@ class Eller(
     }
 
     private fun muzik(t: String): ElSonucu? {
+        if (Zihin.DEVAM.matches(t) && sonSoz()?.let { it.endsWith("…") || it.length > 250 } == true) return null // Masalın devamı isteniyor, müziğin değil.
         val m = "\\b(muzi[kg]\\w*|sarki\\w*|video\\w*|parca\\w*)"
         if (Regex("(?:bir |biraz )?(?:sarki|muzik|sarkilar|bir seyler) (?:ac|cal|oynat|koy)\\w*(?: misin)?").matches(t)) {
             telefon.medya(Tus.OYNAT)
@@ -1178,7 +1179,7 @@ class Eller(
     private fun telefonAyari(t: String): ElSonucu? {
         if (Regex("\\b(mail|e posta|eposta) (at|gonder|yaz|yolla)\\w*").containsMatchIn(t)) return cevap("E-posta gönderemiyorum. İstersen \"Gmail'i aç\" de, açayım.")
         if (Regex("(karanlik|koyu|gece|aydinlik) (mod|tema)\\w*(?: (?:i|u|a))? (ac|kapat|gec|yap)\\w*(?: misin)?").matches(t)) return acildi(telefon.ayarSayfasi(AyarSayfasi.EKRAN), "Koyu temayı açılan sayfadan değiştirebilirsin; ben de ona uyarım.")
-        if (Regex("(?:yeni (?:bir )?sohbet(?: (?:ac|baslat)\\w*)?|(?:sohbeti|konusmayi|mesajlari|gecmisi) (?:sil|temizle)\\w*)(?: misin)?").matches(t)) return cevap("Sohbet ekranının üstündeki \"Yeni sohbet\"e dokun, konuştuklarımızı sileyim. Notların ve hatırlatıcıların kalır.")
+        if (Regex("(?:yeni (?:bir )?sohbet(?: (?:ac|baslat)\\w*)?|(?:sohbeti|konusmayi|mesajlari|gecmisi) (?:sil|temizle)\\w*)(?: misin)?").matches(t)) return cevap("Sohbet ekranının üstündeki \"Yeni sohbet\"e dokun, bu sohbet Eski sohbetler'e geçer. Büsbütün silmek için orada \"Sil\"e bas.")
         if (Regex("(?:sayaci|zamanlayiciyi|kronometreyi) (?:durdur|kapat|iptal et|sil)\\w*(?: misin)?").matches(t)) {
             val u = uygulamaBul("saat", telefon.uygulamalar()) ?: return cevap("Sayacı ben durduramıyorum; bildiriminden durdurabilirsin.")
             return acildi(telefon.ac(u), "Sayacı ben durduramıyorum, ${u.ad} uygulamasını açtım; oradan durdurabilirsin.")
