@@ -54,7 +54,7 @@ class Okul(
 
     private fun hatirlatmalar(i: OkulIsi) = setOf(hatirlatma(i), hatirlatma(i, BIR_SAAT))
 
-    fun yap(soz: String, t: String): String? = takvimeYaz(soz, t) ?: okulVarMi(t) ?: simdikiDers(t) ?: gundem(t) ?: dogumGunu(soz, t) ?: programSor(t) ?: programYaz(soz, t) ?: isSor(t) ?: isYaz(soz, t)
+    fun yap(soz: String, t: String): String? = takvimeYaz(soz, t) ?: okulVarMi(t) ?: simdikiDers(t) ?: dersSaati(t) ?: gundem(t) ?: dogumGunu(soz, t) ?: programSor(t) ?: programYaz(soz, t) ?: isSor(t) ?: isYaz(soz, t)
 
     /** "Yarın ne var?", "bugünkü programım", "bu hafta ne var": dersler, işler ve hatırlatıcılar bir arada. */
     private fun gundem(t: String): String? {
@@ -88,7 +88,7 @@ class Okul(
         }.sortedBy { it.first }
         val tatil = OkulTatili.resmi(g)
         val dersler = if (hafta || tatil != null) emptyList() else program()[g.dayOfWeek].orEmpty()
-        return listOfNotNull(tatil?.takeIf { !hafta }?.let { "resmî tatil: $it" }, dersler.takeIf { it.isNotEmpty() }?.let { "${it.size} ders: ${it.joinToString()}" }) +
+        return listOfNotNull(tatil?.takeIf { !hafta }?.let { "resmî tatil: $it" }, dersler.takeIf { it.isNotEmpty() }?.let { "${it.size} ders: ${it.joinToString()}" + (dersArasi(g.dayOfWeek)?.let { (a, b) -> " (${saatYaz(a)}-${saatYaz(b)})" } ?: "") }) +
             isler.map { if (hafta) isYaz(it) else it.ad + (it.saat?.let { s -> " saat " + saatYaz(s) } ?: "") } +
             hatirlatmalar.take(5).map { (z, metin) -> (if (hafta) Zaman.anYaz(z, bugun) else "saat " + saatYaz(z.toLocalTime())) + " hatırlatma: $metin" }
     }
@@ -121,9 +121,68 @@ class Okul(
     }
 
     private fun simdikiDers(t: String): String? {
-        if (!Regex("(?:(?:simdi(?:ki)?|su an|siradaki|sonraki|bir sonraki) )+(?:hangi |ne )?ders\\w*(?: (?:ne|var|hangisi|nedir))*").matches(t)) return null
+        if (!Regex("(?:(?:simdi(?:ki)?|su an|siradaki|sonraki|bir sonraki) )+(?:hangi |ne )?ders\\w*(?: (?:ne|var|hangisi|nedir))*|hangi ders(?: var|teyiz|teyim)?|dersim ne|hangi derse gir\\w*").matches(t)) return null
         val l = program()[simdi().dayOfWeek] ?: return if (program().isEmpty()) BOS else "Bugün dersin yok."
-        return "Ders saatlerini bilmiyorum ama bugünkü dersler sırayla: ${l.joinToString()}."
+        val s = saatler() ?: return "Ders saatlerini bilmiyorum ama bugünkü dersler sırayla: ${l.joinToString()}. \"Ders saatlerim 8.30, 9.20, 10.10\" gibi söylersen aklımda tutarım."
+        val an = simdi().toLocalTime()
+        val n = minOf(l.size, s.bas.size)
+        val simdiki = (0 until n).firstOrNull { an >= s.bas[it] && an < s.bas[it].plusMinutes(s.sure) }
+        val sonraki = (0 until n).firstOrNull { s.bas[it] > an }
+        val sonra = sonraki?.let { "Sıradaki ${it + 1}. ders: ${l[it]}, saat ${saatYaz(s.bas[it])}." } ?: "Sonra başka dersin yok."
+        return when {
+            simdiki != null && !Regex("\\b(?:siradaki|sonraki)\\b").containsMatchIn(t) -> "Şimdi ${simdiki + 1}. ders: ${l[simdiki]}, saat ${saatYaz(s.bas[simdiki].plusMinutes(s.sure))} olunca biter. $sonra"
+            simdiki == null && sonraki == null -> "Bugünkü derslerin bitti."
+            simdiki == null && sonraki != 0 -> "Şu an ders yok. $sonra"
+            else -> sonra
+        }
+    }
+
+    /** Derslerin başladığı saatler ve bir dersin kaç dakika sürdüğü; dosyada "0 40 08:30 09:20". */
+    private class Saatler(val sure: Long, val bas: List<LocalTime>)
+    private fun saatler(): Saatler? = dersler.oku().firstOrNull { it.startsWith("0 ") }?.split(' ')?.let { p ->
+        try { Saatler(p[1].toLong(), p.drop(2).map(LocalTime::parse)).takeIf { it.bas.isNotEmpty() } } catch (e: RuntimeException) { null }
+    }
+    fun saatleriSil() = dersler.yaz(dersler.oku().filterNot { it.startsWith("0 ") })
+    fun saatYazisi(): String? = saatler()?.let { s -> s.bas.joinToString { saatYaz(it) } + " (${s.sure} dakika)" }
+
+    /** O günkü derslerin başlangıcı ve bitişi. */
+    private fun dersArasi(g: DayOfWeek): Pair<LocalTime, LocalTime>? {
+        val s = saatler() ?: return null
+        val n = program()[g]?.size ?: return null
+        return s.bas[0] to s.bas[minOf(n, s.bas.size) - 1].plusMinutes(s.sure)
+    }
+
+    /** "Ders saatlerim 8.30, 9.20, 10.10", "Derslerim 8.30'da başlıyor, ders 40 dakika, teneffüs 10 dakika", "Yarın okul kaçta bitiyor?". */
+    private fun dersSaati(t: String): String? {
+        if (Regex("ders saatlerimi (?:sil|unut|temizle)\\w*(?: misin)?").matches(t)) { saatleriSil(); return "Ders saatlerini sildim." }
+        if (Regex("ders saatlerim(?: (?:ne|neler|nedir|kac\\w*))?").matches(t)) return saatYazisi()?.let { "Ders saatlerin: $it." } ?: SAAT_BOS
+        Regex("(?:($GUN_SOZU) )?(?:okul(?:um)?|ders(?:ler|lerim|im)?|son ders(?:im)?|ilk ders(?:im)?) (?:saat )?(?:kacta|ne zaman) (basli|biti|bitecek|baslayacak)\\w*|(?:($GUN_SOZU) )?(?:okuldan )?kacta (cik|bit)\\w*").matchEntire(t)?.let { m ->
+            val (g1, f1, g2, f2) = m.destructured
+            if (g1.isEmpty() && f1.isEmpty() && "okul" !in t) return null
+            val g = Zaman.gunBul((g1 + g2).ifEmpty { "bugun" }, simdi().toLocalDate())?.dayOfWeek ?: return null
+            if (program().isEmpty()) return BOS
+            if (saatler() == null) return SAAT_BOS
+            val (bas, son) = dersArasi(g) ?: return "${gunAdi(g)} günü dersin yok."
+            return if (f1.startsWith("basl")) "${gunAdi(g)} günü ilk ders saat ${saatYaz(bas)}." else if (f1.isNotEmpty() || f2.isNotEmpty()) "${gunAdi(g)} günü son ders saat ${saatYaz(son)} olunca biter." else null
+        }
+        if (Regex("\\b(?:mi|ne|neden|kac\\w*|yarin|bugun|$GUN)\\b").containsMatchIn(t)) return null
+        val sure = (Regex("\\bders\\w* (\\d{2,3}) d(?:akika|k)").find(t) ?: Regex("\\b(\\d{2,3}) d(?:akika|k)\\w* ders").find(t))?.groupValues?.get(1)?.toLong()
+        val saatSozu = Regex("\\b(\\d{1,2})[.:](\\d{2})\\b").findAll(t).mapNotNull { m -> val (s, d) = m.destructured; if (s.toInt() < 24 && d.toInt() < 60) LocalTime.of(s.toInt(), d.toInt()) else null }.toList()
+        val bas = when {
+            Regex("ders saatlerim\\b.*").matches(t) && saatSozu.size >= 2 -> saatSozu.map { if (it < saatSozu[0] && it.hour < 7) it.plusHours(12) else it }
+            Regex("(?:benim |her gun )*(?:okulum?|derslerim|dersler)\\b.*\\bbasl(?:iyor|ar)\\b.*").matches(t) -> {
+                val ilk = Zaman.saatBul(t.substringBefore("basl"), kesin = true)?.let { LocalTime.of(it.saat, it.dakika) } ?: return null
+                val ara = Regex("\\b(?:teneffus|ara|mola)\\w* (\\d{1,2})").find(t)?.groupValues?.get(1)?.toLong() ?: 10
+                (0L until 10L).map { ilk.plusMinutes(it * ((sure ?: 40) + ara)) }.takeWhile { it >= ilk }
+            }
+            else -> return null
+        }
+        if (bas.size > 16 || bas != bas.sorted()) return "Bu saatleri anlayamadım. \"Ders saatlerim 8.30, 9.20, 10.10\" gibi sırayla söyle."
+        val kac = sure ?: if (saatSozu.size >= 2 && "saatlerim" in t) minOf(40, ChronoUnit.MINUTES.between(bas[0], bas[1])) else 40
+        saatleriSil()
+        dersler.yaz(dersler.oku() + "0 $kac ${bas.joinToString(" ")}")
+        return "Yazdım. Dersler ${bas.take(8).joinToString { saatYaz(it) }}${if (bas.size > 8) " diye gidiyor" else ""}; her ders $kac dakika." +
+            if ("saatlerim" in t) "" else " Öğle arası varsa ya da farklıysa saatleri tek tek söyle: \"Ders saatlerim 8.30, 9.20, 10.10\"."
     }
 
     /** "Takvime ekle: yarın saat 5'te dişçi", "cuma halı saha takvime ekle". Bilinmeyen bir iş de yazılır. */
@@ -345,6 +404,7 @@ class Okul(
             "ucus" to Tur("uçuş", "uçuşu", "uçuşun"), "ucag" to Tur("uçak", "uçağı", "uçağın"), "dugun" to Tur("düğün", "düğünü", "düğünün"), "prova" to Tur("prova", "provası", "provan"),
             "kurs" to Tur("kurs", "kursu", "kursun"), "gosteri" to Tur("gösteri", "gösterisi", "gösterin"), "etkinlig" to Tur("etkinlik", "etkinliği", "etkinliğin"),
         )
+        private const val SAAT_BOS = "Ders saatlerini bilmiyorum. \"Ders saatlerim 8.30, 9.20, 10.10\" gibi söylersen aklımda tutarım."
         private const val BOS = "Ders programını bilmiyorum. \"Pazartesi derslerim: matematik, fizik, tarih\" gibi gün gün söyle, aklımda tutayım."
         private val DERSLER = DERS_ADI.split('|').toSet()
         private val DERS_DEGIL = setOf("cok", "zor", "kolay", "hic", "bos", "az", "bitti", "basliyor", "iptal", "guzel", "sikici", "icin", "gibi", "ama", "cunku", "diye", "var", "onemli", "buyuk", "ozel", "ders", "dersim", "dersi")

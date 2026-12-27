@@ -273,6 +273,23 @@ class EllerTest {
         eller.yap("not al fizik ödevi sayfa 45"); eller.yap("not al süt"); der("fizik notlarımı göster", "fizik ödevi sayfa 45."); der("yeni sohbet aç", "Yeni sohbet"); der("yazı tura", "geldi")
     }
 
+    @Test fun ezberden_bilir_ve_calistirir() {
+        for ((s, c) in listOf("Fransa'nın başkenti neresi?" to "Fransa'nın başkenti Paris.", "türkiyenin başkenti" to "Türkiye'nin başkenti Ankara.", "Irak'ın başkenti nedir" to "Irak'ın başkenti Bağdat.", "Tokyo hangi ülkenin başkenti" to "Tokyo, Japonya'nın başkenti.",
+            "elmanın ingilizcesi ne" to "İngilizcesi \"apple\".", "apple ne demek" to "\"apple\", elma demek.", "ingilizce book ne demek" to "\"book\", kitap demek.")) assertEquals(s, c, (eller.yap(s) as ElSonucu.Cevap).metin)
+        assertEquals("Portekiz'in", Ogretmen.nin("Portekiz")); assertEquals("Ürdün'ün", Ogretmen.nin("Ürdün")); assertEquals("Rusya'nın", Ogretmen.nin("Rusya"))
+        assertEquals(Ogretmen.KELIMELER.size, Ogretmen.KELIMELER.map { it.first }.toSet().size); assertEquals(Ogretmen.BASKENTLER.size, Ogretmen.BASKENTLER.map { it.first }.toSet().size)
+        for (x in listOf("aşk ne demek", "Atlantis'in başkenti neresi", "ingilizce öğretmenim çok iyi")) assertNull(x, Ogretmen.bil(sade(x)))
+        for (basla in listOf("ingilizce kelime sor", "başkent sor")) {
+            var c = (eller.yap(basla) as ElSonucu.Cevap).metin
+            repeat(5) {
+                val yanit = Regex("\"(.+?)\" ne demek\\?$").find(c)?.let { m -> Ogretmen.KELIMELER.first { it.first == m.groupValues[1] }.second.last() } ?: Ogretmen.BASKENTLER.first { c.endsWith("${Ogretmen.nin(it.first)} başkenti neresi?") }.second
+                c = (eller.yap(yanit) as ElSonucu.Cevap).metin; assertTrue("$yanit -> $c", c.startsWith("Doğru"))
+            }
+            der("patlıcan", "Olmadı, "); der("bilmiyorum", "?"); der("yeter", "5 doğru")
+        }
+        eller.yap("başkent sor"); olur("feneri aç", "fener:true"); assertTrue((eller.yap("görüşürüz") as ElSonucu.Cevap).bitir)
+    }
+
     @Test fun oyunlar() {
         der("taş kağıt makas oynayalım", "Sen ne seçtin"); der("taş", "Ben "); der("makas", "Ben "); assertNull(eller.yap("sıkıldım"))
         der("çarpım tablosu sor", "kere")
@@ -292,7 +309,7 @@ class EllerTest {
     }
 
     @Test fun sohbet_modele_kalir() {
-        for (s in listOf("Bana bir hikâye anlat", "Türkiye'nin başkenti neresi?", "Bugün çok yorgunum", "Sence kahve mi çay mı?", "İki kedi arasındaki fark ne", "Moralim bozuk",
+        for (s in listOf("Bana bir hikâye anlat", "Bugün çok yorgunum", "Sence kahve mi çay mı?", "İki kedi arasındaki fark ne", "Moralim bozuk",
             "Annem beni üzdü", "Bana kendinden bahset", "Müzik sever misin?", "Sesin çok güzel", "Saat kaçta uyumalıyım?", "Havalı bir isim öner", "Not ortalamam düştü", "Alarm neden çalar", "Beni unutma", "Bana doğruyu söyle", "Adım gibi eminim", "Sesin neden kalın", "Uyumadan önce ne yapayım", "Dur bakalım", "Sen kimsin?", "Annem kimdir sence", "Aşk nedir sence", "Seni seviyorum ve özlüyorum", "Cumartesi ne yapalım", "Ona ne diyeyim", "Kapıyı aç"))
             assertNull("$s -> ${eller.yap(s)}", eller.yap(s))
         assertTrue(t.olan.isEmpty())

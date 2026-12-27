@@ -395,6 +395,6 @@ class Sohbet(
         private const val EN_COK = 200
         private const val CIZDIM = "İşte çizdim!"
         private const val FIRCA_YOK = "Çizerim ama önce fırçamı indirmem gerekiyor. Sohbet ekranında \"Fırçayı indir\"e dokun, inince çizeceğim."
-        private val SUS = Regex("(tamam )?(sus|dur|kapat|yeter|gorusuruz|hosca kal|bay bay|iyi geceler|gorusmek uzere)( tini| artik)?")
+        private val SUS = Regex("(tamam )?(sus|dur|kapat|yeter)( tini| artik)?")
     }
 }

@@ -246,7 +246,7 @@ class Eller(
     }
 
     private fun tek(soz: String, t: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? =
-        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: selam(t) ?: saatTarih(t, resme) ?: ozet(t) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t) ?: hatirla(soz, t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: calisma(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
+        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: selam(t) ?: Ogretmen.bil(t)?.let(::cevap) ?: saatTarih(t, resme) ?: ozet(t) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t) ?: hatirla(soz, t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: calisma(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
             ?: durum(t) ?: birim(t) ?: havaSor(soz, t, anlat) ?: doviz(t, anlat) ?: hesap(t) ?: harita(soz, t) ?: youtube(soz, t) ?: arama(soz, t, anlat)
             ?: numara(t) ?: mesaj(soz) ?: kisiAra(soz, t) ?: telefonAyari(t) ?: kamera(t) ?: ac(soz, t) ?: kapat(soz, t) ?: if (resme) null else guncel(soz, t, anlat) ?: bilgi(soz, t, anlat)
 
@@ -346,7 +346,7 @@ class Eller(
         }
 
     // --- saat, tarih, hesap ---
-    private fun selam(t: String): ElSonucu? = Sozler.selam(t, ayar().isim, simdi(), { eglence.sec(it) - 1 }) { okul?.gunYaz(it) }?.let(::cevap)
+    private fun selam(t: String): ElSonucu? = Sozler.selam(t, ayar().isim, simdi(), { eglence.sec(it) - 1 }) { okul?.gunYaz(it) }?.let { ElSonucu.Cevap(it, bitir = Sozler.vedaMi(t)) }
 
     private fun saatTarih(t: String, resme: Boolean): ElSonucu? {
         if (resme && Regex("(son \\w+ )?tarihi (ne|kac)").matches(t)) return null
@@ -576,7 +576,7 @@ class Eller(
         if (Regex("(sen )?(neler|ne|baska ne|baska neler|hangi isleri) (yapabil\\w*|yapiyorsun|yaparsin|biliyorsun|becerebil\\w*)( misin)?|yardim( et)?|komutlar(in)?( neler)?|(bana )?(ne|nasil|neler) yardim\\w* (ede\\w*|olabil\\w*)|ne ise yararsin|seni nasil kullan\\w*").matches(t)) {
             cevap(
                 "Uygulama, site ve YouTube açarım. Alarm, sayaç ve hatırlatıcı kurarım. Havaya, dövize bakar, internette ararım. Müziği, sesi ve feneri yönetirim. Resim çizer, gösterdiğin resme bakarım. " +
-                    "Not alır, alışveriş listeni tutar, hesap yapar, mesajını hazırlarım. Ders programını, sınavlarını ve ödevlerini aklımda tutarım. \"Her sabah yedi buçukta günün özetini söyle\" dersen gününü bildiririm. Fıkra, bilmece bilirim, taş kâğıt makas oynarım. Mesela \"Her gün dokuzda ilacımı hatırlat\" de.",
+                    "Not alır, alışveriş listeni tutar, hesap yapar, mesajını hazırlarım. Ders programını, sınavlarını ve ödevlerini aklımda tutarım. \"Her sabah yedi buçukta günün özetini söyle\" dersen gününü bildiririm. Fıkra, bilmece bilirim, taş kâğıt makas oynarım; \"İngilizce kelime sor\" ya da \"başkent sor\" dersen seni çalıştırırım. Mesela \"Her gün dokuzda ilacımı hatırlat\" de.",
             )
         } else {
             null
@@ -611,6 +611,8 @@ class Eller(
         Regex("(?:hadi |gel |bir )*tas kagit makas(?: (?:oyna\\w*|yap\\w*|var misin))?(?: misin| mi)?").matches(t) -> tasKagit("Taş, kâğıt, makas! Sen ne seçtin?")
         Regex("(?:hadi |gel |bir )*sayi tahmin\\w*(?: (?:oyunu|oyna\\w*))*(?: misin| mi)?|aklindan (?:bir )?sayi tut\\w*(?: misin)?").matches(t) -> tahmin("1 ile 100 arasında bir sayı tuttum. Tahmin et!", eglence.sec(100), 1)
         Regex("(?:hadi |bana |bir |bi |biraz )*(?:carpim tablosu(?:ndan)?|carpma|matematik)(?: (?:sorusu|sorulari|calis\\w*|oyna\\w*|oyunu|sor\\w*))+(?: misin| mi)?").matches(t) -> carpim("", 0)
+        Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:ingilizce )?(?:kelime|ingilizce)(?: (?:sorusu|sorulari|soru|kelime|calis\\w*|oyna\\w*|oyunu|sinavi|sinav|sor\\w*|yap\\w*))+(?: misin| mi)?").matches(t) -> sinav("", 0, Ogretmen::kelimeSorusu)
+        Regex("(?:hadi |bana |beni |bir |bi |biraz )*baskent(?:ler|leri)?(?: (?:sorusu|sorulari|soru|calis\\w*|oyna\\w*|oyunu|sinavi|sinav|sor\\w*|yap\\w*))+(?: misin| mi)?").matches(t) -> sinav("", 0, Ogretmen::baskentSorusu)
         else -> null
     }
 
@@ -631,6 +633,20 @@ class Eller(
             n != null -> tahmin(if (n < sayi) "Daha büyük." else "Daha küçük.", sayi, kac + 1)
             Regex("\\b(?:pes|bilm\\w+|bulama\\w+|soyle\\w*)\\b").containsMatchIn(c) -> cevap("$sayi tutmuştum.")
             else -> null
+        }
+    }
+
+    private fun sinav(once: String, dogru: Int, uret: ((Int) -> Int) -> Ogretmen.Soru): ElSonucu {
+        val s = uret { eglence.sec(it) - 1 }
+        return sor(once + s.metin, serbest = true) { _, c ->
+            fun duz(x: String) = x.removePrefix("cevap ").removeSuffix(" demek").trim()
+            when {
+                duz(c) in s.kabul || s.kabul.any { it.endsWith("mak") || it.endsWith("mek") } && s.kabul.any { duz(c) == it.dropLast(3) } -> sinav(if ((dogru + 1) % 5 == 0) "Doğru, ${dogru + 1} oldu! " else "Doğru! ", dogru + 1, uret)
+                Regex("(?:yeter|bitir|bitsin|dur|tamam)(?: artik| bu kadar)?").matches(c) -> cevap("$dogru doğru yaptın, eline sağlık!")
+                Regex("(?:\\w+ )?(?:bilm\\w+|pas|gec|unuttum)").matches(c) -> sinav("${s.dogru} ", dogru, uret)
+                c.split(' ').size <= 3 && !IS_FIILI.containsMatchIn(c) && !KOMUT.containsMatchIn(c) -> sinav("Olmadı, ${s.dogru} ", dogru, uret)
+                else -> null
+            }
         }
     }
 
