@@ -12,6 +12,32 @@ internal object Matematik {
     private const val SORU = "(?: (?:kac|kactir|nedir|ne|neler|nelerdir|bul|hesapla|soyle|kac eder))*"
 
     /** [t] sadeleşmiş söz, [soz] kendisi: sadeleşirken "=" kaybolur. */
+    private val ROMA = listOf(1000 to "M", 900 to "CM", 500 to "D", 400 to "CD", 100 to "C", 90 to "XC", 50 to "L", 40 to "XL", 10 to "X", 9 to "IX", 5 to "V", 4 to "IV", 1 to "I")
+    private fun roma(sayi: Int): String { var n = sayi; return buildString { for ((d, h) in ROMA) while (n >= d) { append(h); n -= d } } }
+    private val TABAN = mapOf("ikilik" to 2, "2lik" to 2, "2 lik" to 2, "sekizlik" to 8, "8lik" to 8, "8 lik" to 8, "on altilik" to 16, "onaltilik" to 16, "16lik" to 16, "16 lik" to 16)
+
+    /** "Roma rakamıyla 14", "XIV kaç", "14 ikilik tabanda kaç", "1010 ikilik kaç". */
+    fun sayiYazisi(soz: String, t: String): String? {
+        val r = Sayilar.rakamla(t)
+        (Regex("rom(?:a|en) rakam\\w*(?: ile)? (\\d{1,4})(?: (?:nasil|ne|kac)\\w*)?(?: yazilir)?").matchEntire(r) ?: Regex("(\\d{1,4})(?: (?:i|u|yi|yu|nin|in|un))? rom(?:a|en) rakam\\w*(?: (?:ile|nasil|ne|nedir|yaz\\w*|karsiligi))*").matchEntire(r))?.let { m ->
+            val n = m.groupValues[1].toInt()
+            return if (n in 1..3999) "$n, Roma rakamıyla ${roma(n)}." else "Roma rakamıyla 1'den 3999'a kadar yazabilirim."
+        }
+        Regex("(?:[Rr]om(?:a|en) rakamı\\S*\\s+)?([IVXLCDM]{2,15})(?:\\s+(?:kaç|ne|kaçtır|hangi sayı|nedir|roma rakamı kaç))+").matchEntire(soz.trim().trimEnd('?', '.'))?.let { m ->
+            (1..3999).firstOrNull { roma(it) == m.groupValues[1] }?.let { return "${m.groupValues[1]} = $it." }
+        }
+        val taban = TABAN.keys.sortedByDescending { it.length }.joinToString("|")
+        Regex("(\\d{1,9})(?: (?:sayisi|sayisini|i|u|yi|yu|nin|in|un))? ($taban)(?: (?:sayi )?(?:taban|sistem)(?:da|de|inda|inde|a|e|ina|ine))(?: (?:kac\\w*|ne|nedir|cevir\\w*|yaz\\w*|nasil yazilir))?").matchEntire(t)?.let { m ->
+            val b = TABAN.getValue(m.groupValues[2])
+            return "${m.groupValues[1]}, ${m.groupValues[2]} tabanda ${m.groupValues[1].toInt().toString(b).uppercase()}."
+        }
+        (Regex("($taban) (?:taban|sistem)(?:daki|indaki|deki|da|de) (\\w{1,20}) (?:sayisi )?(?:kac\\w*|ne|nedir)(?: eder)?").matchEntire(t)?.let { it.groupValues[1] to it.groupValues[2] }
+            ?: Regex("(\\w{1,20}) ($taban)(?: sayi(?:si)?)? (?:onlukta |onluk tabanda )?(?:kac\\w*|ne|nedir)(?: eder)?").matchEntire(t)?.let { it.groupValues[2] to it.groupValues[1] })?.let { (ad, s) ->
+            return s.toLongOrNull(TABAN.getValue(ad))?.let { "$s, onluk tabanda $it." } ?: "${s.uppercase()} $ad tabanda bir sayı değil."
+        }
+        return null
+    }
+
     fun coz(soz: String, t: String): String? = denklem(soz) ?: sayilar(t) ?: sekil(t)
 
     fun yaz(d: Double): String = BigDecimal(d).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')

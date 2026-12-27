@@ -144,6 +144,13 @@ class Okul(
     }
 
     private fun simdikiDers(t: String): String? {
+        if (Regex("(?:bugun )?(?:daha )?kac ders(?:im)? (?:daha )?(?:kaldi|var daha)").matches(t)) {
+            if (program().isEmpty()) return BOS
+            val l = program()[simdi().dayOfWeek] ?: return "Bugün dersin yok."
+            val s = saatler() ?: return SAAT_BOS
+            val kalan = (0 until minOf(l.size, s.bas.size)).filter { s.bas[it] > simdi().toLocalTime() }.map { l[it] }
+            return if (kalan.isEmpty()) "Bugün başka dersin yok." else "${kalan.size} dersin kaldı: ${kalan.joinToString()}."
+        }
         if (!Regex("(?:(?:simdi(?:ki)?|su an|siradaki|sonraki|bir sonraki) )+(?:hangi |ne )?ders\\w*(?: (?:ne|var|hangisi|nedir))*|hangi ders(?: var|teyiz|teyim)?|dersim ne|hangi derse gir\\w*").matches(t)) return null
         val l = program()[simdi().dayOfWeek] ?: return if (program().isEmpty()) BOS else "Bugün dersin yok."
         val s = saatler() ?: return "Ders saatlerini bilmiyorum ama bugünkü dersler sırayla: ${l.joinToString()}. \"Ders saatlerim 8.30, 9.20, 10.10\" gibi söylersen aklımda tutarım."
@@ -336,6 +343,10 @@ class Okul(
     }
 
     private fun isSor(t: String): String? {
+        Regex("(?:benim )?(?:en yakin|ilk|siradaki|bir sonraki|sonraki) ($IS)(?:im|m|imiz)?(?: (?:ne zaman|ne|hangisi|nedir|hangi gun))?").matchEntire(t)?.let { m ->
+            if (m.groupValues[1] !in OKUL) return null
+            return uyan("", m.groupValues[1]).minByOrNull { it.gun }?.let { i -> "En yakını ${isYaz(i)}. ${ChronoUnit.DAYS.between(simdi().toLocalDate(), i.gun)} gün var." } ?: isSor("${m.groupValues[1]}larim")
+        }
         Regex("(?:daha )?kac (gun|hafta) (?:var|kaldi) (.*\\b(?:$IS)\\w*)").matchEntire(t)?.let { return isSor("${it.groupValues[2]} kac ${it.groupValues[1]} kaldi") }
         val m = Regex("(.*?)\\b($IS)(ler\\w*|lar\\w*|im|m|imiz|miz|um|umuz|i|u|si|su|ina|una|ima|uma|ya|ye|a|e|mi?n?a|sina|sine|ime|ine)?(?: (.*))?").matchEntire(t) ?: return null
         val (once, tur, ek, sonra) = m.destructured
@@ -372,14 +383,15 @@ class Okul(
         val bugun = simdi().toLocalDate()
         val gun = Zaman.gunBul(t, bugun) ?: return null
         // "Cuma matematik sınavım var", "tarih ödevim yarına", "cuma günü matematik sınavı var".
-        val kalan = Zaman.geriye(soz).split(Regex("\\s+")).filter { it.isNotEmpty() && sade(it) !in setOf("benim", "bir", "bizim", "") }
+        val ekle = Regex("\\b(?:ekle|yaz|kaydet)\\b").containsMatchIn(t)
+        val kalan = Zaman.geriye(soz).split(Regex("\\s+")).filter { !ekle || sade(it) !in setOf("ekle", "yaz", "kaydet") }.filter { it.isNotEmpty() && sade(it) !in setOf("benim", "bir", "bizim", "") }
         val s = kalan.map(::sade)
         val var_ = s.lastOrNull() in setOf("var", "olacak", "olacagim", "olucam")
         val yer = if (var_) s.size - 2 else s.lastIndex
         val m = Regex("($IS)(im|m|imiz|miz|um|umuz|i|u|si|su)?").matchEntire(s.getOrNull(yer) ?: return null) ?: return null
         val benim = m.groupValues[2].let { it.isNotEmpty() && it.last() in "mz" }
         val okul = m.groupValues[1] in OKUL
-        if (!zorla && !benim && (!var_ || !okul) || yer > 4) return null
+        if (!zorla && !benim && (!var_ && !ekle || !okul) || yer > 4) return null
         val saat = saati(t)
         if (!zorla && saat != null && gun.atTime(saat) <= simdi()) return null
         val tur = TURLER.getValue(m.groupValues[1])

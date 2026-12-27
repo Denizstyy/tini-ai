@@ -391,4 +391,14 @@ class EllerTest {
         d("son fizik notumu sil", "fizik 45"); assertEquals(2, k.l.size); d("karnemi sil", "sildim"); assertTrue(k.l.isEmpty())
         assertNull(e.yap("marketten 3 ekmek aldım"))
     }
+
+    @Test fun turkce_dersi_ve_takvim_bilgisi() {
+        der("büyüğün zıt anlamlısı ne", "küçük"); der("siyahın eş anlamlısı", "kara"); der("herşey bitişik mi", "ayrı yazılır"); der("herkes mi herkez mi", "\"herkes\""); der("de da ayrı mı yazılır", "Ben de geldim"); der("öğretmen kelimesini hecele", "öğ-ret-men: 3"); der("sıfat nedir", "kırmızı araba")
+        assertEquals(listOf("e", "lekt", "rik"), DilBilgisi.hecele("elektrik")); assertEquals(listOf("sa", "at"), DilBilgisi.hecele("saat"))
+        der("roma rakamıyla 14", "XIV"); der("XIV kaç", "14"); der("14 ikilik tabanda kaç", "1110"); der("1010 ikilik kaç", "10."); der("bir saatte kaç saniye var", "3600")
+        der("şubat kaç çeker", "28"); der("mart ayı kaçıncı ay", "3."); der("ilkbahar ayları", "Mart"); der("artık yıl ne zaman", "2028"); der("haftanın günleri ingilizce", "Monday"); der("türkçe sorusu sor", "?"); eller.yap("yeter")
+        for (x in listOf("ali mi veli mi", "bu şiiri hecele", "kitap nasıl yazılır")) assertNull(x, eller.yap(x))
+        der("en sevdiğim renk mavi", "en sevdiğin renk mavi"); der("en sevdiğim renk ne", "En sevdiğin renk mavi"); eller.yap("en sevdiğim renk yeşil"); der("en sevdiğim renk hangisi", "yeşil"); assertEquals(1, hafiza.l.size)
+        der("iyiyim sen nasılsın", "Ben de iyiyim"); der("telefonu kapat", "güç tuşunu")
+    }
 }

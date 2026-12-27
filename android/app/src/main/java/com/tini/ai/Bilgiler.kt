@@ -53,6 +53,7 @@ internal object Bilgiler {
         Olay("turkiye(?:nin|de)? (?:kac (?:il|sehir)\\w*(?: var)?|il sayisi\\w*(?: kac)?)", "Türkiye'de 81 il var."), Olay("turkiyenin en (?:buyuk|kalabalik) (?:sehri|ili)(?: .*)?", "Türkiye'nin en kalabalık şehri İstanbul."), Olay("turkiyenin en yuksek dagi(?: .*)?", "Türkiye'nin en yüksek dağı Ağrı Dağı, 5137 metre."),
         Olay("(?:dunyanin )?en buyuk okyanus(?:u)?(?: .*)?", "En büyük okyanus Büyük Okyanus, yani Pasifik."), Olay("turkiyenin en (?:uzun nehri|buyuk golu)(?: .*)?", "En uzun nehrimiz Kızılırmak, en büyük gölümüz Van Gölü."),
         Olay("(?:dunyada )?kac kita\\w*(?: var)?|kitalar(?: (?:neler|say\\w*|hangileri))+", "Yedi kıta sayılır: Asya, Afrika, Kuzey Amerika, Güney Amerika, Antarktika, Avrupa, Avustralya."),
+        Olay("turkiyenin nufusu(?: (?:kac|ne kadar|nedir))?(?: milyon)?", "Yaklaşık 86 milyon (TÜİK, 2025 sonu)."), Olay("dunyanin cevresi(?: (?:kac|ne kadar))?(?: (?:km|kilometre))?", "Dünya'nın çevresi ekvatorda yaklaşık 40 bin kilometre."),
         Olay("dunyanin en yuksek dagi(?: .*)?|everest\\w* (?:kac metre|yuksekligi).*", "Dünyanın en yüksek dağı Everest, 8849 metre."), Olay("(?:insan(?:da|in)? )?(?:vucud\\w* )?kac kemik\\w*(?: var.*)?|insan vucudunda kac kemik\\w*(?: var.*)?", "Yetişkin bir insanda 206 kemik var."),
         Olay("istiklal marsi\\w* kim (?:yazdi|yazmis\\w*)|istiklal marsi\\w* (?:yazari|sairi)(?: .*)?", "İstiklal Marşı'nı Mehmet Akif Ersoy yazdı, Osman Zeki Üngör besteledi."),
     )
@@ -140,6 +141,29 @@ internal object Bilgiler {
     """)
     fun tarihSorusu(sec: (Int) -> Int): Ogretmen.Soru = TARIH[sec(TARIH.size)]
     fun genelSoru(sec: (Int) -> Int): Ogretmen.Soru = GENEL[sec(GENEL.size)]
+
+    private val AY_ADI = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+    private val MEVSIM = mapOf("ilkbahar" to "Mart, Nisan, Mayıs", "yaz" to "Haziran, Temmuz, Ağustos", "sonbahar" to "Eylül, Ekim, Kasım", "kis" to "Aralık, Ocak, Şubat")
+    /** Aylar, mevsimler, artık yıl. */
+    fun aylar(t: String, bugun: java.time.LocalDate): String? {
+        fun ay(s: String) = AY_ADI.indexOfFirst { sade(it) == s }.takeIf { it >= 0 }
+        fun artik(y: Int) = java.time.Year.isLeap(y.toLong())
+        Regex("(?:bu )?(\\w+)(?: ayi)?(?: (?:kac gun(?: ceker| surer| var)?|kac ceker))").matchEntire(t)?.let { m ->
+            val i = ay(m.groupValues[1]) ?: if (t.startsWith("bu ay")) bugun.monthValue - 1 else return@let
+            return if (i == 1) "Şubat 28 gün, artık yıllarda 29. ${bugun.year} yılında ${if (artik(bugun.year)) 29 else 28}." else "${AY_ADI[i]} ${java.time.Month.of(i + 1).maxLength()} gün."
+        }
+        Regex("(\\w+)(?: ayi)? (?:kacinci ay|yilin kacinci ayi)(?:dir)?").matchEntire(t)?.let { m -> ay(m.groupValues[1])?.let { return "${AY_ADI[it]} yılın ${it + 1}. ayı." } }
+        Regex("(?:yilin )?(\\d{1,2})\\.? ay(?:i)?(?: (?:hangisi|ne|hangi ay|nedir))+").matchEntire(t)?.let { m -> return AY_ADI.getOrNull(m.groupValues[1].toInt() - 1)?.let { "${m.groupValues[1]}. ay $it." } }
+        Regex("(ilkbahar|yaz|sonbahar|kis)(?: mevsimi)? (?:aylari|hangi aylar\\w*)(?: (?:neler|ne|hangileri|hangisi))?").matchEntire(t)?.let { m -> return "${MEVSIM.getValue(m.groupValues[1])}." }
+        if (Regex("mevsimler(?: (?:neler|hangileri|say))?|kac mevsim var").matches(t)) return "Dört mevsim var: ilkbahar, yaz, sonbahar, kış."
+        if (Regex("(?:bir sonraki |sonraki )?artik yil(?: ne zaman| hangi yil)").matches(t)) return "Sıradaki artık yıl ${(bugun.year..bugun.year + 8).first(::artik)}. O yıl Şubat 29 gün çeker."
+        Regex("(\\d{4}) (?:kac gun(?: ceker)?)").matchEntire(t)?.let { m -> val y = m.groupValues[1].toInt(); return if (artik(y)) "$y artık yıl: 366 gün." else "$y artık yıl değil: 365 gün." }
+        if (Regex("(?:haftanin )?gunler(?:i|in|inin)? ingilizce(?:si|leri)?(?: (?:ne|neler|say|soyle))?").matches(t)) return "Pazartesi Monday, salı Tuesday, çarşamba Wednesday, perşembe Thursday, cuma Friday, cumartesi Saturday, pazar Sunday."
+        if (Regex("aylar(?:in)? ingilizce(?:si|leri)?(?: (?:ne|neler|say|soyle))?").matches(t)) return "January, February, March, April, May, June, July, August, September, October, November, December."
+        if (Regex("mevsimler(?:in)? ingilizce(?:si|leri)?(?: (?:ne|neler|say|soyle))?").matches(t)) return "İlkbahar spring, yaz summer, sonbahar autumn, kış winter."
+        if (Regex("renkler(?:in)? ingilizce(?:si|leri)?(?: (?:ne|neler|say|soyle))?").matches(t)) return "Kırmızı red, mavi blue, sarı yellow, yeşil green, turuncu orange, mor purple, pembe pink, siyah black, beyaz white, kahverengi brown, gri gray."
+        return null
+    }
 
     fun plakaSorusu(sec: (Int) -> Int): Ogretmen.Soru = sec(81).let { i -> Ogretmen.Soru("%02d hangi ilin plakası?".format(i + 1), listOf(sade(ILLER[i])) + IL_ADI.filterValues { it == i + 1 }.keys, "%02d ${ILLER[i]}.".format(i + 1)) }
     fun elementSorusu(sec: (Int) -> Int): Ogretmen.Soru = ELEMENTLER[sec(ELEMENTLER.size)].let { Ogretmen.Soru("${it.second} hangi elementin simgesi?", listOf(sade(it.third)), "${it.second}, ${it.third.lowercase(TR)}.") }

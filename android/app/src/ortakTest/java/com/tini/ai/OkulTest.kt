@@ -146,4 +146,10 @@ class OkulTest {
         der("kaç gün sonra tatil", "Yılbaşı", "8 gün"); der("şubat tatili ne zaman", "25 Ocak"); der("okullar ne zaman kapanıyor", "25 Haziran")
         takvim.l = listOf("2027-01-05 matematik sınavı"); der("matematik sınavını sil", "Sildim")
     }
+
+    @Test fun en_yakin_sinav_ve_kalan_ders() {
+        takvim.l = listOf("2027-01-05 matematik sınavı", "2026-12-30 tarih sınavı"); der("en yakın sınavım ne", "tarih sınavı", "6 gün")
+        is_("matematik ödevi ekle yarına", "2026-12-25 matematik ödevi")
+        dersler.l = listOf("0 40 14:00 14:50 15:40", "4 matematik", "4 tarih", "4 fizik"); der("kaç ders kaldı", "1 dersin kaldı: fizik")
+    }
 }

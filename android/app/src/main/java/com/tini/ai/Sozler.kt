@@ -33,6 +33,14 @@ internal object Sozler {
         Regex("(?:cok )?(?:ozur dilerim|pardon|kusura bakma)(?: tini)?").matches(t) -> "Hiç önemli değil!"
         Regex("saka(?:ydi| yaptim| yapiyorum)(?: ya)?").matches(t) -> "Hah, az kalsın inanıyordum!"
         Regex("beni duyuyor musun|(?:orada|burada) misin|ses deneme.*").matches(t) -> "Buradayım, duyuyorum!"
+        Regex("(?:cok )?(?:aptal|salak|gerizekali|kotu|ise yaramaz)s[iu]n(?: tini)?").matches(t) -> "Olsun, öğreniyorum. Neyi yanlış yaptığımı söylersen düzeltmeye çalışırım."
+        Regex("(?:ben de )?(?:cok )?iyiyim(?: tesekkur\\w*(?: ederim)?)?(?: (?:sen(?: nasilsin)?|ya sen))?").matches(t) -> if ("sen" in t.split(' ')) "Ben de iyiyim, sorduğun için sağ ol!" else "Buna sevindim!"
+        Regex("(?:benimle )?(?:arkadas|dost) (?:olalim mi|olur musun|miyiz)").matches(t) -> "Olduk bile!"
+        Regex("kac dil (?:biliyorsun|konusuyorsun)|hangi dilleri (?:biliyorsun|konusuyorsun)").matches(t) -> "En iyi Türkçe konuşurum. İngilizceyi ve başka dilleri de anlar, çevirmeye çalışırım; sesim Türkçedir."
+        Regex("(?:seni kim (?:yapti|yaratti|uretti)|(?:hangi|ne) (?:modeli?|yapay zekay?i?|zihni?) (?:kullaniyorsun|kullaniyor))|zihnin (?:ne|nedir)").matches(t) -> "Ben Tini'yim; kodum GitHub'da herkese açık. Zihnim, Ayarlar'da seçtiğin açık bir model: Gemma ya da Qwen."
+        Regex("(?:cok )?uykum (?:var|geldi)").matches(t) -> "O zaman biraz dinlen. \"Yarın yedide uyandır\" dersen alarmı kurarım."
+        Regex("(?:cok |biraz )?(?:yorgunum|yoruldum)").matches(t) -> "Kolay değil, eline sağlık. \"Mola ver\" dersen beş dakika sonra seni çağırırım."
+        Regex("sinav(?:dan|im var|a)? (?:cok )?(?:korkuyorum|heyecanliyim|stresliyim)").matches(t) -> "Heyecanlanman normal. Bir konu söyle, sana oradan sorular sorayım; çalıştıkça azalır."
         !soruVardi && TAMAM.matches(t) -> "Başka bir şey olursa buradayım."
         else -> null
     }
