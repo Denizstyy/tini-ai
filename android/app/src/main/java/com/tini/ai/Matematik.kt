@@ -82,6 +82,11 @@ internal object Matematik {
                 if (s <= 20 && Regex("${ek}faktoriyel\\w*$SORU").matches(soz)) return "$s faktöriyel ${(1..s).fold(1L, Long::times)}."
             }
         }
+        // "Yüzde 20'si 50 olan sayı".
+        if (n.size == 2 && Regex("yuzde (?:si|i|u) olan sayi$SORU").matches(soz.replace(Regex("\\s+"), " "))) {
+            val (o, a) = n.map { it.replace(',', '.').toDouble() }
+            if (o > 0) return "O sayı ${yaz(a * 100 / o)}."
+        }
         // "20, 80'in yüzde kaçı", "80 lira 100 lira üzerinden yüzde kaç".
         if (n.size == 2) {
             val (a, b) = n.map { it.replace(',', '.').toDouble() }

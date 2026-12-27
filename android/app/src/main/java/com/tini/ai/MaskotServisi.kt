@@ -50,6 +50,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -116,6 +117,7 @@ class MaskotServisi : Service() {
                 bildirimYenile()
             }
         }
+        kapsam.launch { app.sevinc.drop(1).collect { mutluOl(zipla = true) } }
         kapsam.launch {
             app.sohbet.durum.map { it.resim }.distinctUntilChanged().collectLatest { ad ->
                 balon.resim = ad?.let { withContext(Dispatchers.IO) { app.resimler.ac(it) } }
@@ -295,7 +297,8 @@ class MaskotServisi : Service() {
         if (eklendi && ekranAcik) saat.postDelayed(adim, 40L * kacAdim)
     }
 
-    private fun mutluOl() {
+    private fun mutluOl(zipla: Boolean = false) {
+        if (zipla) oyun.zipla(piksel)
         oyun.mutlu = true
         saat.postDelayed({ oyun.mutlu = false }, 1_000)
     }

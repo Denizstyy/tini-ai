@@ -22,6 +22,21 @@ internal object Sozler {
     private val SEVGI = Regex("(?:ben )?seni (?:cok )?seviyorum$EK|(?:cok )?tatlisin$EK|iyi ki varsin$EK")
     private val AFERIN = Regex("aferin(?: sana)?$EK|bravo(?: sana)?$EK|helal(?: olsun| sana)?$EK|(?:cok )?(?:zekisin|akillisin|iyisin)$EK")
 
+    private val GIZLI = Regex("(?:beni (?:surekli |hep )?dinliyor musun|(?:konustuklarimiz|soylediklerim|mesajlarim)(?: \\w+)? (?:gizli mi|kaydediliyor mu|nereye gidiyor)|gizli mi konustuklarimiz|(?:verilerim|bilgilerim) (?:guvende mi|nereye gidiyor)|beni (?:kaydediyor|gozetliyor) musun)")
+    private val INTERNETSIZ = Regex("internet(?:siz|in olmadan| olmadan) (?:de )?(?:calisiyor|calisir|calisabilir|konusabilir)\\w* (?:musun|misin)")
+    private val TAMAM = Regex("(?:tamam|peki|anladim|tamamdir|hmm+|hm|ok|okey|iyi|guzel|super)(?: (?:tamam|peki|anladim|tini|o zaman))?")
+
+    /** Tek sözlük karşılıklar. [soruVardi]: Tini az önce bir şey sordu; o zaman "tamam" bir cevaptır, zihne kalır. */
+    fun kisa(t: String, soruVardi: Boolean): String? = when {
+        GIZLI.matches(t) -> "Yalnız mikrofona dokununca dinlerim. Konuştuklarımız telefonunda kalır; internet açıkken hava, döviz ve arama gibi sorularda yalnız sorduğun şey ilgili siteye gider."
+        INTERNETSIZ.matches(t) -> "Evet! Zihnim, kulağım ve sesim telefonunun içinde. İnternet yalnız hava, döviz ve arama için gerekir."
+        Regex("(?:cok )?(?:ozur dilerim|pardon|kusura bakma)(?: tini)?").matches(t) -> "Hiç önemli değil!"
+        Regex("saka(?:ydi| yaptim| yapiyorum)(?: ya)?").matches(t) -> "Hah, az kalsın inanıyordum!"
+        Regex("beni duyuyor musun|(?:orada|burada) misin|ses deneme.*").matches(t) -> "Buradayım, duyuyorum!"
+        !soruVardi && TAMAM.matches(t) -> "Başka bir şey olursa buradayım."
+        else -> null
+    }
+
     /** "Merhaba dünya tersten yaz", "ankara büyük harfle yaz", "elma kaç harfli". Yazı olduğu gibi kalmalı; sadeleşmişi değil [soz]ün kendisi. */
     fun yaziOyunu(soz: String): String? {
         val i = RegexOption.IGNORE_CASE
@@ -85,5 +100,7 @@ internal object OkulTatili {
     fun resmi(g: LocalDate): String? = ara(BAYRAM, g) ?: HER_YIL["%02d-%02d".format(g.monthValue, g.dayOfMonth)]
     /** Yalnız Millî Eğitim'e bağlı okullar. */
     fun meb(g: LocalDate): String? = ara(MEB, g)
+    /** Hafta içine denk gelen ilk tatil; bugün sayılmaz. */
+    fun siradaki(bugun: LocalDate): Pair<LocalDate, String>? = (1L..366L).map(bugun::plusDays).firstOrNull { !haftaSonu(it) && (resmi(it) ?: meb(it)) != null }?.let { it to (resmi(it) ?: meb(it)!!) }
     fun haftaSonu(g: LocalDate) = g.dayOfWeek == DayOfWeek.SATURDAY || g.dayOfWeek == DayOfWeek.SUNDAY
 }

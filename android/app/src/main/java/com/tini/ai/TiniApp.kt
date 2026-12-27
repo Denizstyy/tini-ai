@@ -51,6 +51,7 @@ class TiniApp : Application() {
     lateinit var liste: NotDosyasi private set
     lateinit var dersler: NotDosyasi private set
     lateinit var takvim: NotDosyasi private set
+    lateinit var puanlar: NotDosyasi private set
     lateinit var okul: Okul private set
     lateinit var resimler: Resimler private set
 
@@ -58,6 +59,9 @@ class TiniApp : Application() {
     val gizli = MutableStateFlow(false)
 
     /** Yazı alanına eklenmiş, henüz gönderilmemiş resmin adı. */
+    /** Her artışta Tini bir kez sevinip zıplar. */
+    val sevinc = MutableStateFlow(0)
+
     val taslak = MutableStateFlow<String?>(null)
 
     /** Başka uygulamadan paylaşılan, yazı alanına konmayı bekleyen yazı. */
@@ -94,7 +98,7 @@ class TiniApp : Application() {
         temizlik = kapsam.launch(Dispatchers.IO) { synchronized(resimKilidi) { resimler.temizle(sohbet.resimler + arsiv.resimler() + sohbet.resimler + setOfNotNull(taslak.value)) } }
     }
 
-    private val yedek get() = Yedek(ayarlar, notlar, hafiza, liste, hatirlaticilar, sohbet, dersler, takvim)
+    private val yedek get() = Yedek(ayarlar, notlar, hafiza, liste, hatirlaticilar, sohbet, dersler, takvim, puanlar)
 
     /** Yedeği seçilen dosyaya yazar; olup biteni söyleyen cümleyi döner. */
     fun yedekAl(adres: Uri): String = try {
@@ -144,9 +148,10 @@ class TiniApp : Application() {
         liste = NotDosyasi(File(filesDir, "liste.json"))
         dersler = NotDosyasi(File(filesDir, "dersler.json")) { BugunPenceresi.yenile(this) }
         takvim = NotDosyasi(File(filesDir, "takvim.json")) { BugunPenceresi.yenile(this) }
+        puanlar = NotDosyasi(File(filesDir, "karne.json"))
         resimler = Resimler(this)
         okul = Okul(dersler, takvim, hatirlaticilar)
-        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz }, sonCizim = { sohbet.sonCizim }, liste = liste, okul = okul)
+        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz }, sonCizim = { sohbet.sonCizim }, liste = liste, okul = okul, karne = Karne(puanlar))
         val adres = { goz: Boolean, aktif: () -> Boolean ->
             val z = modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç.")
             motor.ensureRunning(z, if (goz) modeller.gozYolu() else null, isActive = aktif)

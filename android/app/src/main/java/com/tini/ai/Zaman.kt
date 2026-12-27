@@ -248,7 +248,7 @@ object Zaman {
                 true
             } else if (sayi) {
                 val sonraki = sadeler.getOrNull(i + 1)
-                val ekli = saatEkli || Regex("\\d+([.:]\\d+)? (de|da|te|ta|e|a|ye|ya|i|u|yi|yu)").matches(Sayilar.rakamla(s)) || Regex("\\d{1,2}[.:]\\d{2}").matches(s)
+                val ekli = saatEkli || Regex("\\d+([.:]\\d+)? ?(de|da|te|ta|e|a|ye|ya|i|u|yi|yu)").matches(Sayilar.rakamla(s)) || Regex("\\d{1,2}[.:]\\d{2}").matches(s)
                 ekli || sonraki != null && (BAGLAYAN.any { sonraki.startsWith(it) && sonraki.length <= it.length + 3 } || at[i + 1] && (sonraki in Sayilar.SAAT_EKLI || Sayilar.rakamla(sonraki).first().isDigit())) || sadeler.getOrNull(i - 1) == "saat"
             } else {
                 ZAMAN_SOZU.matches(s.replace(" ", ""))

@@ -139,4 +139,11 @@ class OkulTest {
     }
 
     @Test fun sinava_ne_kadar_kaldi() { eller.yap("5 ocakta matematik sınavım var"); for (x in listOf("sınava kaç gün kaldı", "kaç gün kaldı sınava", "matematik sınavına ne kadar kaldı", "sınava kaç hafta var")) der(x, "12 gün var") }
+
+    @Test fun ilk_ders_teneffus_ve_siradaki_tatil() {
+        dersler.l = listOf("0 40 14:00 14:50 15:40", "4 matematik", "4 tarih", "4 fizik", "5 tarih")
+        der("ilk dersim ne", "matematik"); der("son dersim hangisi", "fizik"); der("teneffüs ne zaman", "15.30", "25 dakika"); der("tarih dersim hangi gün", "Perşembe, Cuma")
+        der("kaç gün sonra tatil", "Yılbaşı", "8 gün"); der("şubat tatili ne zaman", "25 Ocak"); der("okullar ne zaman kapanıyor", "25 Haziran")
+        takvim.l = listOf("2027-01-05 matematik sınavı"); der("matematik sınavını sil", "Sildim")
+    }
 }

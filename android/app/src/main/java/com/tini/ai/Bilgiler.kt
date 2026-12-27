@@ -51,6 +51,8 @@ internal object Bilgiler {
         Olay("(?:gunes sistemi\\w* )?en buyuk gezegen(?:i)?(?: (?:hangisi|nedir|ne).*)?|en buyuk gezegen hangisi\\w*", "En büyük gezegen Jüpiter."), Olay("gunese en yakin gezegen(?: (?:hangisi|nedir|ne).*)?", "Güneş'e en yakın gezegen Merkür."),
         Olay("(?:gezegenler\\w*|gunes sistemi\\w* gezegenler\\w*)(?: (?:neler\\w*|say\\w*|sirala\\w*|sirasi\\w*|hangileri\\w*))+", "Güneş'e yakınlık sırasıyla: Merkür, Venüs, Dünya, Mars, Jüpiter, Satürn, Uranüs, Neptün."),
         Olay("turkiye(?:nin|de)? (?:kac (?:il|sehir)\\w*(?: var)?|il sayisi\\w*(?: kac)?)", "Türkiye'de 81 il var."), Olay("turkiyenin en (?:buyuk|kalabalik) (?:sehri|ili)(?: .*)?", "Türkiye'nin en kalabalık şehri İstanbul."), Olay("turkiyenin en yuksek dagi(?: .*)?", "Türkiye'nin en yüksek dağı Ağrı Dağı, 5137 metre."),
+        Olay("(?:dunyanin )?en buyuk okyanus(?:u)?(?: .*)?", "En büyük okyanus Büyük Okyanus, yani Pasifik."), Olay("turkiyenin en (?:uzun nehri|buyuk golu)(?: .*)?", "En uzun nehrimiz Kızılırmak, en büyük gölümüz Van Gölü."),
+        Olay("(?:dunyada )?kac kita\\w*(?: var)?|kitalar(?: (?:neler|say\\w*|hangileri))+", "Yedi kıta sayılır: Asya, Afrika, Kuzey Amerika, Güney Amerika, Antarktika, Avrupa, Avustralya."),
         Olay("dunyanin en yuksek dagi(?: .*)?|everest\\w* (?:kac metre|yuksekligi).*", "Dünyanın en yüksek dağı Everest, 8849 metre."), Olay("(?:insan(?:da|in)? )?(?:vucud\\w* )?kac kemik\\w*(?: var.*)?|insan vucudunda kac kemik\\w*(?: var.*)?", "Yetişkin bir insanda 206 kemik var."),
         Olay("istiklal marsi\\w* kim (?:yazdi|yazmis\\w*)|istiklal marsi\\w* (?:yazari|sairi)(?: .*)?", "İstiklal Marşı'nı Mehmet Akif Ersoy yazdı, Osman Zeki Üngör besteledi."),
     )
@@ -93,6 +95,51 @@ internal object Bilgiler {
         Regex("(?:yilin )?(?:kacinci|hangi) hafta(?:dayiz|sindayiz|si)?(?: bu)?").matches(t) -> "Yılın ${g.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}. haftasındayız."
         else -> null
     }
+
+    private fun sorular(s: String) = s.trimIndent().lines().map { it.split('|') }.map { p -> Ogretmen.Soru(p[0], p[1].split('/').map(::sade), p[2]) }
+    /** Soru | kabul edilen cevaplar | doğrusu. */
+    private val TARIH = sorular("""
+        İstanbul hangi yıl fethedildi?|1453|İstanbul 1453'te fethedildi.
+        İstanbul'u hangi padişah fethetti?|fatih/fatih sultan mehmet/2 mehmet/mehmet|İstanbul'u Fatih Sultan Mehmet fethetti.
+        Cumhuriyet hangi yıl ilan edildi?|1923|Cumhuriyet 1923'te ilan edildi.
+        Malazgirt Savaşı hangi yıl yapıldı?|1071|Malazgirt Savaşı 1071'de yapıldı.
+        Atatürk hangi şehirde doğdu?|selanik/selanikte|Atatürk Selanik'te doğdu.
+        Atatürk hangi yıl Samsun'a çıktı?|1919|Atatürk 1919'da Samsun'a çıktı.
+        Türkiye Büyük Millet Meclisi hangi yıl açıldı?|1920|Meclis 23 Nisan 1920'de açıldı.
+        Lozan Antlaşması hangi yıl imzalandı?|1923|Lozan 1923'te imzalandı.
+        İstiklal Marşı'nı kim yazdı?|mehmet akif ersoy/mehmet akif/akif ersoy|İstiklal Marşı'nı Mehmet Akif Ersoy yazdı.
+        Yeni Türk harfleri hangi yıl kabul edildi?|1928|Harf devrimi 1928'de yapıldı.
+        Birinci Dünya Savaşı hangi yıl başladı?|1914|Birinci Dünya Savaşı 1914'te başladı.
+        İkinci Dünya Savaşı hangi yıl bitti?|1945|İkinci Dünya Savaşı 1945'te bitti.
+        Osmanlı Devleti'nin kurucusu kimdir?|osman bey/osman gazi/osman/1 osman|Osmanlı'nın kurucusu Osman Bey.
+        Fransız İhtilali hangi yıl başladı?|1789|Fransız İhtilali 1789'da başladı.
+        Kavimler Göçü hangi yıl başladı?|375|Kavimler Göçü 375'te başladı.
+        Mimar Sinan'ın Edirne'deki ustalık eseri hangi cami?|selimiye/selimiye camii/selimiye cami|Ustalık eseri Selimiye Camii.
+    """)
+    private val GENEL = TARIH + sorular("""
+        Güneş'e en yakın gezegen hangisi?|merkur|Güneş'e en yakın gezegen Merkür.
+        En büyük gezegen hangisi?|jupiter|En büyük gezegen Jüpiter.
+        Türkiye'nin en yüksek dağı hangisi?|agri/agri dagi|Türkiye'nin en yüksek dağı Ağrı Dağı.
+        Türkiye'nin en büyük gölü hangisi?|van/van golu|Türkiye'nin en büyük gölü Van Gölü.
+        Dünyanın en yüksek dağı hangisi?|everest/everest dagi|En yüksek dağ Everest.
+        Dünyanın en büyük okyanusu hangisi?|buyuk okyanus/pasifik/pasifik okyanusu|En büyük okyanus Büyük Okyanus, yani Pasifik.
+        Suyun formülü nedir?|h2o/h 2 o|Suyun formülü H2O.
+        Bir düzine kaç tanedir?|12|Bir düzine 12 tane.
+        Üçgenin iç açıları toplamı kaç derecedir?|180|Üçgenin iç açıları 180 derece eder.
+        Örümceğin kaç bacağı vardır?|8|Örümceğin 8 bacağı var.
+        Türkiye'de kaç il var?|81|Türkiye'de 81 il var.
+        Gökkuşağında kaç renk sayılır?|7|Gökkuşağında 7 renk sayılır.
+        En küçük asal sayı kaçtır?|2|En küçük asal sayı 2.
+        Kanımızda oksijeni hangi hücreler taşır?|alyuvar/alyuvarlar/kirmizi kan hucreleri/eritrosit|Oksijeni alyuvarlar taşır.
+        Bitkiler fotosentezde hangi gazı alır?|karbondioksit/karbon dioksit/co2|Bitkiler karbondioksit alır.
+        Mona Lisa'yı kim yaptı?|leonardo da vinci/da vinci/leonardo|Mona Lisa'yı Leonardo da Vinci yaptı.
+        Yer çekimi yasasını bulan bilim insanı kim?|newton/isaac newton|Yer çekimi yasasını Newton buldu.
+        Satrançta kaç kare vardır?|64|Satranç tahtasında 64 kare var.
+        Futbolda bir takım sahaya kaç kişi çıkar?|11|Bir futbol takımı 11 kişi çıkar.
+        Türkiye'nin en uzun nehri hangisi?|kizilirmak|Türkiye'nin en uzun nehri Kızılırmak.
+    """)
+    fun tarihSorusu(sec: (Int) -> Int): Ogretmen.Soru = TARIH[sec(TARIH.size)]
+    fun genelSoru(sec: (Int) -> Int): Ogretmen.Soru = GENEL[sec(GENEL.size)]
 
     fun plakaSorusu(sec: (Int) -> Int): Ogretmen.Soru = sec(81).let { i -> Ogretmen.Soru("%02d hangi ilin plakası?".format(i + 1), listOf(sade(ILLER[i])) + IL_ADI.filterValues { it == i + 1 }.keys, "%02d ${ILLER[i]}.".format(i + 1)) }
     fun elementSorusu(sec: (Int) -> Int): Ogretmen.Soru = ELEMENTLER[sec(ELEMENTLER.size)].let { Ogretmen.Soru("${it.second} hangi elementin simgesi?", listOf(sade(it.third)), "${it.second}, ${it.third.lowercase(TR)}.") }

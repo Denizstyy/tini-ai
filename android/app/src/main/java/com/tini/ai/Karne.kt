@@ -1,0 +1,88 @@
+package com.tini.ai
+
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/** Söylenen sınav notları ve ortalamaları. Dosyada satır satır durur: "2026-12-24 85 matematik". */
+class Karne(private val dosya: Notlar, private val simdi: () -> LocalDateTime = LocalDateTime::now) {
+    data class Puan(val gun: LocalDate, val puan: Int, val ders: String)
+
+    fun hepsi(): List<Puan> = dosya.oku().mapNotNull { s ->
+        SATIR.matchEntire(s)?.destructured?.let { (g, p, d) -> try { Puan(LocalDate.parse(g), p.toInt(), d) } catch (e: java.time.DateTimeException) { null } }
+    }
+
+    private fun yaz(l: List<Puan>) = dosya.yaz(l.map { "${it.gun} ${it.puan} ${it.ders}" })
+    private fun ort(l: List<Puan>): String = BigDecimal(l.map { it.puan }.average()).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
+    private fun buyuk(s: String) = s.replaceFirstChar { it.titlecase(TR) }
+
+    /** Söz notlarla ilgili değilse null. */
+    fun yap(t: String): String? = ekle(t) ?: sil(t) ?: gerekli(t) ?: sor(t)
+
+    private fun ekle(t: String): String? {
+        val m = Regex("(?:(bugun|dun) )?(?:ben )?$DERS(?:dan|den|tan|ten)?(?: $TUR\\w*)?(?: (bugun|dun))? (\\d{1,3})(?: puan)? (?:aldim|geldi|almisim|aldik)").matchEntire(t)
+            ?: Regex("()$DERS(?: $TUR\\w*)? (?:notum|puanim)() (\\d{1,3})(?: (?:oldu|geldi))?").matchEntire(t) ?: return null
+        val (g1, d, g2, p) = m.destructured
+        val puan = p.toInt()
+        if (puan > 100) return "Not 100'den büyük olmaz. Doğrusunu söyler misin?"
+        val ders = ADLAR.getValue(d)
+        val bugun = simdi().toLocalDate()
+        yaz((hepsi() + Puan(if ("dun" in g1 + g2) bugun.minusDays(1) else bugun, puan, ders)).takeLast(EN_COK))
+        val l = hepsi().filter { it.ders == ders }
+        val soz = if (puan >= 85) "Harika, tebrikler!" else if (puan >= 70) "Güzel, eline sağlık!" else if (puan >= 50) "Fena değil, bir dahakine daha iyi olur." else "Canın sıkılmasın, bir dahakine birlikte çalışırız."
+        return "Yazdım: $ders $puan. ${if (l.size > 1) "Ortalaman ${ort(l)}. " else ""}$soz"
+    }
+
+    private fun sil(t: String): String? {
+        val hepsi = hepsi()
+        if (Regex("(?:karnemi|(?:butun |tum )?(?:sinav|ders) notlarimi) (?:sil|temizle)\\w*(?: misin)?").matches(t)) {
+            yaz(emptyList())
+            return if (hepsi.isEmpty()) "Yazılı bir sınav notun yok." else "Sınav notlarını sildim."
+        }
+        val d = Regex("(?:son )?$DERS notum(?:u) (?:sil|kaldir)\\w*(?: misin)?").matchEntire(t)?.groupValues?.get(1) ?: return null
+        val son = hepsi.lastOrNull { it.ders == ADLAR.getValue(d) } ?: return null
+        yaz(hepsi - son)
+        return "Sildim: ${son.ders} ${son.puan}."
+    }
+
+    /** "Matematik ortalamam 70 olsun diye kaç almalıyım". */
+    private fun gerekli(t: String): String? {
+        val m = Regex("(?:.* )?$DERS(?:dan|den|tan|ten)?\\b.*? (\\d{2,3})\\b.*").matchEntire(t) ?: return null
+        if (!Regex("\\bkac al(?:mam|mali\\w*|sam|irsam)\\b").containsMatchIn(t)) return null
+        val ders = ADLAR.getValue(m.groupValues[1])
+        val hedef = m.groupValues[2].toInt()
+        val l = hepsi().filter { it.ders == ders }
+        if (hedef > 100) return null
+        if (l.isEmpty()) return "$ders notunu bilmiyorum. \"${buyuk(ders)} notum 85\" gibi söyle.".let(::buyuk)
+        val gerek = hedef * (l.size + 1) - l.sumOf { it.puan }
+        return if (gerek <= 0) "Ortalaman ${ort(l)}; sıfır alsan bile $hedef altına düşmezsin." else if (gerek > 100) "Ortalaman ${ort(l)}. Tek sınavla $hedef olmuyor; 100 alırsan ${ort(l + Puan(simdi().toLocalDate(), 100, ders))} olur."
+        else "Ortalaman ${ort(l)}. $hedef için bir sonraki sınavdan en az $gerek almalısın."
+    }
+
+    private fun sor(t: String): String? {
+        val hepsi = hepsi()
+        Regex("(?:benim )?$DERS(?: $TUR\\w*)? (?:not(?:um|larim)(?:in ortalamasi)?|puan(?:im|larim)|ortalamam)(?: (?:kac|ne|neler|nedir|nasil|goster\\w*|soyle\\w*))?").matchEntire(t)?.let { m ->
+            val ders = ADLAR.getValue(m.groupValues[1])
+            val l = hepsi.filter { it.ders == ders }
+            if (l.isEmpty()) return if ("notlar" in t) null else buyuk("$ders notunu bilmiyorum. \"${buyuk(ders)} notum 85\" gibi söylersen yazarım.")
+            return buyuk("$ders: ${l.joinToString { "${it.puan}" }}." + if (l.size > 1) " Ortalaman ${ort(l)}." else "")
+        }
+        if (!Regex("(?:benim )?(?:karnem|(?:sinav|ders) notlarim|(?:genel |not |sinav )*ortalamam|(?:butun |tum |sinav |ders )*notlarimin ortalamasi)(?: (?:kac|ne|neler|nedir|nasil|goster\\w*|soyle\\w*))?").matches(t)) return null
+        if (hepsi.isEmpty()) return "Sınav notlarını bilmiyorum. \"Matematikten 85 aldım\" gibi söylersen yazar, ortalamanı hesaplarım."
+        val dersler = hepsi.groupBy { it.ders }
+        // Her dersin ağırlığı bir: ders saatlerini bilmediğinden karnedeki ortalamadan farklı olabilir.
+        val genel = BigDecimal(dersler.values.map { l -> l.map { it.puan }.average() }.average()).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
+        return dersler.entries.joinToString("; ", postfix = ".") { (d, l) -> "${buyuk(d)} ${l.joinToString { "${it.puan}" }}" + if (l.size > 1) " (ortalama ${ort(l)})" else "" } +
+            if (dersler.size > 1) " Derslerin ortalaması $genel; ders saatleri katılınca karnede biraz değişir." else ""
+    }
+
+    companion object {
+        private const val EN_COK = 300
+        val SATIR = Regex("(\\d{4}-\\d{2}-\\d{2}) (100|\\d{1,2}) (.{2,30})")
+        private const val TUR = "(?:sinav|yazili|sozlu|proje|odev|performans|quiz|deneme)"
+        private val ADLAR = ("matematik fizik kimya biyoloji tarih coğrafya edebiyat türkçe ingilizce almanca fransızca felsefe geometri müzik resim beden din fen sosyal bilişim kodlama inkılap psikoloji sosyoloji mantık arapça").split(' ').associateBy(::sade) +
+            mapOf("turk dili" to "edebiyat", "fen bilimleri" to "fen", "sosyal bilgiler" to "sosyal", "din kulturu" to "din", "beden egitimi" to "beden", "inkilap tarihi" to "inkılap", "gorsel sanatlar" to "resim")
+        private val DERS = "(" + ADLAR.keys.sortedByDescending { it.length }.joinToString("|") + ")"
+    }
+}
