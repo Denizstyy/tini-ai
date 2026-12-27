@@ -146,6 +146,10 @@ class AndroidTelefon(private val c: Context) : Telefon {
         return "Pil yüzde $yuzde${if (pil.isCharging) ", şarj oluyor" else ""}. Depolamada ${gb(disk.availableBytes)} GB boş yer var. Belleğin ${gb(b.totalMem)} GB, ${gb(b.availMem)} GB'ı boşta."
     }
 
+    override fun paylas(metin: String): Boolean = baslat(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, metin), null))
+
+    override fun kimlik(): String = "Telefonun ${Build.MANUFACTURER.replaceFirstChar { it.titlecase(Locale.ROOT) }} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}. İçindeki Tini ${BuildConfig.VERSION_NAME}."
+
     override fun rehber(ad: String): List<Kisi>? {
         if (c.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
         val aranan = sade(ad)

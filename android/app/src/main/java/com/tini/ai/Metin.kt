@@ -21,6 +21,10 @@ fun sade(s: String): String {
     return b.toString().replace(Regex("[.,:-]+(?=\\s|$)|(?<=\\s|^)[.,:]+"), " ").replace(Regex("\\s+"), " ").trim()
 }
 
+/** "altinin" -> altinin, altin, alti: iyelik eki nerede başlıyor, sözden belli olmaz; bilinen hangisiyse odur. */
+internal fun iyeliksiz(s: String): List<String> = listOf(s) + listOf("in", "un", "nin", "nun").flatMap { ek -> listOf(" $ek", ek).filter { s.endsWith(it) && s.length > it.length + 1 }.map { s.dropLast(it.length) } }
+    .flatMap { k -> listOfNotNull(k, mapOf('b' to "p", 'g' to "k", 'd' to "t")[k.last()]?.let { k.dropLast(1) + it }) } // kitab-ın, ekmeğ-in
+
 /** Sesli okunacak yazı: emoji, kod ve işaretler çıkar. */
 fun okunur(metin: String): String = metin
     .replace(Regex("```.*?```", RegexOption.DOT_MATCHES_ALL), " ")

@@ -17,6 +17,23 @@ internal object Sozler {
     fun vedaMi(t: String) = GECE.matches(t) || VEDA.matches(t)
     private val AKSAM = Regex("iyi (?:aksamlar|gunler|sabahlar|ogleler)$EK")
 
+    private val KIMSIN = Regex("(?:sen )?kimsin(?: sen)?$EK|(?:senin )?(?:adin|ismin) (?:ne|nedir)$EK|kendini tanit\\w*(?: misin)?|sen nesin")
+    private val YAS = Regex("(?:sen )?kac yasindasin(?: sen)?$EK|(?:senin )?yasin kac$EK")
+    private val SEVGI = Regex("(?:ben )?seni (?:cok )?seviyorum$EK|(?:cok )?tatlisin$EK|iyi ki varsin$EK")
+    private val AFERIN = Regex("aferin(?: sana)?$EK|bravo(?: sana)?$EK|helal(?: olsun| sana)?$EK|(?:cok )?(?:zekisin|akillisin|iyisin)$EK")
+
+    /** "Merhaba dünya tersten yaz", "ankara büyük harfle yaz", "elma kaç harfli". Yazı olduğu gibi kalmalı; sadeleşmişi değil [soz]ün kendisi. */
+    fun yaziOyunu(soz: String): String? {
+        val i = RegexOption.IGNORE_CASE
+        val s = soz.trimEnd('.', '!', '?', ' ')
+        fun ic(m: MatchResult?) = m?.groupValues?.get(1)?.trim()?.trim('"', '“', '”', ':', '\'')?.replace(Regex("['’](?:y[ıiuü]|[ıiuü]|n[ıiuü])$"), "")?.takeIf { it.isNotBlank() && sade(it) !in setOf("bunu", "sunu", "onu", "hepsini") }
+        ic(Regex("^(.+?)\\s+(?:kelimesini\\s+|sözünü\\s+)?(?:tersten|ters)\\s+(?:yaz|oku|söyle)$", i).find(s))?.let { return it.reversed() }
+        ic(Regex("^(.+?)\\s+(?:kelimesini\\s+|sözünü\\s+)?büyük harf(?:le|lerle)\\s+yaz$", i).find(s))?.let { return it.uppercase(TR) }
+        ic(Regex("^(.+?)\\s+(?:kelimesini\\s+|sözünü\\s+)?küçük harf(?:le|lerle)\\s+yaz$", i).find(s))?.let { return it.lowercase(TR) }
+        ic(Regex("^(.+?)\\s+(?:kelimesi(?:nde)?\\s+)?kaç harf(?:li|ten oluşur| var)?$", i).find(s))?.takeIf { ' ' !in it }?.let { x -> return "\"$x\" ${x.count { it.isLetter() }} harfli." }
+        return null
+    }
+
     /** [gun]: o günün özeti, boşsa null. Günaydına bugün, iyi gecelere yarın eklenir. [sec]: 0 ile verilen sayı arasından seçer. */
     fun selam(t: String, isim: String, z: LocalDateTime, sec: (Int) -> Int, gun: (LocalDate) -> String?): String? {
         val ad = if (isim.isBlank()) "" else " $isim"
@@ -31,6 +48,10 @@ internal object Sozler {
             GECE.matches(t) -> "İyi geceler$ad!" + (gun(if (z.hour < 5) bugun else bugun.plusDays(1))?.let { " $it" } ?: " Tatlı rüyalar.")
             VEDA.matches(t) -> biri("Görüşürüz$ad!", "Hoşça kal$ad!", "Kendine iyi bak$ad!")
             AKSAM.matches(t) -> "Sana da$ad!"
+            KIMSIN.matches(t) -> "Ben Tini! Telefonunda yaşayan küçük yardımcınım; internet olmadan da düşünürüm. \"Neler yapabilirsin\" dersen anlatırım."
+            YAS.matches(t) -> "Ben bir programım, yaşım yok. Ama kendimi küçük hissediyorum!"
+            SEVGI.matches(t) -> biri("Ben de seni$ad!", "Kuyruğumu sallıyorum şu an$ad!", "Ne güzel söyledin, iyi ki varsın$ad!")
+            AFERIN.matches(t) -> biri("Teşekkür ederim$ad!", "Yaşasın! Sağ ol$ad.")
             else -> null
         }
     }

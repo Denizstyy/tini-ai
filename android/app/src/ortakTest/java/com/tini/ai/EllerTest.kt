@@ -26,6 +26,8 @@ class SahteTelefon : Telefon {
     override fun fener(acik: Boolean): Boolean = olan.add("fener:$acik")
     override var ses: Int = 50
     override fun medya(tus: Tus) { olan.add("medya:$tus") }
+    override fun paylas(metin: String): Boolean = olan.add("paylas:$metin")
+    override fun kimlik() = "Vivo V2247, Android 15."
     override fun durum() = "Pil yüzde 80."
     override fun rehber(ad: String) = kisiler?.filter { " ${sade(it.ad)} ".contains(" ${sade(ad)} ") }
     override fun numaraCevir(numara: String): Boolean = olan.add("ara:$numara")
@@ -42,6 +44,8 @@ class BellekHatirlatici : Hatirlaticilar {
     var izin = true
     override fun hepsi() = l.toList()
     override fun ekle(zaman: LocalDateTime, metin: String, tekrar: List<DayOfWeek>, her: String): Boolean { l += Hatirlatma((l.maxOfOrNull { it.no } ?: 0) + 1, zaman, metin, tekrar, her); return izin }
+    var calan: Hatirlatma? = null
+    override fun sonCalan() = calan
     override fun sil(no: Int) { l.removeAll { it.no == no } }
 }
 
@@ -297,7 +301,7 @@ class EllerTest {
         eller.yap("sesi 30 yap"); assertEquals(30, t.ses); olur("anneme eve geliyorum yaz", "sms:111:eve geliyorum"); der("annemin numarası ne", "Annem: 111."); olur("bana bir şarkı aç", "medya:OYNAT"); olur("telefonun ışığını yak", "fener:true")
         kurar("10 dakika mola ver", "2026-12-24T15:15", "mola bitti, derse dönelim")
         eller.yap("listeye ekmek süt yumurta ekle"); der("listede ne var", "ekmek, süt, yumurta"); eller.yap("listeye tuvalet kağıdı ekle"); der("listede ne var", "yumurta, tuvalet kağıdı")
-        for (s in listOf("anneme hediye ne alsam yaz", "su kaç derecede kaynar", "ışık yılı nedir", "anneme bir şiir yaz")) { t.olan.clear(); assertNull("$s ${eller.yap(s)}", eller.yap(s)); assertTrue(t.olan.isEmpty()) }
+        for (s in listOf("anneme hediye ne alsam yaz", "ışık yılı nedir", "anneme bir şiir yaz")) { t.olan.clear(); assertNull("$s ${eller.yap(s)}", eller.yap(s)); assertTrue(t.olan.isEmpty()) }
     }
 
     @Test fun oyunlar() {
@@ -321,8 +325,39 @@ class EllerTest {
 
     @Test fun sohbet_modele_kalir() {
         for (s in listOf("Bana bir hikâye anlat", "Bugün çok yorgunum", "Sence kahve mi çay mı?", "İki kedi arasındaki fark ne", "Moralim bozuk",
-            "Annem beni üzdü", "Bana kendinden bahset", "Müzik sever misin?", "Sesin çok güzel", "Saat kaçta uyumalıyım?", "Havalı bir isim öner", "Not ortalamam düştü", "Alarm neden çalar", "Beni unutma", "Bana doğruyu söyle", "Adım gibi eminim", "Sesin neden kalın", "Uyumadan önce ne yapayım", "Dur bakalım", "Sen kimsin?", "Annem kimdir sence", "Aşk nedir sence", "Seni seviyorum ve özlüyorum", "Cumartesi ne yapalım", "Ona ne diyeyim", "Kapıyı aç"))
+            "Annem beni üzdü", "Bana kendinden bahset", "Müzik sever misin?", "Sesin çok güzel", "Saat kaçta uyumalıyım?", "Havalı bir isim öner", "Not ortalamam düştü", "Alarm neden çalar", "Beni unutma", "Bana doğruyu söyle", "Adım gibi eminim", "Sesin neden kalın", "Uyumadan önce ne yapayım", "Dur bakalım", "Annem kimdir sence", "Aşk nedir sence", "Seni seviyorum ve özlüyorum", "Cumartesi ne yapalım", "Ona ne diyeyim", "Kapıyı aç"))
             assertNull("$s -> ${eller.yap(s)}", eller.yap(s))
         assertTrue(t.olan.isEmpty())
+    }
+
+    @Test fun ders_hesaplari() {
+        der("3x+5=20 çöz", "x = 5."); der("2(x+3) = 4x - 2 denklemini çöz", "x = 4."); der("x² - 5x + 6 = 0", "x = 2 ya da x = 3."); der("x^2 = 49", "x = -7 ya da x = 7."); der("x² + 1 = 0", "gerçek kökü yok"); der("x² - 4x + 4 = 0", "x = 2, iki kök de aynı"); der("2x + 1 = 2x + 3 x kaç", "çözümü yok"); der("x/2 = 3,5 ise x kaçtır", "x = 7.")
+        der("12 ile 18'in ebobu kaç", "6."); der("12 ve 18 ekok", "36."); der("17 asal mı", "Evet"); der("91 asal sayı mı", "7 ile bölünür"); der("60'ın asal çarpanları", "2 x 2 x 3 x 5"); der("36'nın bölenleri neler", "9 böleni"); der("5 faktöriyel kaç", "120")
+        der("20, 80'in yüzde kaçı", "Yüzde 25."); der("80 lira 100 lira üzerinden yüzde kaç", "Yüzde 80.")
+        der("yarıçapı 5 cm olan dairenin alanı", "78,54 santimetrekare. Pi 3 alınırsa 75."); der("çapı 10 olan çemberin çevresi kaç", "31,42"); der("kenarı 4 olan karenin alanı", "16."); der("dik kenarları 3 ve 4 olan üçgenin hipotenüsü", "5."); der("kısa kenarı 3 uzun kenarı 5 olan dikdörtgenin çevresi", "16."); der("taban 6 yükseklik 4 üçgen alanı", "12."); der("kenarları 1, 2 ve 9 olan üçgenin çevresi", "üçgen olmaz")
+        for (s in listOf("bahçenin kenarı 5 metre ise kaç ağaç dikilir", "y = 3x denklemini anlat", "a = b", "x^3 = 8", "5 elmanın 2 si çürükse kaç kalır")) assertNull(s, eller.yap(s))
+    }
+
+    @Test fun ders_bilgileri() {
+        assertEquals(81, Bilgiler.ILLER.size); assertEquals(81, Bilgiler.ILLER.toSet().size)
+        der("balıkesirin plakası kaç", "10."); der("Şanlıurfa'nın plakası", "63."); der("vanın plakası", "65."); der("aydının plakası ne", "09."); der("34 plaka neresi", "İstanbul"); der("99 plaka", "yok"); der("izmit plakası", "41.")
+        der("altının simgesi ne", "Au"); der("hidrojenin atom numarası", "1."); der("fe hangi element", "Demir"); der("8. element", "Oksijen"); der("suyun formülü ne", "H2O"); der("İranın başkenti neresi", "Tahran"); der("yunanistanın başkenti", "Atina"); der("kitabın ingilizcesi", "book")
+        der("cumhuriyet ne zaman ilan edildi", "29 Ekim 1923"); der("Atatürk ne zaman öldü", "10 Kasım 1938"); der("istanbul hangi yıl fethedildi", "1453"); der("ikinci dünya savaşı ne zaman bitti", "1945"); der("su kaç derecede kaynar", "100"); der("yılın kaçıncı günündeyiz", "358."); der("hangi haftadayız", "52.")
+        for (s in listOf("İstanbul'a bilet ne zaman alınır", "Atatürk ne zaman cumhurbaşkanı oldu", "annem ne zaman gelecek", "ay ne zaman dolacak")) assertNull(s, eller.yap(s))
+        der("plaka sor", "plakası?"); der("bilmiyorum", "plakası?"); eller.yap("yeter"); der("element sor", "simgesi?"); eller.yap("yeter")
+    }
+
+    @Test fun erteler_paylasir_ve_ayarlar() {
+        kurar("10 dakika sonra ilacı hatırlat", "2026-12-24T15:15", "ilacı"); der("ilacı 20 dakika ertele", "20 dakika erteledim"); assertEquals("2026-12-24T15:35", h.l.single().zaman.toString())
+        der("bugünkü hatırlatıcılarım", "15.35 ilacı"); der("perşembe hatırlatıcılarım neler", "ilacı"); der("yarınki hatırlatıcılarım", "yok")
+        h.l.clear(); assertNull(eller.yap("ertele")); h.calan = Hatirlatma(9, saat.minusMinutes(1), "çayı kapat"); der("ertele", "10 dakika sonra yine hatırlatırım: çayı kapat"); assertEquals("2026-12-24T15:15", h.l.single().zaman.toString()); h.calan = null
+        olur("alarmı 5 dakika ertele", "alarm:15:10")
+        eller.yap("listeye süt ekle"); olur("listeyi paylaş", "paylas:- süt"); eller.yap("not al kapı şifresi değişti"); olur("notlarımı gönder", "paylas:- kapı şifresi değişti"); der("son notum ne", "kapı şifresi"); der("notlarda kapı ara", "kapı şifresi")
+        olur("spotify'da duman çal", "adres:https://open.spotify.com/search/duman"); olur("youtube'u aç ve fizik ara", "adres:https://www.youtube.com/results?search_query=fizik"); olur("parlaklığı yüzde 50 yap", "ayar:EKRAN")
+        der("telefonum hangi model", "V2247"); der("android sürümüm kaç", "Android 15"); der("bandırma'da yaşıyorum", "Bandırma"); assertEquals("Bandırma", ayar.sehir); der("güneş kaçta batıyor", "ulaşamadım"); ayar = ayar.copy(sehir = ""); der("güneş ne zaman doğuyor", "şehrini söyle")
+        der("sen kimsin", "Ben Tini"); der("merhaba dünya tersten yaz", "aynüd abahrem"); der("istanbul büyük harfle yaz", "İSTANBUL"); der("elma kaç harfli", "4 harfli")
+        val c = (eller.yap("Ayşe, Çağan ve Işık arasından seç") as ElSonucu.Cevap).metin; assertTrue(c, c in setOf("Ayşe!", "Çağan!", "Işık!"))
+        val s = (eller.yap("şifre üret") as ElSonucu.Cevap).metin.substringBefore(' '); assertTrue(s, s.length == 14 && s.any { it.isUpperCase() } && s.any { it.isDigit() } && s.any { !it.isLetterOrDigit() })
+        for (x in listOf("ödevi ertele", "toplantıyı yarına ertele")) assertNull(x, eller.yap(x))
     }
 }

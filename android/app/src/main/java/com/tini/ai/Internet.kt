@@ -61,6 +61,14 @@ class Internet(
         return ad to b.append(".").toString()
     }
 
+    /** Güneşin doğuş ve batış saati, "08:24" gibi; şehir bulunamazsa null. */
+    fun gunes(sehir: String, gun: Int): Pair<String, String>? {
+        val yer = (json("$yerAdresi?name=${kod(sehir)}&count=1&language=tr")["results"] as? JsonArray)?.firstOrNull()?.jsonObject ?: return null
+        val v = json("$havaAdresi?latitude=${yer.yazi("latitude")}&longitude=${yer.yazi("longitude")}&daily=sunrise,sunset&timezone=auto&forecast_days=2")["daily"]!!.jsonObject
+        fun saat(ad: String) = (v[ad] as JsonArray)[gun].jsonPrimitive.content.substringAfter('T').take(5)
+        return saat("sunrise") to saat("sunset")
+    }
+
     /** Depodaki son sürüm: numarası, adı ve APK'nın adresi. Yalnızca kullanıcı "güncelleme var mı" diye bakınca. */
     fun sonSurum(): Triple<Int, String, String> {
         val v = json(surumAdresi)

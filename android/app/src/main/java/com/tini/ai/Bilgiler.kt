@@ -1,0 +1,99 @@
+package com.tini.ai
+
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.time.temporal.IsoFields
+
+/** Zihni beklemeden söylenen ders bilgileri: il plakaları, elementler, tarihler. Yalnız yeri ve yılı tartışmasız olanlar. */
+internal object Bilgiler {
+    /** Sırası plaka numarasıdır. */
+    val ILLER = ("Adana Adıyaman Afyonkarahisar Ağrı Amasya Ankara Antalya Artvin Aydın Balıkesir Bilecik Bingöl Bitlis Bolu Burdur Bursa Çanakkale Çankırı Çorum Denizli Diyarbakır Edirne Elazığ Erzincan Erzurum Eskişehir Gaziantep " +
+        "Giresun Gümüşhane Hakkâri Hatay Isparta Mersin İstanbul İzmir Kars Kastamonu Kayseri Kırklareli Kırşehir Kocaeli Konya Kütahya Malatya Manisa Kahramanmaraş Mardin Muğla Muş Nevşehir Niğde Ordu Rize Sakarya Samsun Siirt Sinop " +
+        "Sivas Tekirdağ Tokat Trabzon Tunceli Şanlıurfa Uşak Van Yozgat Zonguldak Aksaray Bayburt Karaman Kırıkkale Batman Şırnak Bartın Ardahan Iğdır Yalova Karabük Kilis Osmaniye Düzce").split(' ')
+    private val IL_ADI = mapOf("afyon" to 3, "antep" to 27, "izmit" to 41, "maras" to 46, "adapazari" to 54, "urfa" to 63, "icel" to 33)
+
+    /** Numara, simge, ad. */
+    val ELEMENTLER = ("1 H Hidrojen|2 He Helyum|3 Li Lityum|4 Be Berilyum|5 B Bor|6 C Karbon|7 N Azot|8 O Oksijen|9 F Flor|10 Ne Neon|11 Na Sodyum|12 Mg Magnezyum|13 Al Alüminyum|14 Si Silisyum|15 P Fosfor|16 S Kükürt|17 Cl Klor|18 Ar Argon|" +
+        "19 K Potasyum|20 Ca Kalsiyum|21 Sc Skandiyum|22 Ti Titanyum|23 V Vanadyum|24 Cr Krom|25 Mn Mangan|26 Fe Demir|27 Co Kobalt|28 Ni Nikel|29 Cu Bakır|30 Zn Çinko|31 Ga Galyum|32 Ge Germanyum|33 As Arsenik|34 Se Selenyum|35 Br Brom|36 Kr Kripton|" +
+        "47 Ag Gümüş|48 Cd Kadmiyum|50 Sn Kalay|51 Sb Antimon|53 I İyot|54 Xe Ksenon|55 Cs Sezyum|56 Ba Baryum|74 W Tungsten|78 Pt Platin|79 Au Altın|80 Hg Cıva|82 Pb Kurşun|86 Rn Radon|88 Ra Radyum|90 Th Toryum|92 U Uranyum|94 Pu Plütonyum")
+        .split('|').map { it.split(' ') }.map { (n, s, a) -> Triple(n.toInt(), s, a) }
+
+    private val FORMUL = mapOf(
+        "su" to "H2O", "karbondioksit" to "CO2", "karbon dioksit" to "CO2", "karbonmonoksit" to "CO", "karbon monoksit" to "CO", "tuz" to "NaCl", "sofra tuzu" to "NaCl", "yemek tuzu" to "NaCl", "amonyak" to "NH3", "metan" to "CH4", "ozon" to "O3",
+        "glikoz" to "C6H12O6", "sulfurik asit" to "H2SO4", "hidroklorik asit" to "HCl", "nitrik asit" to "HNO3", "sodyum hidroksit" to "NaOH", "kirec tasi" to "CaCO3", "hidrojen peroksit" to "H2O2", "oksijen gazi" to "O2",
+    )
+
+    private class Olay(soz: String, val cevap: String) { val soz = Regex(soz) }
+    private val OLAYLAR = listOf(
+        Olay("cumhuriyet\\w* (?:ne zaman |hangi yil |kac yilinda |hangi tarihte )?(?:ilan|kurul)|turkiye cumhuriyeti|turkiye (?:ne zaman|hangi yil|kac yilinda) kurul", "Cumhuriyet 29 Ekim 1923'te ilan edildi."),
+        Olay("ataturk\\w* .*dog(?:du|um|mus)", "Atatürk 1881'de Selanik'te doğdu."), Olay("ataturk\\w* (?:(?:ne zaman|hangi (?:yil|tarih)\\w*|kac yilinda) (?:oldu|vefat)|olum\\w*|vefat\\w*)", "Atatürk 10 Kasım 1938'de İstanbul'da, Dolmabahçe Sarayı'nda öldü."),
+        Olay("samsun\\w* .*cik|milli mucadele .*basla", "Atatürk 19 Mayıs 1919'da Samsun'a çıktı."), Olay("(?:tbmm|meclis)\\w* .*(?:acil|kurul)", "Türkiye Büyük Millet Meclisi 23 Nisan 1920'de açıldı."),
+        Olay("istanbul\\w* (?:.* )?feth\\w*", "İstanbul 29 Mayıs 1453'te Fatih Sultan Mehmet tarafından fethedildi."), Olay("osmanli\\w* .*kurul", "Osmanlı Devleti'nin kuruluşu 1299 kabul edilir."),
+        Olay("osmanli\\w* .*(?:yikil|son bul|sona er)", "Osmanlı Devleti, 1 Kasım 1922'de saltanatın kaldırılmasıyla sona erdi."),
+        Olay("malazgirt", "Malazgirt Savaşı 26 Ağustos 1071'de yapıldı; Alp Arslan, Bizans'ı yendi."), Olay("miryokefalon", "Miryokefalon Savaşı 1176'da yapıldı."), Olay("kosedag", "Kösedağ Savaşı 1243'te yapıldı; Anadolu Selçuklu, Moğollara yenildi."),
+        Olay("ankara savasi", "Ankara Savaşı 1402'de Yıldırım Bayezid ile Timur arasında yapıldı."), Olay("caldiran", "Çaldıran Savaşı 1514'te yapıldı; Yavuz Sultan Selim, Şah İsmail'i yendi."), Olay("mohac", "Mohaç Meydan Muharebesi 1526'da yapıldı."),
+        Olay("preveze", "Preveze Deniz Savaşı 28 Eylül 1538'de yapıldı."), Olay("karlofca", "Karlofça Antlaşması 1699'da imzalandı."), Olay("tanzimat", "Tanzimat Fermanı 3 Kasım 1839'da ilan edildi."),
+        Olay("\\b(?:1|birinci|i) mesrutiyet", "Birinci Meşrutiyet 1876'da ilan edildi."), Olay("\\b(?:2|ikinci|ii) mesrutiyet", "İkinci Meşrutiyet 1908'de ilan edildi."),
+        Olay("canakkale\\w* (?:deniz |kara )?(?:savas|zafer)", "Çanakkale Deniz Zaferi 18 Mart 1915'te kazanıldı; kara savaşları 1916 başında bitti."), Olay("mondros", "Mondros Ateşkes Antlaşması 30 Ekim 1918'de imzalandı."), Olay("sevr\\b", "Sevr Antlaşması 10 Ağustos 1920'de imzalandı, ama yürürlüğe girmedi."),
+        Olay("sakarya (?:meydan|savas|muharebe)", "Sakarya Meydan Muharebesi 23 Ağustos - 13 Eylül 1921 arasında yapıldı."), Olay("buyuk taarruz|baskomutan", "Büyük Taarruz 26 Ağustos 1922'de başladı, 30 Ağustos'ta zaferle sonuçlandı."),
+        Olay("lozan", "Lozan Barış Antlaşması 24 Temmuz 1923'te imzalandı."), Olay("saltanat\\w* .*kaldir", "Saltanat 1 Kasım 1922'de kaldırıldı."), Olay("halifelik\\w* .*kaldir", "Halifelik 3 Mart 1924'te kaldırıldı."),
+        Olay("harf (?:devrim|inkilab)|yeni (?:turk )?(?:harf|alfabe)", "Yeni Türk harfleri 1 Kasım 1928'de kabul edildi."), Olay("istiklal marsi\\w* .*(?:kabul|yazil)", "İstiklal Marşı 12 Mart 1921'de kabul edildi. Mehmet Akif Ersoy yazdı."),
+        Olay("medeni kanun", "Türk Medeni Kanunu 17 Şubat 1926'da kabul edildi."), Olay("soyadi kanunu", "Soyadı Kanunu 21 Haziran 1934'te kabul edildi."), Olay("kadin\\w* .*secme", "Kadınlar milletvekili seçme ve seçilme hakkını 5 Aralık 1934'te aldı."),
+        Olay("\\b(?:1|birinci|i) dunya savasi", "Birinci Dünya Savaşı 1914'te başladı, 1918'de bitti."), Olay("\\b(?:2|ikinci|ii) dunya savasi", "İkinci Dünya Savaşı 1939'da başladı, 1945'te bitti."),
+        Olay("fransiz (?:ihtilal|devrim)", "Fransız İhtilali 1789'da başladı."), Olay("kavimler gocu", "Kavimler Göçü 375'te başladı."), Olay("amerika\\w* .*kesf", "Kristof Kolomb, Amerika'ya 12 Ekim 1492'de ulaştı."), Olay("\\bay(?:a|da)? .*(?:ayak bas|gidil|cikil)", "İnsan Ay'a ilk kez 20 Temmuz 1969'da ayak bastı: Neil Armstrong."),
+    )
+    private val NE_ZAMAN = Regex("\\b(?:ne zaman|hangi (?:yil|tarih)\\w*|kac yilinda|kacinci yil\\w*|tarihi (?:ne|nedir|kac)|hangi yuzyil\\w*)\\b")
+
+    private val OLGULAR = listOf(
+        Olay("isik hizi\\w*(?: (?:kac|ne kadar|nedir).*)?", "Işık boşlukta saniyede yaklaşık 300 bin kilometre yol alır."), Olay("ses(?:in)? hizi\\w*(?: (?:kac|ne kadar|nedir).*)?", "Ses havada saniyede yaklaşık 340 metre yol alır."),
+        Olay("su(?:yun)? (?:kac derecede kayna\\w*|kaynama (?:noktasi|sicakligi)\\w*(?: (?:kac|nedir).*)?)", "Su deniz seviyesinde 100 derecede kaynar."), Olay("su(?:yun)? (?:kac derecede don\\w*|donma (?:noktasi|sicakligi)\\w*(?: (?:kac|nedir).*)?)", "Su 0 derecede donar."),
+        Olay("yer ?cekimi ivmesi\\w*(?: (?:kac|nedir).*)?", "Yerçekimi ivmesi yaklaşık 9,8 metre bölü saniye karedir; derslerde çoğu kez 10 alınır."), Olay("mutlak sifir(?: (?:kac|nedir).*)?", "Mutlak sıfır -273,15 derecedir."),
+        Olay("(?:gunes sistemi\\w* )?en buyuk gezegen(?:i)?(?: (?:hangisi|nedir|ne).*)?|en buyuk gezegen hangisi\\w*", "En büyük gezegen Jüpiter."), Olay("gunese en yakin gezegen(?: (?:hangisi|nedir|ne).*)?", "Güneş'e en yakın gezegen Merkür."),
+        Olay("(?:gezegenler\\w*|gunes sistemi\\w* gezegenler\\w*)(?: (?:neler\\w*|say\\w*|sirala\\w*|sirasi\\w*|hangileri\\w*))+", "Güneş'e yakınlık sırasıyla: Merkür, Venüs, Dünya, Mars, Jüpiter, Satürn, Uranüs, Neptün."),
+        Olay("turkiye(?:nin|de)? (?:kac (?:il|sehir)\\w*(?: var)?|il sayisi\\w*(?: kac)?)", "Türkiye'de 81 il var."), Olay("turkiyenin en (?:buyuk|kalabalik) (?:sehri|ili)(?: .*)?", "Türkiye'nin en kalabalık şehri İstanbul."), Olay("turkiyenin en yuksek dagi(?: .*)?", "Türkiye'nin en yüksek dağı Ağrı Dağı, 5137 metre."),
+        Olay("dunyanin en yuksek dagi(?: .*)?|everest\\w* (?:kac metre|yuksekligi).*", "Dünyanın en yüksek dağı Everest, 8849 metre."), Olay("(?:insan(?:da|in)? )?(?:vucud\\w* )?kac kemik\\w*(?: var.*)?|insan vucudunda kac kemik\\w*(?: var.*)?", "Yetişkin bir insanda 206 kemik var."),
+        Olay("istiklal marsi\\w* kim (?:yazdi|yazmis\\w*)|istiklal marsi\\w* (?:yazari|sairi)(?: .*)?", "İstiklal Marşı'nı Mehmet Akif Ersoy yazdı, Osman Zeki Üngör besteledi."),
+    )
+
+    private const val NE = "(?: (?:ne|nedir|kac|kactir|hangisi|nere|neresi|neresidir|hangi il|hangi sehir|soyle|neyin))*"
+
+    /** Plaka numarası; "izmit" 41'dir. */
+    fun il(ad: String): Int? = IL_ADI[ad] ?: ILLER.indexOfFirst { sade(it) == ad }.takeIf { it >= 0 }?.plus(1)
+
+    fun bil(t: String): String? {
+        plaka(t)?.let { return it }
+        element(t)?.let { return it }
+        Regex("(.+?) (?:kimyasal )?formulu$NE").matchEntire(t)?.let { m -> (iyeliksiz(m.groupValues[1]) + m.groupValues[1].removeSuffix("yun")).firstNotNullOfOrNull { FORMUL[it] }?.let { return "Formülü $it." } }
+        if (t.split(' ').size > 9) return null
+        OLGULAR.firstOrNull { it.soz.matches(t) }?.let { return it.cevap }
+        if (NE_ZAMAN.containsMatchIn(t)) return OLAYLAR.firstOrNull { it.soz.containsMatchIn(t) }?.cevap
+        return null
+    }
+
+    private fun plaka(t: String): String? {
+        if (!Regex("\\bplaka").containsMatchIn(t)) return null
+        val no = Regex("(?:turkiye(?:nin|de)? )?(?:plaka(?:si|sinin|li|nin)?(?: kodu| numarasi)? )?(\\d{1,2})(?: (?:plaka(?:si|li|nin)?(?: kodu)?|olan))*$NE").matchEntire(t)?.groupValues?.get(1)?.toInt()
+        if (no != null) return if (no in 1..81) "%02d ${ILLER[no - 1]}.".format(no) else "$no diye bir il plakası yok; plakalar 81'e kadar."
+        val ad = Regex("(.+?) (?:il )?(?:plaka(?:si|sinin|nin)?)(?: kodu| numarasi)?$NE").matchEntire(t)?.groupValues?.get(1) ?: return null
+        return iyeliksiz(ad).firstNotNullOfOrNull(::il)?.let { "${ILLER[it - 1]} plakası %02d.".format(it) }
+    }
+
+    private fun element(t: String): String? {
+        fun yaz(e: Triple<Int, String, String>) = "${e.third}: simgesi ${e.second}, atom numarası ${e.first}."
+        Regex("(?:periyodik (?:tabloda|cetvelde) )?(?:atom numarasi )?(\\d{1,3}) ?(?:numarali |olan |inci |nci )*element$NE").matchEntire(t)?.let { m -> return ELEMENTLER.firstOrNull { it.first == m.groupValues[1].toInt() }?.let(::yaz) }
+        Regex("([a-z]{1,2}) (?:hangi element\\w*(?: simgesi)?|(?:elementi|simgesi)(?: hangi element\\w*)?$NE)").matchEntire(t)?.let { m -> return ELEMENTLER.firstOrNull { sade(it.second) == m.groupValues[1] }?.let(::yaz) }
+        val ad = Regex("(.+?)(?: elementi| elementinin)? (?:kimyasal )?(?:simgesi|sembolu|atom numarasi)$NE").matchEntire(t)?.groupValues?.get(1) ?: return null
+        return iyeliksiz(ad).firstNotNullOfOrNull { a -> ELEMENTLER.firstOrNull { sade(it.third) == a } }?.let(::yaz)
+    }
+
+    /** "Yılın kaçıncı günü", "hangi haftadayız". */
+    fun takvim(t: String, g: LocalDate): String? = when {
+        Regex("(?:bugun )?(?:yilin|senenin) kacinci gunu\\w*(?: bugun)?").matches(t) -> "Bugün yılın ${g.dayOfYear}. günü. Yılın bitmesine ${ChronoUnit.DAYS.between(g, LocalDate.of(g.year, 12, 31))} gün var."
+        Regex("(?:bugun )?haftanin kacinci gunu\\w*(?: bugun)?").matches(t) -> "Haftanın ${g.dayOfWeek.value}. günü."
+        Regex("(?:yilin )?(?:kacinci|hangi) hafta(?:dayiz|sindayiz|si)?(?: bu)?").matches(t) -> "Yılın ${g.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}. haftasındayız."
+        else -> null
+    }
+
+    fun plakaSorusu(sec: (Int) -> Int): Ogretmen.Soru = sec(81).let { i -> Ogretmen.Soru("%02d hangi ilin plakası?".format(i + 1), listOf(sade(ILLER[i])) + IL_ADI.filterValues { it == i + 1 }.keys, "%02d ${ILLER[i]}.".format(i + 1)) }
+    fun elementSorusu(sec: (Int) -> Int): Ogretmen.Soru = ELEMENTLER[sec(ELEMENTLER.size)].let { Ogretmen.Soru("${it.second} hangi elementin simgesi?", listOf(sade(it.third)), "${it.second}, ${it.third.lowercase(TR)}.") }
+}
