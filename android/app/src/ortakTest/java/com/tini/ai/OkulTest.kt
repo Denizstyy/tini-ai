@@ -90,7 +90,7 @@ class OkulTest {
         is_("cuma saat 10'da fizik sınavım var", "2026-12-25T10:00 fizik sınavı"); assertEquals(listOf("2026-12-24T18:00 yarın fizik sınavın var"), hat())
         is_("Yarın Galatasaray maçı var"); is_("5 martta annemin doğum günü var", "0000-03-05 annemin doğum günü"); assertEquals(listOf("2027-03-05T09:00 bugün annemin doğum günü yil"), hat())
         is_("doğum günüm 12 mayıs", "0000-05-12 senin doğum günün"); is_("annemin doğum günü için ne alayım"); is_("Ali'nin doğum günü 1 Ocak", "0000-01-01 Ali'nin doğum günü")
-        der("Ali'nin doğum gününe kaç gün var", "1 Ocak 2027, 8 gün var"); der("babamın doğum günü ne zaman", "Bilmiyorum"); assertNull(eller.yap("Atatürk'ün doğum günü ne zaman"))
+        der("Ali'nin doğum gününe kaç gün var", "1 Ocak 2027, 8 gün var"); der("babamın doğum günü ne zaman", "Bilmiyorum"); der("Atatürk'ün doğum günü ne zaman", "1881")
         saat = LocalDateTime.of(2027, 1, 2, 9, 0); der("doğum günleri", "1 Ocak 2028")
     }
 

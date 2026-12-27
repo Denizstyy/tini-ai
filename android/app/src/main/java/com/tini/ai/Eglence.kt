@@ -33,6 +33,20 @@ class Eglence(private val zar: Random = Random.Default) {
             "Doktor Temel'e, \"Günde üç kez, yemekten sonra\" diye ilaç yazmış. Bir hafta sonra Temel gelmiş: \"Doktor bey, ilaç iyi de günde üç kez yemek bizi batırdı!\"",
             "Öğretmen sormuş: \"Ali, ödevini neden yapmadın?\" Ali: \"Öğretmenim, yapmadığım bir şey için bana kızar mısınız?\" Öğretmen \"Hayır\" deyince: \"Oh! O zaman ödevimi yapmadım.\"",
         )
+        val TEKERLEMELER = listOf(
+            "Bir berber bir berbere, gel beraber bir berber dükkânı açalım demiş.", "Şu köşe yaz köşesi, şu köşe kış köşesi, ortada su şişesi.", "Kartal kalkar dal sarkar, dal sarkar kartal kalkar.",
+            "Al şu takatukaları, takatukacıya takatukalatmaya götür.", "Dal tartar kartal kalkar, kartal kalkar dal tartar.", "Üç tunç tas has hoş hoşaf.",
+        )
+        /** Atatürk'ün bilinen sözleri ve atasözleri. */
+        val SOZLER = listOf(
+            "\"Hayatta en hakiki mürşit ilimdir.\" Mustafa Kemal Atatürk", "\"Yurtta sulh, cihanda sulh.\" Mustafa Kemal Atatürk", "Damlaya damlaya göl olur.", "Sakla samanı, gelir zamanı.", "İşleyen demir ışıldar.",
+            "Bugünün işini yarına bırakma.", "Ağaç yaşken eğilir.", "Taşıma suyla değirmen dönmez.", "Sabreden derviş muradına ermiş.", "Bir elin nesi var, iki elin sesi var.", "Akıl yaşta değil baştadır.", "Emek olmadan yemek olmaz.",
+        )
+        val ILGINC = listOf(
+            "Ahtapotun üç kalbi vardır.", "Bal, ağzı kapalı ve kuru durursa binlerce yıl bozulmayabilir.", "Venüs'te bir gün, bir yılından uzundur.", "Işığın Güneş'ten bize gelmesi yaklaşık 8 dakika sürer.", "Muz bitkisi ağaç değil, dev bir ottur.",
+            "Deniz atlarında yavruyu erkek taşır.", "Yarasalar uçabilen tek memelilerdir.", "Mavi balinanın kalbi bir insandan ağırdır.", "Satürn sudan daha az yoğundur.", "Van Gölü Türkiye'nin en büyük gölüdür.",
+            "İstanbul iki kıtada birden kurulu bir şehirdir.", "Zürafanın boynunda da insandaki gibi yedi omur vardır.",
+        )
         val BILMECELER = listOf(
             "Çarşıdan aldım bir tane, eve geldim bin tane. Bu nedir?" to "nar",
             "Ben giderim o gider, önümde tin tin eder. Bu nedir?" to "baston",

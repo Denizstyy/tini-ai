@@ -34,6 +34,10 @@ interface Telefon {
     fun mesajYaz(numara: String, metin: String, whatsapp: Boolean): Boolean
     fun ayarSayfasi(sayfa: AyarSayfasi): Boolean
     fun anaEkran(): Boolean
+    /** Yazıyı Android'in paylaşma penceresiyle verir; kime gideceğini kullanıcı seçer. */
+    fun paylas(metin: String): Boolean
+    /** Markası, modeli ve Android sürümü. */
+    fun kimlik(): String
     /** Ekranda gezen Tini'yi çağırır ya da gönderir; izin yoksa false. */
     fun maskot(gez: Boolean): Boolean
 }
@@ -64,6 +68,8 @@ interface Hatirlaticilar {
     /** Bildirim izni yoksa false: kurulur ama duyulmayabilir. */
     fun ekle(zaman: LocalDateTime, metin: String, tekrar: List<DayOfWeek> = emptyList(), her: String = ""): Boolean
     fun sil(no: Int)
+    /** Az önce çalan; "ertele" onu yeniden kurar. */
+    fun sonCalan(): Hatirlatma? = null
 }
 
 /** Notların durduğu yer. */
@@ -246,8 +252,8 @@ class Eller(
     }
 
     private fun tek(soz: String, t: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? =
-        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: selam(t) ?: Ogretmen.bil(t)?.let(::cevap) ?: saatTarih(t, resme) ?: ozet(t) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t) ?: hatirla(soz, t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: calisma(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
-            ?: durum(t) ?: birim(t) ?: havaSor(soz, t, anlat) ?: doviz(t, anlat) ?: hesap(t) ?: harita(soz, t) ?: youtube(soz, t) ?: arama(soz, t, anlat)
+        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: selam(t) ?: Ogretmen.bil(t)?.let(::cevap) ?: (if (resme) null else dersSorusu(soz, t)) ?: saatTarih(t, resme) ?: ozet(t) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t, soz) ?: ertele(t) ?: hatirla(soz, t) ?: paylas(t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: calisma(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
+            ?: durum(t) ?: birim(t) ?: gunes(t, anlat) ?: havaSor(soz, t, anlat) ?: doviz(t, anlat) ?: hesap(t) ?: harita(soz, t) ?: youtube(soz, t) ?: arama(soz, t, anlat)
             ?: numara(t) ?: mesaj(soz) ?: kisiAra(soz, t) ?: telefonAyari(t) ?: kamera(t) ?: ac(soz, t) ?: kapat(soz, t) ?: if (resme) null else guncel(soz, t, anlat) ?: bilgi(soz, t, anlat)
 
     /** Bir şey sorar; [serbest]: cevap ne olursa olsun kabul edilir, değilse komut gibi görünen söz yeni iştir. [hayirDa]: "hayır" vazgeçmek değil, cevaptır. */
@@ -550,7 +556,45 @@ class Eller(
         return yapildi(telefon.sayacKur(sn, "Tini"), if ("haber ver" in t) "Tamam, ${Zaman.sureYaz(sn)} sonra haber veririm." else "${Zaman.sureYaz(sn)} için sayacı başlattım.", ALARM_YOK)
     }
 
+    private fun dersSorusu(soz: String, t: String): ElSonucu? = (Matematik.coz(soz, t) ?: Bilgiler.bil(t) ?: Bilgiler.takvim(t, simdi().toLocalDate()) ?: Sozler.yaziOyunu(soz.trim()))?.let(::cevap)
+
+    /** "Listeyi paylaş", "notlarımı gönder". */
+    private fun paylas(t: String): ElSonucu? {
+        val m = Regex("(?:(?:benim |butun |alisveris )?(liste)\\w*|(?:benim |butun )?(not)(?:lar\\w*|u|umu)|(?:(?:bu|son) )?(cevab|soyledig)\\w*) (?:paylas|gonder|yolla)\\w*(?: misin)?").matchEntire(t) ?: return null
+        val metin = when {
+            m.groupValues[1].isNotEmpty() -> liste.oku().ifEmpty { return cevap("Alışveriş listen boş.") }.joinToString("\n") { "- $it" }
+            m.groupValues[2].isNotEmpty() -> notlar.oku().ifEmpty { return cevap("Hiç notun yok.") }.joinToString("\n") { "- $it" }
+            else -> sonSoz() ?: return null
+        }
+        return acildi(telefon.paylas(metin), "Hazırladım. Kime göndereceğini sen seç.")
+    }
+
     // --- hatırlatıcı ---
+    /** "10 dakika ertele": az önce çalanı, yoksa sıradaki bir kereliği. */
+    private fun ertele(t: String): ElSonucu? {
+        val m = Regex("(?:(.+?) )?ertele\\w*(?: misin)?").matchEntire(t) ?: return null
+        val ne = m.groupValues[1]
+        val z = simdi()
+        val sn = Zaman.sureBul(ne) ?: 600
+        val sure = Zaman.sureYaz(sn)
+        if (Regex("\\balarm").containsMatchIn(ne)) {
+            val a = z.plusSeconds(sn.toLong())
+            return yapildi(telefon.alarmKur(a.hour, a.minute), "Alarmı ${saatYaz(a.hour, a.minute)} için yeniden kurdum. Çalan varsa sen kapat.", ALARM_YOK)
+        }
+        val ad = ne.replace(Regex("\\bhatirlat\\w*|\\b(?:\\d+|bir|yarim|ceyrek|bucuk|dakika\\w*|dk|saat\\w*|sonraya|bunu|sunu|onu|beni|biraz|daha)\\b"), " ").trim().replace(Regex("\\s+"), " ")
+        val calan = hatirlaticilar.sonCalan()?.takeIf { it.zaman.plusHours(1) > z }
+        if (calan != null && (ad.isEmpty() || sec(listOf(calan), ad) { it.metin }.isNotEmpty())) {
+            hatirlaticilar.ekle(z.plusSeconds(sn.toLong()), calan.metin)
+            return cevap("Tamam, $sure sonra yine hatırlatırım: ${calan.metin}.")
+        }
+        val h = hatirlaticilar.hepsi().filter { it.tekrar.isEmpty() && it.her.isEmpty() }.sortedBy { it.zaman }
+        val x = (if (ad.isEmpty()) h else sec(h, ad) { it.metin }).firstOrNull() ?: return if ("hatirlat" in ne || h.isNotEmpty() && ad.isEmpty()) cevap("Ertelenecek bir hatırlatıcı bulamadım.") else null
+        hatirlaticilar.sil(x.no)
+        val yeni = x.zaman.plusSeconds(sn.toLong())
+        hatirlaticilar.ekle(yeni, x.metin)
+        return cevap("$sure erteledim: ${x.metin}, ${Zaman.anYaz(yeni, z.toLocalDate())}.")
+    }
+
     private fun hatirla(soz: String, t: String): ElSonucu? {
         if (!Regex("\\bhatirlat").containsMatchIn(t)) return null
         val bugun = simdi().toLocalDate()
@@ -562,6 +606,12 @@ class Eller(
             if (!hepsi) return birini(h, ne, "hatırlatıcı", { it.metin }) { x -> x.forEach { hatirlaticilar.sil(it.no) } }
             h.forEach { hatirlaticilar.sil(it.no) }
             return cevap(if (h.size == 1) "Hatırlatıcıyı sildim: ${h[0].metin}." else "${h.size} hatırlatıcıyı sildim.")
+        }
+        Regex("(.+?) hatirlatici(?:lar|larim|larimi|m)?(?: (?:ne|neler|soyle\\w*|oku\\w*|goster\\w*|var mi))?").matchEntire(t)?.let { m ->
+            val ad = m.groupValues[1].replace(Regex("(?<=yarin|bugun)k[iu]$"), "")
+            val gun = if (Zaman.GUNLER[ad] == bugun.dayOfWeek) bugun else Zaman.gunBul(ad, bugun) ?: return@let
+            val l = hatirlaticilar.hepsi().filter { it.zaman.toLocalDate() == gun || it.tekrar.isNotEmpty() && gun.dayOfWeek in it.tekrar && it.zaman.toLocalDate() <= gun }.sortedBy { it.zaman.toLocalTime() }
+            return cevap(if (l.isEmpty()) "${gunYaz(gun)} için hatırlatıcın yok." else l.joinToString("; ", "${gunYaz(gun)}: ", ".") { "${saatYaz(it.zaman.hour, it.zaman.minute)} ${it.metin}" })
         }
         if (Regex("\\bhatirlatici\\w*( \\w+)? (neler|ne|oku\\w*|goster\\w*|soyle\\w*|var mi|listele\\w*)\\b|^hatirlatici(lar|larim|larimi)$|neyi hatirlat").containsMatchIn(t)) {
             val h = hatirlaticilar.hepsi().sortedBy { it.zaman }
@@ -617,7 +667,7 @@ class Eller(
     private fun tekrar(t: String): ElSonucu? =
         if (Regex("(bir daha |tekrar )?(tekrar|tekrarla\\w*|tekrar et\\w*|tekrar soyle\\w*|bir daha soyle\\w*|ne dedin|duymadim|duyamadim)( misin)?").matches(t)) sonSoz()?.let { cevap(it) } else null
 
-    private fun eglen(t: String): ElSonucu? {
+    private fun eglen(t: String, soz: String = t): ElSonucu? {
         if (Regex("(kisa |guzel |komik |bir |bi |baska |temel |nasreddin hoca |hoca |hadi )*(fikra\\w*|saka)( daha)? (anlat|yap|soyle)\\w*( misin)?|(bir )?(fikra|saka) daha|beni guldur\\w*( misin)?").matches(t)) return cevap(eglence.fikra())
         if (Regex("(bir |bi |baska |hadi )*bilmece( daha)? (sor|soyle|anlat)\\w*( misin)?|(bir )?bilmece daha").matches(t)) {
             val (soru, yanit) = eglence.bilmece()
@@ -632,10 +682,28 @@ class Eller(
         }
         if (Regex("(bir )?(yazi tura|(bozuk )?para) at\\w*( misin)?|yazi mi tura mi|yazi tura").matches(t)) return cevap(eglence.yaziTura())
         oyun(t)?.let { return it }
+        if (Regex("(?:bana |bir |bi )*tekerleme(?: daha)?(?: (?:soyle|oku|anlat)\\w*)?(?: misin)?").matches(t)) return cevap(Eglence.TEKERLEMELER[eglence.sec(Eglence.TEKERLEMELER.size) - 1])
+        if (Regex("(?:bana |bir |bi |biraz )*(?:gunun sozu|guzel (?:bir )?soz|atasozu|motivasyon|ozlu soz|beni motive et)(?: (?:ver|soyle|oku|yap)\\w*)?(?: misin)?").matches(t)) return cevap(Eglence.SOZLER[eglence.sec(Eglence.SOZLER.size) - 1])
+        if (Regex("(?:bana |bir |bi )*(?:ilginc|enteresan|yeni)(?: bir)? (?:bilgi|sey)(?: daha)?(?: (?:ver|soyle|anlat|ogret)\\w*)?(?: misin)?|bunu biliyor muydun|(?:bana )?bir sey ogret").matches(t)) return cevap(Eglence.ILGINC[eglence.sec(Eglence.ILGINC.size) - 1])
+        if (Regex("(?:bana |bir |guclu |yeni |rastgele )*(?:sifre|parola)(?: (?:uret|yap|olustur|oner|sec|ver)\\w*)(?: misin)?").matches(t)) return cevap("${sifre()} Bunu bir yere yaz; sohbette de görünür, işin bitince \"Yeni sohbet\"e dokun.")
+        Regex("(.+?)(?: arasindan| icinden) (?:birini |bir tane |bir )?sec\\w*(?: misin)?").matchEntire(t)?.let { m ->
+            val asil = Regex("(?i)^(.+?)\\s+(?:arasından|içinden)\\s").find(soz.trim())?.groupValues?.get(1) ?: m.groupValues[1]
+            val l = asil.split(if (',' in asil || Regex("(?i)\\s(?:ve|ile|veya|ya da)\\s").containsMatchIn(asil)) Regex("(?i)\\s*,\\s*|\\s+(?:ve|ile|veya|ya da)\\s+") else Regex("\\s+")).filter { it.isNotBlank() }
+            if (l.size in 2..10 && l.none { Regex("\\d+").matches(it) || sade(it) in setOf("bunlar", "sunlar", "onlar", "bunlarin", "sunlarin") }) return cevap("${l[eglence.sec(l.size) - 1].replaceFirstChar { it.titlecase(TR) }}!")
+        }
         if (Regex("(bir )?zar at\\w*( misin)?").matches(t)) return cevap(eglence.zar())
         if (Regex("rastgele (?:bir )?sayi(?: (?:tut|sec|soyle|ver)\\w*)?(?: misin)?").matches(t)) return cevap(eglence.sayi(100))
         Regex("(?:1 ile|1 den|birden) (\\d{1,6})\\w*(?: \\w{1,3})? (?:arasinda |kadar )(?:rastgele )?(?:bir )?sayi (?:tut|sec|soyle)\\w*(?: misin)?").matchEntire(t)?.let { return cevap(eglence.sayi(it.groupValues[1].toInt().coerceAtLeast(2))) }
         return null
+    }
+
+    /** Karışabilen harfler (l, I, 0, O) yoktur. */
+    private fun sifre(): String {
+        val zar = java.security.SecureRandom()
+        val takim = listOf("abcdefghjkmnpqrstuvwxyz", "ABCDEFGHJKLMNPQRSTUVWXYZ", "23456789", "*+-_")
+        val l = (takim + List(10) { takim.joinToString("") }).map { it[zar.nextInt(it.length)] }.toMutableList()
+        java.util.Collections.shuffle(l, zar)
+        return l.joinToString("")
     }
 
     /** Birkaç söz süren oyunlar. Oyuna uymayan söz oyunu bitirir ve olağan yoldan cevaplanır. */
@@ -645,12 +713,16 @@ class Eller(
         Regex("(?:hadi |bana |bir |bi |biraz )*(?:carpim tablosu(?:ndan)?|carpma|matematik)(?: (?:sorusu|sorulari|calis\\w*|oyna\\w*|oyunu|sor\\w*))+(?: misin| mi)?").matches(t) -> carpim("", 0)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:ingilizce )?(?:kelime|ingilizce)(?: (?:sorusu|sorulari|soru|kelime|calis\\w*|oyna\\w*|oyunu|sinavi|sinav|sor\\w*|yap\\w*))+(?: misin| mi)?").matches(t) -> sinav("", 0, Ogretmen::kelimeSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*baskent(?:ler|leri)?(?: (?:sorusu|sorulari|soru|calis\\w*|oyna\\w*|oyunu|sinavi|sinav|sor\\w*|yap\\w*))+(?: misin| mi)?").matches(t) -> sinav("", 0, Ogretmen::baskentSorusu)
-        Regex("(?:hadi |gel |bir |bi )*oyun (?:oyna\\w*|ac\\w*|oynat\\w*)(?: misin| mi)?|hangi oyunlar\\w*(?: .*)?|(?:canim )?(?:cok )?sikil(?:dim|iyorum|iyor)|canim (?:cok )?sikiliyor").matches(t) -> sor("Oynayalım mı? Taş kâğıt makas, sayı tahmin, çarpım tablosu, başkent, İngilizce kelime ya da bilmece: hangisi?", serbest = true) { _, c ->
+        Regex("(?:hadi |bana |beni |bir |bi |biraz )*plaka(?: (?:sorusu|sorulari|soru|oyna\\w*|oyunu|calis\\w*|sor\\w*|yap\\w*))+(?: misin| mi)?").matches(t) -> sinav("", 0, Bilgiler::plakaSorusu)
+        Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:element|kimya)(?: (?:sorusu|sorulari|soru|oyna\\w*|oyunu|calis\\w*|sor\\w*|yap\\w*))+(?: misin| mi)?").matches(t) -> sinav("", 0, Bilgiler::elementSorusu)
+        Regex("(?:hadi |gel |bir |bi )*oyun (?:oyna\\w*|ac\\w*|oynat\\w*)(?: misin| mi)?|hangi oyunlar\\w*(?: .*)?|(?:canim )?(?:cok )?sikil(?:dim|iyorum|iyor)|canim (?:cok )?sikiliyor").matches(t) -> sor("Oynayalım mı? Taş kâğıt makas, sayı tahmin, çarpım tablosu, başkent, plaka, element, İngilizce kelime ya da bilmece: hangisi?", serbest = true) { _, c ->
             when {
                 Regex("\\btas\\b|\\bkagit\\b|\\bmakas\\b").containsMatchIn(c) -> oyun("tas kagit makas")
                 "tahmin" in c || Regex("\\bsayi\\b").containsMatchIn(c) -> oyun("sayi tahmin")
                 "carpim" in c || "matematik" in c -> oyun("carpim tablosu sor")
                 "baskent" in c -> oyun("baskent sor")
+                "plaka" in c -> oyun("plaka sor")
+                "element" in c || "kimya" in c -> oyun("element sor")
                 "ingilizce" in c || "kelime" in c -> oyun("kelime sor")
                 "bilmece" in c -> eglen("bilmece sor")
                 else -> null
@@ -768,6 +840,13 @@ class Eller(
                 return cevap("Bu sesim ${SESLER[yeni].ad}. Beğenmezsen yine \"sesini değiştir\" de.")
             }
         }
+        (Regex("^(?:benim )?şehrim\\s+(\\p{L}{3,})[.!]*$", RegexOption.IGNORE_CASE).find(soz.trim()) ?: Regex("^(?:ben )?(\\p{L}{3,})['’][dt][ae]\\s+(?:yaşıyorum|oturuyorum)[.!]*$", RegexOption.IGNORE_CASE).find(soz.trim()))?.groupValues?.get(1)
+            ?.takeIf { sade(it) !in setOf("neresi", "hangisi", "nere", "nedir", "turkiye") }?.let { x ->
+                val yer = x.lowercase(TR).replaceFirstChar { it.titlecase(TR) }
+                degistir { it.copy(sehir = yer) }
+                return cevap("Tamam, şehrin $yer. Havayı sorunca oraya bakarım.")
+            }
+        if (Regex("(benim )?(sehrim|yasadigim sehir) (ne|neresi|hangisi)").matches(t)) return cevap(if (a.sehir.isEmpty()) "Şehrini bilmiyorum. \"Şehrim Bandırma\" gibi söyle." else "Şehrin ${a.sehir}.")
         if (Regex("(benim )?(adim|ismim) (ne|neydi|nedir)|ben kimim").matches(t)) return cevap(if (a.isim.isBlank()) "Adını bilmiyorum. \"Adım Deniz\" gibi söyle." else "Adın ${a.isim}.")
         val ad = (Regex("^(?:tini[, ]+)?(?:benim\\s+)?(?:adım|ismim)\\s+(\\p{L}+(?:\\s\\p{L}+)?)[.!]*$", RegexOption.IGNORE_CASE).find(soz.trim())
             ?: Regex("^(?:tini[, ]+)?bana\\s+(\\p{L}+(?:\\s\\p{L}+)?)\\s+(?:de|diyebilirsin|diye seslen|diye hitap et)[.!]*$", RegexOption.IGNORE_CASE).find(soz.trim()))?.groupValues?.get(1)
@@ -820,6 +899,11 @@ class Eller(
         Regex("(\\w+(?: \\w+)?) notlar(?:im|imi)?(?: (?:neler|ne|oku\\w*|goster\\w*|soyle\\w*|bul\\w*))?(?: misin)?").matchEntire(t)?.takeIf { "ortalama" !in t && it.groupValues[1] !in setOf("butun", "tum", "benim") }?.let { m ->
             val n = notlar.oku().ifEmpty { return cevap("Hiç notun yok.") }
             val l = sec(n, m.groupValues[1]) { it }
+            return cevap(if (l.isEmpty()) "Notlarında böyle bir şey bulamadım." else l.joinToString("; ", postfix = "."))
+        }
+        if (Regex("(?:en )?son not(?:um|u|umu)?(?: (?:ne\\w*|oku\\w*|soyle\\w*))?(?: misin)?").matches(t)) return cevap(notlar.oku().lastOrNull()?.let { "Son notun: $it." } ?: "Hiç notun yok.")
+        Regex("notlar(?:da|imda|imin icinde) (.+?) (?:ara|bul|var mi)\\w*(?: misin)?").matchEntire(t)?.let { m ->
+            val l = sec(notlar.oku(), m.groupValues[1]) { it }
             return cevap(if (l.isEmpty()) "Notlarında böyle bir şey bulamadım." else l.joinToString("; ", postfix = "."))
         }
         if (Regex("(butun |tum )?notlar(im|imi) (sil|temizle)\\w*").matches(t)) {
@@ -880,6 +964,7 @@ class Eller(
     }
 
     private fun durum(t: String): ElSonucu? =
+        if (Regex("(?:bu |benim )?(?:telefon|cihaz)(?:um|umun|im|imin|un|in)? (?:(?:hangi )?(?:model\\w*|marka\\w*)(?: (?:ne|nedir|hangisi))?|surum\\w*(?: (?:ne|kac|nedir))?|kac android)|(?:android )surum\\w*(?: (?:ne|kac|nedir|kacinci))?|(?:kac|hangi) android(?: surum\\w*)?(?: var)?").matches(t)) cevap(telefon.kimlik()) else
         if (Regex("\\b(pil\\w*|sarj\\w*|batarya\\w*) (yuzde )?(kac|ne kadar|ne durumda|durumu|kaldi)\\b.*|\\b(telefonun|cihazin) durumu.*|\\b(bos yer\\w*|depolama\\w*|hafiza\\w*|ram\\w*) (ne kadar|kac|durumu|kaldi|var)\\b.*|\\bne kadar (sarj|pil|yer)\\w*.*").containsMatchIn(t)) cevap(telefon.durum()) else null
 
     // --- internet ---
@@ -897,6 +982,23 @@ class Eller(
         if (yer.isNotBlank()) return hava(yer, s, anlat)
         val sehir = ayar().sehir
         return if (sehir.isEmpty()) sor("Hangi şehirdesin? Bir kere söyle, sonra hatırlarım.") { c, x -> if (x.split(' ').size <= 3) hava(c, s, anlat) else null } else havaGetir(listOf(sehir), s, anlat)
+    }
+
+    /** "Güneş kaçta batıyor". */
+    private fun gunes(t: String, anlat: (String) -> Unit): ElSonucu? {
+        val m = Regex("(?:(bugun|yarin) )?gunes (?:(bugun|yarin) )?(?:saat )?(?:kacta|ne zaman) (dog|bat)\\w*").matchEntire(t) ?: Regex("(?:(bugun|yarin) )?()(?:gun|gunes) (dog|bat)[iu]mi (?:saat )?(?:kacta|ne zaman)").matchEntire(t) ?: return null
+        if (!ayar().internet) return cevap(INTERNET_KAPALI)
+        val sehir = ayar().sehir.ifEmpty { return cevap("Önce şehrini söyle: \"Şehrim Bandırma\" gibi. Sonra yine sor.") }
+        val yarin = "yarin" in m.groupValues
+        anlat("Güneşe bakıyorum")
+        return try {
+            val (dogus, batis) = internet.gunes(sehir, if (yarin) 1 else 0) ?: return cevap("$sehir diye bir yer bulamadım.")
+            cevap("$sehir için ${if (yarin) "yarın" else "bugün"} güneş ${dogus.replace(':', '.')} doğuş, ${batis.replace(':', '.')} batış.")
+        } catch (e: IOException) {
+            cevap(if (e is SunucuHatasi) "Hava durumunu veren yer şu an cevap vermiyor, biraz sonra yine sor." else BAGLANTI_YOK)
+        } catch (e: RuntimeException) {
+            cevap("Güneş saatlerini okuyamadım, biraz sonra yine sor.")
+        }
     }
 
     private fun hava(yer: String, s: HavaSorusu, anlat: (String) -> Unit): ElSonucu {
@@ -996,7 +1098,10 @@ class Eller(
     }
 
     private fun youtube(soz: String, t: String): ElSonucu? {
-        val yt = Regex("(?i)youtube(?:['’]?(?:da|de|dan|den))\\s+(.+?)\\s+(?:aç|ac|ara|oynat|çal|cal|bul|izle)\\p{L}*(?:\\s+m[ıi]s[ıi]n)?\\s*[.!?]*$").find(soz.trim())
+        Regex("(?i)spotify['’]?(?:da|de|dan|den)\\s+(.+?)\\s+(?:aç|ac|ara|oynat|çal|cal|bul|dinlet)\\p{L}*(?:\\s+m[ıi]s[ıi]n)?\\s*[.!?]*$").find(soz.trim())?.groupValues?.get(1)?.let { ne ->
+            return acildi(telefon.adresAc("https://open.spotify.com/search/${kod(ne).replace("+", "%20")}"), "Spotify'da \"$ne\" aramasını açtım.")
+        }
+        val yt = Regex("(?i)youtube['’]?[uü]?\\s+aç(?:ıp)?(?:\\s+ve)?\\s+(.+?)\\s+(?:ara|bul|oynat|çal|izle)\\p{L}*\\s*[.!?]*$").find(soz.trim()) ?: Regex("(?i)youtube(?:['’]?(?:da|de|dan|den))\\s+(.+?)\\s+(?:aç|ac|ara|oynat|çal|cal|bul|izle)\\p{L}*(?:\\s+m[ıi]s[ıi]n)?\\s*[.!?]*$").find(soz.trim())
         val sarki = Regex("(?i)^(?:bana\\s+)?(.+?)\\s+(?:(?:şarkısını|sarkisini|şarkıları|şarkılarını|sarkilarini|şarkısı|klibini|türküsünü|parçasını|şarkı|müzik)\\s+(?:aç|ac|çal|cal|oynat)(?!ış)|çal(?!ış)|dinlet)\\p{L}*(?:\\s+m[ıi]s[ıi]n)?\\s*[.!?]*$").find(soz.trim())
         val ne = yt?.groupValues?.get(1) ?: sarki?.takeIf { sade(it.groupValues[1]) !in setOf("bir", "su", "bu", "bana bir", "baska", "baska bir", "biraz") }?.takeIf { sade(it.groupValues[1]).split(' ').none { s -> s in setOf("alarm", "zil", "bir", "su", "bu") } || "sarki" in t }?.let { s ->
             s.groupValues[1] + if (Regex("sarki|klib|turku").containsMatchIn(t)) " şarkıları" else ""
@@ -1079,6 +1184,7 @@ class Eller(
             return acildi(telefon.ac(u), "Sayacı ben durduramıyorum, ${u.ad} uygulamasını açtım; oradan durdurabilirsin.")
         }
         if (Regex("\\bekran (goruntusu|resmi) (al|cek)\\w*").containsMatchIn(t)) return cevap("Ekran görüntüsünü ben alamıyorum; güç ve ses kısma tuşuna birlikte bas.")
+        if (Regex("(?:ekran(?:in)? )?parlakli[kg]\\w* (?:yuzde |%)?\\d{1,3}(?: \\w{1,3})? (?:yap|getir|ayarla|al)\\w*(?: misin)?|(?:ekran(?:in)? )?parlakli[kg]\\w* (?:sonuna kadar|en (?:aza|yuksege)|sonuna) \\w+").matches(t)) return acildi(telefon.ayarSayfasi(AyarSayfasi.EKRAN), "Android bunu bana bırakmıyor ama ayarını açtım, sen dokunuver.")
         val m = Regex("\\b(wifi|wi fi|kablosuz|bluetooth|mobil veri|internet|ucak modu|konum|gps|ekran parlakligi|parlaklik|parlakligi|sessiz\\w*|rahatsiz etme\\w*|titresim\\w*)\\w*(?: (?:i|yi|u|nu|a|e|mod\\w*))* (ac|kapat|kis|artir|azalt|al|gec|yukselt|dusur)\\w*").find(t) ?: return null
         val (ne, is_) = m.destructured
         if (ne == "internet" && is_ == "ac") return null // Tarayıcı isteniyor.

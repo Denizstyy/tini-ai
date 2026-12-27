@@ -47,7 +47,7 @@ class ParcaTest {
         ver("/ara", """<div class="result"><h2><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fornek.com%2Fa&amp;rut=1">Dolar <b>kuru</b></a></h2>
             <a class="result__snippet" href="x">Bug&#252;n 1 dolar <b>45</b> lira &amp; de&#x11F;i&#351;ken.</a></div>""")
         ver("/yer", """{"results":[{"name":"Bandırma","latitude":40.35,"longitude":27.97}]}""")
-        ver("/hava", """{"current":{"temperature_2m":7.6,"weather_code":61},"daily":{"weather_code":[61,3],"temperature_2m_max":[9.2,11],"temperature_2m_min":[3.1,5],"precipitation_probability_max":[80,10]}}""")
+        ver("/hava", """{"current":{"temperature_2m":7.6,"weather_code":61},"daily":{"weather_code":[61,3],"temperature_2m_max":[9.2,11],"temperature_2m_min":[3.1,5],"precipitation_probability_max":[80,10],"sunrise":["2026-12-24T08:24","2026-12-25T08:25"],"sunset":["2026-12-24T17:41","2026-12-25T17:42"]}}""")
         ver("/kur", """{"amount":1.0,"base":"USD","date":"2026-12-24","rates":{"TRY":45.5}}""")
         ver("/viki", """{"batchcomplete":true,"query":{"pages":[{"pageid":2,"ns":0,"title":"Bitki","index":2,"extract":"Bitkiler, fotosentez yapan canlılardır."},{"pageid":1,"ns":0,"title":"Fotosentez","index":1,"extract":"Fotosentez, ışık enerjisiyle besin üretimidir.\n İkinci cümle."}]}}""")
         s.start()
@@ -63,6 +63,7 @@ class ParcaTest {
             assertEquals("Bandırma", a.sehir)
             fun metin(s: String) = (e.yap(s) as? ElSonucu.Cevap)?.metin.orEmpty()
             assertTrue(metin("yarın yağmur yağacak mı").startsWith("Pek beklenmiyor. Bandırma için yarın")); assertTrue(metin("bugün şemsiye alayım mı").startsWith("Evet, bekleniyor."))
+            assertEquals("Bandırma için yarın güneş 08.25 doğuş, 17.42 batış.", metin("yarın güneş kaçta batacak"))
             assertTrue(metin("dolar kaç lira"), metin("dolar kaç lira").startsWith("1 dolar 45,50 lira.")); assertTrue(metin("100 dolar kaç lira").startsWith("100 dolar 4.550 lira.")); assertTrue(metin("910 lira kaç dolar").startsWith("910 lira 20,00 dolar."))
             val b = (e.yap("Fotosentez nedir?") as ElSonucu.Bilgi).bilgi
             assertTrue(b, b.startsWith("- Fotosentez: Fotosentez, ışık") && "Bitki" in b)

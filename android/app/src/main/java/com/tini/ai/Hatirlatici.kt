@@ -77,11 +77,15 @@ class HatirlaticiDeposu(private val c: Context, private val f: File = File(c.fil
     fun gelenler(simdi: LocalDateTime = LocalDateTime.now()): List<Hatirlatma> {
         val (gelen, kalan) = hepsi().partition { it.zaman <= simdi.plusSeconds(5) }
         if (gelen.isEmpty()) return gelen
+        gelen.lastOrNull { it.metin != Okul.OZET }?.let { son = it }
         val siradaki = gelen.mapNotNull { it.sonraki(simdi) }
         yaz(kalan + siradaki)
         siradaki.forEach(::kur)
         return gelen
     }
+
+    @Volatile private var son: Hatirlatma? = null
+    override fun sonCalan(): Hatirlatma? = son
 
     fun hepsiniKur() = hepsi().forEach(::kur)
 
