@@ -290,8 +290,18 @@ class EllerTest {
         eller.yap("başkent sor"); olur("feneri aç", "fener:true"); assertTrue((eller.yap("görüşürüz") as ElSonucu.Cevap).bitir)
     }
 
+    @Test fun gunluk_hesaplar_ve_isler() {
+        der("45'in yarısı kaç", "22,5"); der("120'nin üçte biri kaç", "Sonuç 40."); der("50'nin beşte ikisi kaç", "Sonuç 20."); der("80'in çeyreği kaç", "Sonuç 20."); der("750 lirayı 5 kişiye böl", "150 lira"); der("hesabı 4 kişiye böl 100 lira", "25 lira")
+        der("70 kilo 175 cm vücut kitle indeksim kaç", "22,9"); der("vücut kitle indeksi 70 kilo 1.75 boy", "22,9"); der("vücut kitle indeksim kaç", "Kilonu ve boyunu"); der("2028 artık yıl mı", "2028 artık yıl."); der("2027 artık yıl mı", "değil")
+        der("1'den 5'e kadar say", "1, 2, 3, 4, 5"); der("5'ten geri say", "5, 4, 3, 2, 1"); der("100 gün sonra", "3 Nisan 2027"); der("yaz tatiline ne kadar kaldı", "25 Haziran 2027"); der("yılbaşına kaç hafta var", "8 gün (1 hafta 1 gün) var")
+        eller.yap("sesi 30 yap"); assertEquals(30, t.ses); olur("anneme eve geliyorum yaz", "sms:111:eve geliyorum"); der("annemin numarası ne", "Annem: 111."); olur("bana bir şarkı aç", "medya:OYNAT"); olur("telefonun ışığını yak", "fener:true")
+        kurar("10 dakika mola ver", "2026-12-24T15:15", "mola bitti, derse dönelim")
+        eller.yap("listeye ekmek süt yumurta ekle"); der("listede ne var", "ekmek, süt, yumurta"); eller.yap("listeye tuvalet kağıdı ekle"); der("listede ne var", "yumurta, tuvalet kağıdı")
+        for (s in listOf("anneme hediye ne alsam yaz", "su kaç derecede kaynar", "ışık yılı nedir", "anneme bir şiir yaz")) { t.olan.clear(); assertNull("$s ${eller.yap(s)}", eller.yap(s)); assertTrue(t.olan.isEmpty()) }
+    }
+
     @Test fun oyunlar() {
-        der("taş kağıt makas oynayalım", "Sen ne seçtin"); der("taş", "Ben "); der("makas", "Ben "); assertNull(eller.yap("sıkıldım"))
+        der("taş kağıt makas oynayalım", "Sen ne seçtin"); der("taş", "Ben "); der("makas", "Ben "); assertNull(eller.yap("bugün okulda çok yoruldum"))
         der("çarpım tablosu sor", "kere")
         var soru = (eller.yap("bilmiyorum") as ElSonucu.Cevap).metin
         repeat(5) { val (a, b) = Regex("(\\d) kere (\\d) kaç eder").find(soru)!!.destructured; soru = (eller.yap("${a.toInt() * b.toInt()}") as ElSonucu.Cevap).metin; assertTrue(soru, "Doğru" in soru) }
@@ -300,6 +310,7 @@ class EllerTest {
         var alt = 1; var ust = 100
         while (true) { val n = (alt + ust) / 2; val c = (eller.yap("$n") as ElSonucu.Cevap).metin; if ("Bildin" in c) break; if ("büyük" in c) alt = n + 1 else ust = n - 1; assertTrue(c, alt <= ust) }
         olur("feneri aç", "fener:true")
+        der("oyun oynayalım", "hangisi"); der("başkent olsun", "başkenti neresi"); eller.yap("yeter"); der("canım sıkılıyor", "hangisi"); der("sayı tahmin", "Tahmin et"); assertNull(eller.yap("bugün okulda çok yoruldum"))
     }
 
     @Test fun uzun_yazi_is_yaptirmaz() {

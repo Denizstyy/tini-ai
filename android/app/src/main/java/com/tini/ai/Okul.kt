@@ -313,9 +313,10 @@ class Okul(
     }
 
     private fun isSor(t: String): String? {
+        Regex("(?:daha )?kac (gun|hafta) (?:var|kaldi) (.*\\b(?:$IS)\\w*)").matchEntire(t)?.let { return isSor("${it.groupValues[2]} kac ${it.groupValues[1]} kaldi") }
         val m = Regex("(.*?)\\b($IS)(ler\\w*|lar\\w*|im|m|imiz|miz|um|umuz|i|u|si|su|ina|una|ima|uma|ya|ye|a|e|mi?n?a|sina|sine|ime|ine)?(?: (.*))?").matchEntire(t) ?: return null
         val (once, tur, ek, sonra) = m.destructured
-        val kac = Regex("(?:daha )?kac gun(?: (?:var|kaldi|sonra))?").matches(sonra)
+        val kac = Regex("(?:daha )?kac (?:gun|hafta)(?: (?:var|kaldi|sonra))?|ne kadar (?:var|kaldi)").matches(sonra)
         val coklu = ek.startsWith("ler") || ek.startsWith("lar")
         val sorar = kac || Regex("(?:ne zaman|hangi gun|neler|var mi)(?: \\w+)?").matches(sonra) || sonra == "var" && Regex("\\b(?:hangi|ne|baska)\\b").containsMatchIn(once) ||
             coklu && (sonra.isEmpty() || Regex("(?:ne|oku|goster|soyle|hangileri)\\w*(?: misin)?").matches(sonra))
@@ -381,6 +382,7 @@ class Okul(
 
     companion object {
         /** Bu adı taşıyan hatırlatıcı çalınca adı değil, günün özeti okunur. */
+        internal const val MOLA_BITTI = "mola bitti, derse dönelim"
         const val OZET = "günün özeti"
         private const val GUN = "pazartesi|sali|carsamba|persembe|cumartesi|cuma|pazar"
         private const val DERS_ADI = "sosyal bilgiler|gorsel sanatlar|turk edebiyati|inkilap tarihi|fen bilimleri|beden egitimi|din kulturu|bilgisayar|istatistik|matematik|ingilizce|" +
@@ -393,7 +395,7 @@ class Okul(
         private const val AY = "ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik"
         private const val TARIH = "\\d{1,2} (?:$AY)"
         private const val BIR_SAAT = "bir saat sonra"
-        private val DERLENMEZ = setOf("mola zamanı, eline sağlık", OZET)
+        private val DERLENMEZ = setOf("mola zamanı, eline sağlık", MOLA_BITTI, OZET)
         private class Tur(val ad: String, /** "matematik sınavı". */ val eki: String, val senin: String)
         private val TURLER = mapOf(
             "sinav" to Tur("sınav", "sınavı", "sınavın"), "yazili" to Tur("yazılı", "yazılısı", "yazılın"), "sozlu" to Tur("sözlü", "sözlüsü", "sözlün"), "odev" to Tur("ödev", "ödevi", "ödevin"),

@@ -137,4 +137,6 @@ class OkulTest {
         der("ders saatlerim ne", "8.30, 9.30"); der("ders saatlerimi sil", "sildim"); assertNull(okul.saatYazisi())
         for (x in listOf("film kaçta başlıyor", "ders başlıyor mu", "dersler çok zor başlıyor")) assertNull(x, eller.yap(x))
     }
+
+    @Test fun sinava_ne_kadar_kaldi() { eller.yap("5 ocakta matematik sınavım var"); for (x in listOf("sınava kaç gün kaldı", "kaç gün kaldı sınava", "matematik sınavına ne kadar kaldı", "sınava kaç hafta var")) der(x, "12 gün var") }
 }
