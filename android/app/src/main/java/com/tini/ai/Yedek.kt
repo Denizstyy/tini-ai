@@ -64,7 +64,11 @@ class Yedek(
         val gelenNot = ekle(notlar, o.sozler("notlar"), 1_000)
         val gelenBilgi = ekle(hafiza, o.sozler("hafiza").map { it.take(160) }, Eller.EN_COK_HAFIZA)
         val gelenListe = ekle(liste, o.sozler("liste").map { it.take(80) }, 100)
-        val gelenDers = ekle(dersler, o.sozler("dersler").filter { Regex("[1-7] .{1,40}").matches(it) }, 200)
+        val eldeki = dersler.oku()
+        // Günün dersleri sıralıdır ve aynı ders iki kez olabilir: gün bütünüyle gelir ya da elde olduğu için hiç gelmez.
+        val gunlukler = o.sozler("dersler").filter { d -> Regex("[1-7] .{1,40}|0 \\d{1,3}(?: \\d{2}:\\d{2}){1,16}").matches(d) && eldeki.none { it.firstOrNull() == d[0] } }.take(200)
+        if (gunlukler.isNotEmpty()) dersler.yaz(eldeki + gunlukler)
+        val gelenDers = gunlukler.count { it[0] != '0' }
         val gelenIs = ekle(takvim, o.sozler("takvim").filter { Regex("\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2})? .{1,100}").matches(it) }, 200)
         val yeni = hatirlatmalar.filter { y -> hatirlaticilar.hepsi().none { it.copy(no = 0) == y } }.take(200)
         for (h in yeni) hatirlaticilar.ekle(h.zaman, h.metin, h.tekrar, h.her)

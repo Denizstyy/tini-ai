@@ -169,7 +169,7 @@ private fun halYazisi(d: Durum): String = when (d.hal) {
 
 // ---------------------------------------------------------------- sohbet
 
-private val ONERILER = listOf("Neler yapabilirsin?", "Hava nasıl?", "10 dakika sonra çayı hatırlat", "Cuma matematik sınavım var", "Bir fıkra anlat", "Uzayda bir kedi çiz")
+private val ONERILER = listOf("Neler yapabilirsin?", "Hava nasıl?", "10 dakika sonra çayı hatırlat", "İngilizce kelime sor", "Bir fıkra anlat", "Uzayda bir kedi çiz")
 
 @Composable
 fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () -> Unit = {}, ayarlaraGit: () -> Unit) {
@@ -674,9 +674,10 @@ private fun Aklimdakiler() {
     var alinacak by remember { mutableStateOf(app.liste.oku()) }
     var isler by remember { mutableStateOf(app.okul.isler()) }
     var program by remember { mutableStateOf(app.okul.program()) }
+    var ders by remember { mutableStateOf(app.okul.saatYazisi()) }
     val bugun = java.time.LocalDate.now()
     Baslik("Aklımdakiler")
-    if (hatirlatmalar.isEmpty() && isler.isEmpty() && program.isEmpty() && notlar.isEmpty() && hafiza.isEmpty() && alinacak.isEmpty()) {
+    if (hatirlatmalar.isEmpty() && isler.isEmpty() && program.isEmpty() && ders == null && notlar.isEmpty() && hafiza.isEmpty() && alinacak.isEmpty()) {
         Text(
             "Henüz bir şey yok. \"Yarın dokuzda ilacımı hatırlat\", \"Not al: süt alınacak\" \"Şunu unutma: kahveyi şekersiz severim\" ya da \"Cuma matematik sınavım var\" diyebilirsin.",
             lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -684,6 +685,7 @@ private fun Aklimdakiler() {
     }
     for (h in hatirlatmalar) AkilSatiri(h.metin, h.neZaman(bugun)) { app.hatirlaticilar.sil(h.no) }
     for (i in isler) AkilSatiri(i.ad, app.okul.neZaman(i)) { app.okul.sil(i); isler = app.okul.isler() }
+    ders?.let { AkilSatiri(it, "Ders saatleri") { app.okul.saatleriSil(); ders = null } }
     for ((g, l) in program) AkilSatiri(l.joinToString(), "${g.getDisplayName(java.time.format.TextStyle.FULL, TR)} dersleri") { app.okul.gunuSil(g); program = app.okul.program() }
     alinacak.forEachIndexed { i, n -> AkilSatiri(n, "Alışveriş listesi") { app.liste.yaz(alinacak.filterIndexed { k, _ -> k != i }); alinacak = app.liste.oku() } }
     notlar.forEachIndexed { i, n -> AkilSatiri(n, "Not") { app.notlar.yaz(notlar.filterIndexed { k, _ -> k != i }); notlar = app.notlar.oku() } }

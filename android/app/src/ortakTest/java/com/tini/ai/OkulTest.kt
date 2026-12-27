@@ -126,4 +126,15 @@ class OkulTest {
         der("hafta sonu ne var", "halı saha"); der("takvimden halı sahayı sil", "Sildim: halı saha"); assertTrue(h.l.isEmpty()); der("takvime ekle halı saha", "Hangi gün"); der("takvimden dişçiyi sil", "bulamadım")
         eller.yap("yarın tarih sınavım var"); der("iyi geceler", "İyi geceler! Yarın: 2 ders", "tarih sınavı"); der("gelecek hafta ne var", "Gelecek hafta için")
     }
+
+    @Test fun ders_saatleri() {
+        der("okul kaçta bitiyor", "Ders programını bilmiyorum"); eller.yap("Perşembe derslerim: matematik, fizik, kimya"); der("şimdi hangi ders var", "Ders saatlerini bilmiyorum"); der("okul kaçta bitiyor", "Ders saatlerini bilmiyorum")
+        der("Ders saatlerim 13.30, 14.20, 15.10", "her ders 40 dakika"); assertEquals("0 40 13:30 14:20 15:10", dersler.l.last())
+        der("şimdi hangi ders var", "Şu an ders yok. Sıradaki 3. ders: kimya, saat 15.10."); saat = saat.withHour(14).withMinute(30); der("şimdiki dersim ne", "Şimdi 2. ders: fizik, saat 15.00 olunca biter. Sıradaki 3. ders: kimya"); der("sıradaki dersim ne", "Sıradaki 3. ders: kimya")
+        saat = saat.withHour(12); der("sıradaki dersim ne", "Sıradaki 1. ders: matematik, saat 13.30"); saat = saat.withHour(16); der("hangi ders var", "Bugünkü derslerin bitti")
+        der("okul kaçta bitiyor", "saat 15.50 olunca biter"); der("derslerim kaçta başlıyor", "saat 13.30"); der("yarın okul kaçta bitiyor", "Cuma günü dersin yok"); der("bugün ne var", "3 ders: matematik, fizik, kimya (13.30-15.50)")
+        der("Derslerim 8.30'da başlıyor, ders 45 dakika, teneffüs 15 dakika", "8.30, 9.30, 10.30", "45 dakika"); assertEquals(1, dersler.l.count { it.startsWith("0 ") }); assertEquals(3, okul.program().values.single().size)
+        der("ders saatlerim ne", "8.30, 9.30"); der("ders saatlerimi sil", "sildim"); assertNull(okul.saatYazisi())
+        for (x in listOf("film kaçta başlıyor", "ders başlıyor mu", "dersler çok zor başlıyor")) assertNull(x, eller.yap(x))
+    }
 }

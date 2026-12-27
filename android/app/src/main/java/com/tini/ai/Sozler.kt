@@ -13,6 +13,8 @@ internal object Sozler {
     private val SAGOL = Regex("(?:(?:tamam|super|harika|cok) )?(?:tesekkur\\w*|sag ?ol\\w*|sagol\\w*|eyvallah|tsk|eline saglik|ellerine saglik)$EK")
     private val GUNAYDIN = Regex("gunaydin$EK|hayirli sabahlar$EK")
     private val GECE = Regex("(?:hadi )?(?:iyi geceler|tatli ruyalar|iyi uykular|ben (?:uyuyorum|yatiyorum))$EK")
+    private val VEDA = Regex("(?:hadi )?(?:gorusuruz|hosca ?kal|bay bay|baybay|gorusmek uzere|kendine iyi bak)$EK")
+    fun vedaMi(t: String) = GECE.matches(t) || VEDA.matches(t)
     private val AKSAM = Regex("iyi (?:aksamlar|gunler|sabahlar|ogleler)$EK")
 
     /** [gun]: o günün özeti, boşsa null. Günaydına bugün, iyi gecelere yarın eklenir. [sec]: 0 ile verilen sayı arasından seçer. */
@@ -27,6 +29,7 @@ internal object Sozler {
             GUNAYDIN.matches(t) -> "Günaydın$ad!" + (gun(bugun)?.let { " $it" } ?: " Güzel bir gün olsun.")
             // Gece yarısından sonra "yarın" uyanılacak gündür.
             GECE.matches(t) -> "İyi geceler$ad!" + (gun(if (z.hour < 5) bugun else bugun.plusDays(1))?.let { " $it" } ?: " Tatlı rüyalar.")
+            VEDA.matches(t) -> biri("Görüşürüz$ad!", "Hoşça kal$ad!", "Kendine iyi bak$ad!")
             AKSAM.matches(t) -> "Sana da$ad!"
             else -> null
         }
