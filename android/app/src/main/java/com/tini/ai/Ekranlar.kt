@@ -94,6 +94,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -174,7 +175,15 @@ private fun halYazisi(d: Durum): String = when (d.hal) {
 
 // ---------------------------------------------------------------- sohbet
 
-private val ONERILER = listOf("Neler yapabilirsin?", "Hava nasıl?", "10 dakika sonra çayı hatırlat", "İngilizce kelime sor", "Bir fıkra anlat", "Uzayda bir kedi çiz")
+/** Boş ekranda dokununca denenen örnekler. Hepsi zihin uyanmadan çalışır; `ornekler_calisir` denemesi bunu sınar. */
+internal val YAPABILDIKLERIM = listOf(
+    "Okul" to listOf("Pazartesi derslerim: matematik, tarih, İngilizce", "Yarın matematik sınavım var", "Matematikten 85 aldım", "3x + 5 = 20 çöz", "Büyük kelimesinin zıt anlamlısı ne?", "Türkçe sorusu sor", "25 dakika ders çalışacağım"),
+    "Günlük işler" to listOf("Yarın yedide uyandır", "Her gün dokuzda ilacımı hatırlat", "Listeye süt ve ekmek ekle", "Not al: kitabı geri ver", "Markete 50 lira harcadım", "Yarın ne var?", "Dolar kaç lira?"),
+    "Oyun ve eğlence" to listOf("Oyun oynayalım", "Adam asmaca oynayalım", "Bilmece sor", "Bana soru sor", "İlginç bir bilgi söyle", "Zıpla"),
+    "Telefon" to listOf("YouTube'da belgesel aç", "Sesi yüzde 30 yap", "Feneri aç", "Pilim kaç?", "En yakın eczane"),
+    "Tini" to listOf("En sevdiğim renk mavi", "Daha yavaş konuş", "Ekrana gel", "Gizlen", "Konuştuklarımız gizli mi?"),
+)
+private val ONERILER = listOf("Hava nasıl?", "10 dakika sonra çayı hatırlat", "İngilizce kelime sor", "Bir fıkra anlat", "Uzayda bir kedi çiz")
 
 @Composable
 fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () -> Unit = {}, ayarlaraGit: () -> Unit) {
@@ -263,6 +272,7 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
                     Text(o, Modifier.fillMaxWidth().clickable(role = Role.Button) { sohbet.yaz(o) }.heightIn(min = 48.dp).padding(vertical = 13.dp), fontSize = 17.sp)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 2.dp)
                 }
+                Yapabildiklerim(sohbet::yaz)
                 EskiSohbetler()
             }
         } else {
@@ -312,6 +322,28 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
                 MikrofonDugmesi(mesgul) { if (mesgul) sohbet.dur() else konus() }
             }
         }
+    }
+}
+
+/** Konu konu örnekler; konuya dokununca açılır, örneğe dokununca denenir. */
+@Composable
+private fun Yapabildiklerim(dene: (String) -> Unit) {
+    var acik by rememberSaveable { mutableStateOf<String?>(null) }
+    Text("Neler yapabilirim", Modifier.padding(top = 28.dp, bottom = 4.dp).semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    for ((konu, ornekler) in YAPABILDIKLERIM) {
+        val bu = acik == konu
+        Row(
+            Modifier.fillMaxWidth().clickable(onClickLabel = if (bu) "Kapat" else "Örnekleri göster", role = Role.Button) { acik = if (bu) null else konu }
+                .semantics { stateDescription = if (bu) "Açık" else "Kapalı" }.heightIn(min = 48.dp).padding(vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(konu, Modifier.weight(1f), fontSize = 17.sp, fontWeight = if (bu) FontWeight.Bold else FontWeight.Normal)
+            Text(if (bu) "−" else "+", Modifier.clearAndSetSemantics { }, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (bu) for (o in ornekler) {
+            Text(o, Modifier.fillMaxWidth().clickable(role = Role.Button) { dene(o) }.heightIn(min = 48.dp).padding(start = 16.dp, top = 12.dp, bottom = 12.dp), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 2.dp)
     }
 }
 
@@ -709,9 +741,11 @@ private fun Aklimdakiler() {
     var isler by remember { mutableStateOf(app.okul.isler()) }
     var program by remember { mutableStateOf(app.okul.program()) }
     var ders by remember { mutableStateOf(app.okul.saatYazisi()) }
+    var puanlar by remember { mutableStateOf(app.karne.hepsi()) }
+    var gunluk by remember { mutableStateOf(app.gunluk.ozetler()) }
     val bugun = java.time.LocalDate.now()
     Baslik("Aklımdakiler")
-    if (hatirlatmalar.isEmpty() && isler.isEmpty() && program.isEmpty() && ders == null && notlar.isEmpty() && hafiza.isEmpty() && alinacak.isEmpty()) {
+    if (hatirlatmalar.isEmpty() && isler.isEmpty() && program.isEmpty() && ders == null && notlar.isEmpty() && hafiza.isEmpty() && alinacak.isEmpty() && puanlar.isEmpty() && gunluk.isEmpty()) {
         Text(
             "Henüz bir şey yok. \"Yarın dokuzda ilacımı hatırlat\", \"Not al: süt alınacak\" \"Şunu unutma: kahveyi şekersiz severim\" ya da \"Cuma matematik sınavım var\" diyebilirsin.",
             lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -721,6 +755,8 @@ private fun Aklimdakiler() {
     for (i in isler) AkilSatiri(i.ad, app.okul.neZaman(i)) { app.okul.sil(i); isler = app.okul.isler() }
     ders?.let { AkilSatiri(it, "Ders saatleri") { app.okul.saatleriSil(); ders = null } }
     for ((g, l) in program) AkilSatiri(l.joinToString(), "${g.getDisplayName(java.time.format.TextStyle.FULL, TR)} dersleri") { app.okul.gunuSil(g); program = app.okul.program() }
+    for (p in puanlar.takeLast(40)) AkilSatiri("${p.ders} ${p.puan}", "Sınav notu, ${Zaman.gunAdi(p.gun, bugun)}") { app.karne.sil(p); puanlar = app.karne.hepsi() }
+    for ((tur, ad, ozet) in gunluk) AkilSatiri(ozet, ad) { app.gunluk.sil(tur); gunluk = app.gunluk.ozetler() }
     alinacak.forEachIndexed { i, n -> AkilSatiri(n, "Alışveriş listesi") { app.liste.yaz(alinacak.filterIndexed { k, _ -> k != i }); alinacak = app.liste.oku() } }
     notlar.forEachIndexed { i, n -> AkilSatiri(n, "Not") { app.notlar.yaz(notlar.filterIndexed { k, _ -> k != i }); notlar = app.notlar.oku() } }
     hafiza.forEachIndexed { i, n -> AkilSatiri(n, "Aklımda") { app.hafiza.yaz(hafiza.filterIndexed { k, _ -> k != i }); hafiza = app.hafiza.oku() } }

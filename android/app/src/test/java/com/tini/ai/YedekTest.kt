@@ -23,13 +23,13 @@ class YedekTest : EkranDenemesi() {
         app.ayarlar.degistir { it.copy(isim = "Deniz", sehir = "Bandırma", ses = 6, kurulduMu = true) }
         app.notlar.yaz(listOf("süt alınacak")); app.hafiza.yaz(listOf("kahveyi şekersiz severim")); app.liste.yaz(listOf("ekmek"))
         app.hatirlaticilar.ekle(z.plusDays(1), "ilacımı"); app.hatirlaticilar.ekle(z.plusDays(2), "çöpü", listOf(DayOfWeek.THURSDAY)); app.hatirlaticilar.ekle(z.plusDays(3), "kirayı", her = "ay4")
-        app.dersler.yaz(listOf("1 matematik", "1 fizik", "1 matematik", "0 40 08:30 09:20")); app.takvim.yaz(listOf("2030-01-04T10:00 tarih sınavı")); app.puanlar.yaz(listOf("2026-12-24 85 matematik"))
+        app.dersler.yaz(listOf("1 matematik", "1 fizik", "1 matematik", "0 40 08:30 09:20")); app.takvim.yaz(listOf("2030-01-04T10:00 tarih sınavı")); app.puanlar.yaz(listOf("2026-12-24 85 matematik")); app.gunlukler.yaz(listOf("2026-12-24 para -50 market"))
         app.sohbet.geriYukle(listOf(Mesaj(true, "Bu ne?", resim = "1-a.jpg"), Mesaj(false, "Kedi.")))
     }
 
     private fun bosalt() {
         app.ayarlar.degistir { Ayar(kurulduMu = true) }
-        for (n in listOf(app.notlar, app.hafiza, app.liste, app.dersler, app.takvim, app.puanlar)) n.yaz(emptyList())
+        for (n in listOf(app.notlar, app.hafiza, app.liste, app.dersler, app.takvim, app.puanlar, app.gunlukler)) n.yaz(emptyList())
         app.hatirlaticilar.hepsi().forEach { app.hatirlaticilar.sil(it.no) }
         app.sohbet.yeniSohbet()
     }
@@ -46,7 +46,7 @@ class YedekTest : EkranDenemesi() {
         val a = app.ayarlar.simdi
         assertEquals(listOf("Deniz", "Bandırma", 6, true), listOf(a.isim, a.sehir, a.ses, a.kurulduMu))
         assertEquals(listOf("süt alınacak") to listOf("ekmek"), app.notlar.oku() to app.liste.oku())
-        assertEquals(listOf("2026-12-24 85 matematik"), app.puanlar.oku())
+        assertEquals(listOf("2026-12-24 85 matematik"), app.puanlar.oku()); assertEquals(listOf("2026-12-24 para -50 market"), app.gunlukler.oku())
         assertEquals(listOf("1 matematik", "1 fizik", "1 matematik", "0 40 08:30 09:20") to listOf("2030-01-04T10:00 tarih sınavı"), app.dersler.oku() to app.takvim.oku())
         assertEquals(listOf("${z.plusDays(1)} ilacımı []", "${z.plusDays(2)} çöpü [THURSDAY]", "${z.plusDays(3)} kirayı []ay4"), app.hatirlaticilar.hepsi().map { "${it.zaman} ${it.metin} ${it.tekrar}${it.her}" })
         assertEquals(listOf(Mesaj(true, "Bu ne?"), Mesaj(false, "Kedi.")), app.sohbet.mesajlar.value)

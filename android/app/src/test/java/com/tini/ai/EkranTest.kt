@@ -306,6 +306,20 @@ class EkranTest : EkranDenemesi() {
         m.iptal()
     }
 
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1600dp-420dpi") fun yapabildikleri_dokununca_denenir() {
+        modeller(); app.ayarlar.degistir { it.copy(kurulduMu = true, isim = "Deniz") }
+        ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java)).use { a ->
+            bekle()
+            a.onActivity { x ->
+                val v = x.window.decorView
+                assertTrue(yazilar(v), "Oyun ve eğlence" in yazilar(v) && "Adam asmaca oynayalım" !in yazilar(v))
+                dokun(v, "Oyun ve eğlence"); bekle(); cek(v, "25-yapabildiklerim", 1080, 3600)
+                dokun(v, "Adam asmaca oynayalım"); sonuna { app.sohbet.mesajlar.value.size == 2 }
+                assertTrue(app.sohbet.mesajlar.value.last().metin, "harf" in app.sohbet.mesajlar.value.last().metin)
+            }
+        }
+    }
+
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun cevabin_altindaki_dugmeler() {
         sohbetli()
         ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java)).use { a ->

@@ -391,7 +391,9 @@ class Okul(
         val m = Regex("($IS)(im|m|imiz|miz|um|umuz|i|u|si|su)?").matchEntire(s.getOrNull(yer) ?: return null) ?: return null
         val benim = m.groupValues[2].let { it.isNotEmpty() && it.last() in "mz" }
         val okul = m.groupValues[1] in OKUL
-        if (!zorla && !benim && (!var_ && !ekle || !okul) || yer > 4) return null
+        // "Cumartesi saat üçte halı saha var" yazılır; "yarın maç var" başkasının maçı olabilir.
+        if (!zorla && !benim && (!var_ && !ekle || !okul && (saati(t) == null || m.groupValues[1] == "mac")) || yer > 4) return null
+        if (m.groupValues[1] == "saha" && s.getOrNull(yer - 1) != "hali") return null
         val saat = saati(t)
         if (!zorla && saat != null && gun.atTime(saat) <= simdi()) return null
         val tur = TURLER.getValue(m.groupValues[1])
@@ -426,7 +428,7 @@ class Okul(
         private const val GUN_SOZU = "bugun|yarin|obur gun|$GUN"
         private const val DERS_SORUSU = "(?:(?:$DERS_ADI)(?: ders\\w*)? var mi|(?:hangi|ne|kac|ilk|son) ders\\w*(?: var| ne| hangisi| neler)?|ders\\w*(?: ne| neler| var mi| nedir| hangileri| soyle\\w*)|dersler\\w*)"
         private val OKUL = setOf("sinav", "yazili", "sozlu", "odev", "proje", "sunum", "quiz", "vize", "final", "deneme")
-        private const val IS = "sinav|yazili|sozlu|odev|proje|sunum|quiz|vize|final|deneme|randevu|disci|doktor|toplanti|mac|antrenman|konser|gezi|ucus|ucag|dugun|prova|kurs|gosteri|etkinlig"
+        private const val IS = "sinav|yazili|sozlu|odev|proje|sunum|quiz|vize|final|deneme|randevu|disci|doktor|toplanti|mac|antrenman|konser|gezi|ucus|ucag|dugun|prova|saha|kurs|gosteri|etkinlig"
         private const val AY = "ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik"
         private const val TARIH = "\\d{1,2} (?:$AY)"
         private const val BIR_SAAT = "bir saat sonra"
@@ -437,7 +439,7 @@ class Okul(
             "proje" to Tur("proje", "projesi", "projen"), "sunum" to Tur("sunum", "sunumu", "sunumun"), "quiz" to Tur("quiz", "quizi", "quizin"), "vize" to Tur("vize", "vizesi", "vizen"),
             "final" to Tur("final", "finali", "finalin"), "deneme" to Tur("deneme", "denemesi", "denemen"),
             "randevu" to Tur("randevu", "randevusu", "randevun"), "disci" to Tur("dişçi", "dişçisi", "dişçin"), "doktor" to Tur("doktor", "doktoru", "doktorun"), "toplanti" to Tur("toplantı", "toplantısı", "toplantın"),
-            "mac" to Tur("maç", "maçı", "maçın"), "antrenman" to Tur("antrenman", "antrenmanı", "antrenmanın"), "konser" to Tur("konser", "konseri", "konserin"), "gezi" to Tur("gezi", "gezisi", "gezin"),
+            "saha" to Tur("saha", "saha", "sahan"), "mac" to Tur("maç", "maçı", "maçın"), "antrenman" to Tur("antrenman", "antrenmanı", "antrenmanın"), "konser" to Tur("konser", "konseri", "konserin"), "gezi" to Tur("gezi", "gezisi", "gezin"),
             "ucus" to Tur("uçuş", "uçuşu", "uçuşun"), "ucag" to Tur("uçak", "uçağı", "uçağın"), "dugun" to Tur("düğün", "düğünü", "düğünün"), "prova" to Tur("prova", "provası", "provan"),
             "kurs" to Tur("kurs", "kursu", "kursun"), "gosteri" to Tur("gösteri", "gösterisi", "gösterin"), "etkinlig" to Tur("etkinlik", "etkinliği", "etkinliğin"),
         )

@@ -13,6 +13,7 @@ class Karne(private val dosya: Notlar, private val simdi: () -> LocalDateTime = 
         SATIR.matchEntire(s)?.destructured?.let { (g, p, d) -> try { Puan(LocalDate.parse(g), p.toInt(), d) } catch (e: java.time.DateTimeException) { null } }
     }
 
+    fun sil(p: Puan) = yaz(hepsi() - p)
     private fun yaz(l: List<Puan>) = dosya.yaz(l.map { "${it.gun} ${it.puan} ${it.ders}" })
     private fun ort(l: List<Puan>): String = BigDecimal(l.map { it.puan }.average()).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
     private fun buyuk(s: String) = s.replaceFirstChar { it.titlecase(TR) }
