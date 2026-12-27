@@ -1,0 +1,85 @@
+package com.tini.ai
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDateTime
+
+class OkulTest {
+    private val h = BellekHatirlatici()
+    private val dersler = BellekNot()
+    private val takvim = BellekNot()
+    private val telefon = SahteTelefon()
+    private val notlar = BellekNot()
+    private var saat = LocalDateTime.of(2026, 12, 24, 15, 5) // Perşembe
+    private val yok = "http://127.0.0.1:1"
+    private val okul = Okul(dersler, takvim, h) { saat }
+    private val eller = Eller(telefon, Internet(yok, yok, yok, yok, yok), notlar, BellekNot(), h, { Ayar(internet = false) }, {}, okul = okul) { saat }
+
+    private fun der(soz: String, vararg parca: String) {
+        val c = (eller.yap(soz) as? ElSonucu.Cevap)?.metin
+        for (p in parca) assertTrue("$soz -> $c", c?.contains(p) == true)
+    }
+    private fun program(soz: String, vararg satir: String) { dersler.l = emptyList(); eller.yap(soz); assertEquals(soz, satir.toList(), dersler.l) }
+    private fun is_(soz: String, vararg satir: String) { takvim.l = emptyList(); h.l.clear(); eller.yap(soz); assertEquals(soz, satir.toList(), takvim.l) }
+
+    @Test fun ders_programi_yazilir() {
+        program("Pazartesi derslerim: matematik, fizik ve beden eğitimi", "1 matematik", "1 fizik", "1 beden eğitimi")
+        program("Salı günü derslerim matematik fizik din kültürü İngilizce", "2 matematik", "2 fizik", "2 din kültürü", "2 ingilizce")
+        program("Cuma günü resim, müzik ve tarih dersim var", "5 resim", "5 müzik", "5 tarih")
+        program("Her çarşamba veri yapıları dersim var.", "3 veri yapıları")
+        program("Perşembe ders programım: kimya, biyoloji, kimya", "4 kimya", "4 biyoloji", "4 kimya")
+        for (s in listOf("Pazartesi derslerim çok zor", "Pazartesi derslerim bitti", "Cuma dersim var", "Pazartesi hiç dersim yok", "Cuma saat 5'te matematik dersim var", "Pazartesi çok zor bir dersim var")) program(s)
+        eller.yap("Cuma derslerim: matematik, fizik"); eller.yap("Cuma kimya dersim var")
+        assertEquals(listOf("5 matematik", "5 fizik", "5 kimya"), dersler.l)
+        eller.yap("Cuma derslerim: tarih, müzik")
+        assertEquals(listOf("5 tarih", "5 müzik"), dersler.l)
+    }
+
+    @Test fun ders_programi_sorulur() {
+        der("Yarın hangi derslerim var?", "bilmiyorum")
+        eller.yap("Cuma derslerim: matematik, fizik, tarih"); eller.yap("Pazartesi derslerim: kimya, müzik")
+        der("Yarın hangi derslerim var?", "Yarın 3 dersin var: matematik, fizik, tarih"); der("Hangi derslerim var yarın", "matematik"); der("Yarınki derslerim neler", "matematik"); der("cuma dersleri", "matematik")
+        der("Yarın ilk ders ne?", "Yarın ilk ders matematik"); der("cuma günü son ders ne", "tarih"); der("Bugün dersim var mı?", "Perşembe günü dersin yok"); der("yarın kaç dersim var", "3 dersin")
+        der("Yarın fizik var mı?", "Evet, fizik var"); der("yarın kimya dersi var mı", "Hayır, yok")
+        der("Ders programım", "Pazartesi: kimya, müzik. Cuma: matematik, fizik, tarih."); der("ders programımı göster", "Pazartesi: kimya")
+        der("Pazartesi derslerimi sil", "sildim"); assertTrue(dersler.l.none { it.startsWith("1") }); der("Ders programımı sil", "sildim"); assertTrue(dersler.l.isEmpty())
+    }
+
+    @Test fun sinav_ve_odev_yazilir() {
+        is_("Cuma günü matematik sınavım var", "2026-12-25 matematik sınavı")
+        assertEquals(listOf("2026-12-24T18:00 yarın matematik sınavın var"), h.l.map { "${it.zaman} ${it.metin}" })
+        is_("5 Ocak'ta tarih yazılım var", "2027-01-05 tarih yazılısı"); assertEquals("yarın tarih yazılın var", h.l.single().metin)
+        is_("Pazartesiye fizik ödevim var", "2026-12-28 fizik ödevi"); assertEquals("yarın fizik ödevin var", h.l.single().metin)
+        is_("Haftaya salı biyoloji projem var", "2026-12-29 biyoloji projesi"); assertEquals("yarın biyoloji projen var", h.l.single().metin)
+        is_("Matematik sınavım 15 ocakta", "2027-01-15 matematik sınavı"); is_("15 ocağa kimya ödevi var", "2027-01-15 kimya ödevi")
+        is_("Yarın sınavım var", "2026-12-25 sınav")
+        for (s in listOf("Sınavım kötü geçti", "Yarın sınavım var mı", "sınavlardan nefret ediyorum", "Yarın sınavım var ve çok korkuyorum", "dün matematik sınavım vardı", "yarın çok önemli bir sınavım var")) is_(s)
+        saat = LocalDateTime.of(2026, 12, 24, 20, 0)
+        is_("Yarın matematik sınavım var", "2026-12-25 matematik sınavı"); assertTrue("akşam altı geçti", h.l.isEmpty())
+    }
+
+    @Test fun sinav_sorulur_ve_silinir() {
+        der("Sınavım ne zaman?", "Bildiğim bir sınav yok", "Cuma matematik sınavım var")
+        for (s in listOf("5 ocakta matematik sınavım var", "8 ocakta fizik sınavım var", "Pazartesi matematik ödevim var")) eller.yap(s)
+        der("Matematik sınavım ne zaman", "Matematik sınavı, 5 Ocak 2027."); der("Sınavlarım ne zaman?", "Matematik sınavı, 5 Ocak 2027; fizik sınavı, 8 Ocak 2027."); der("ödevlerim neler", "Matematik ödevi, pazartesi günü"); der("hangi sınavlarım var", "fizik")
+        der("Matematik sınavına kaç gün var?", "12 gün var"); der("fizik sınavına kaç gün kaldı", "15 gün var"); der("bu hafta sınavım var mı", "Bildiğim böyle bir sınav yok"); der("ödevim var mı", "Matematik ödevi"); der("kimya sınavım ne zaman", "böyle bir sınav yok")
+        assertNull(eller.yap("KPSS sınavı ne zaman")); der("yılbaşına kaç gün var", "8 gün")
+        der("Matematik ödevimi bitirdim", "Sildim: matematik ödevi"); assertEquals(2, h.l.size)
+        der("Matematik sınavımı sil", "Sildim: matematik sınavı"); assertEquals(listOf("2027-01-08 fizik sınavı"), takvim.l); assertEquals("yarın fizik sınavın var", h.l.single().metin)
+        saat = LocalDateTime.of(2027, 1, 9, 9, 0); der("sınavlarım", "Bildiğim bir sınav yok")
+    }
+
+    @Test fun baska_isler_bozulmaz() {
+        eller.yap("Not al: cuma matematik sınavım var"); assertEquals(1, notlar.l.size); assertTrue(takvim.l.isEmpty())
+        eller.yap("Yarın dokuzda matematik sınavımı hatırlat"); assertEquals("matematik sınavımı", h.l.single().metin); assertTrue(takvim.l.isEmpty())
+        assertNull(eller.yap("fizik ödevime yardım et")); assertNull(eller.yap("Sınav kaygısı nasıl geçer")); der("final maçı ne zaman", "İnterneti"); assertNull(eller.yap("bana bir proje fikri ver"))
+    }
+
+    @Test fun uzak_tarihler() {
+        val b = saat.toLocalDate()
+        fun g(s: String) = Zaman.gunBul(Sayilar.rakamla(sade(s)), b).toString()
+        assertEquals("2027-02-24", g("iki ay sonra")); assertEquals("2027-12-24", g("1 yıl sonra")); assertEquals("2028-02-29", g("29 şubatta")); assertEquals("2027-01-15", g("15 ocağa")); assertEquals("2027-12-03", g("3 aralığa")); assertEquals("null", g("31 nisan"))
+    }
+}

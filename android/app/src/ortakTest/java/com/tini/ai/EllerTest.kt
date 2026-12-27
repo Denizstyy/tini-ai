@@ -54,7 +54,7 @@ class EllerTest {
     private var ayar = Ayar()
     private var saat = LocalDateTime.of(2026, 12, 24, 15, 5) // Perşembe
     private val yok = "http://127.0.0.1:1"
-    private val eller = Eller(t, Internet(yok, yok, yok, yok, yok), n, hafiza, h, { ayar }, { f -> ayar = f(ayar) }, { "Son sözüm." }, Eglence(Random(1)), liste = liste) { saat }
+    private val eller = Eller(t, Internet(yok, yok, yok, yok, yok), n, hafiza, h, { ayar }, { f -> ayar = f(ayar) }, { "Son sözüm." }, Eglence(Random(1)), liste = liste, okul = Okul(BellekNot(), BellekNot(), h) { saat }) { saat }
 
     /** Hatırlatıcı kurar mı: zamanı ve sözü. */
     private fun kurar(soz: String, zaman: String, metin: String) {

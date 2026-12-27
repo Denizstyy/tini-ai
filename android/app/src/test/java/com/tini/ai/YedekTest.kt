@@ -23,12 +23,13 @@ class YedekTest : EkranDenemesi() {
         app.ayarlar.degistir { it.copy(isim = "Deniz", sehir = "Bandırma", ses = 6, kurulduMu = true) }
         app.notlar.yaz(listOf("süt alınacak")); app.hafiza.yaz(listOf("kahveyi şekersiz severim")); app.liste.yaz(listOf("ekmek"))
         app.hatirlaticilar.ekle(z.plusDays(1), "ilacımı"); app.hatirlaticilar.ekle(z.plusDays(2), "çöpü", listOf(DayOfWeek.THURSDAY))
+        app.dersler.yaz(listOf("1 matematik", "1 fizik")); app.takvim.yaz(listOf("2030-01-04 tarih sınavı"))
         app.sohbet.geriYukle(listOf(Mesaj(true, "Bu ne?", resim = "1-a.jpg"), Mesaj(false, "Kedi.")))
     }
 
     private fun bosalt() {
         app.ayarlar.degistir { Ayar(kurulduMu = true) }
-        for (n in listOf(app.notlar, app.hafiza, app.liste)) n.yaz(emptyList())
+        for (n in listOf(app.notlar, app.hafiza, app.liste, app.dersler, app.takvim)) n.yaz(emptyList())
         app.hatirlaticilar.hepsi().forEach { app.hatirlaticilar.sil(it.no) }
         app.sohbet.yeniSohbet()
     }
@@ -41,16 +42,26 @@ class YedekTest : EkranDenemesi() {
         assertTrue("resmin adı girmez", "1-a.jpg" !in f.readText())
         bosalt()
         val c = app.yedekYukle(yer)
-        assertTrue(c, listOf("1 not", "1 bilgi", "1 liste", "2 hatırlatıcı", "sohbetin").all { it in c })
+        assertTrue(c, listOf("1 not", "1 bilgi", "1 liste", "2 hatırlatıcı", "2 ders", "1 sınav", "sohbetin").all { it in c })
         val a = app.ayarlar.simdi
         assertEquals(listOf("Deniz", "Bandırma", 6, true), listOf(a.isim, a.sehir, a.ses, a.kurulduMu))
         assertEquals(listOf("süt alınacak") to listOf("ekmek"), app.notlar.oku() to app.liste.oku())
+        assertEquals(listOf("1 matematik", "1 fizik") to listOf("2030-01-04 tarih sınavı"), app.dersler.oku() to app.takvim.oku())
         assertEquals(listOf("${z.plusDays(1)} ilacımı []", "${z.plusDays(2)} çöpü [THURSDAY]"), app.hatirlaticilar.hepsi().map { "${it.zaman} ${it.metin} ${it.tekrar}" })
         assertEquals(listOf(Mesaj(true, "Bu ne?"), Mesaj(false, "Kedi.")), app.sohbet.mesajlar.value)
         // İkinci kez yüklemek çoğaltmaz, açık sohbete dokunmaz.
         val iki = app.yedekYukle(yer)
         assertTrue(iki, "eklenecek başka bir şey yoktu" in iki && "Açık bir sohbetin" in iki)
         assertEquals(2, app.hatirlaticilar.hepsi().size); assertEquals(1, app.notlar.oku().size)
+    }
+
+    @Test fun bozuk_hatirlatici_otekileri_goturmez() {
+        val f = File(app.cacheDir, "h.json")
+        f.writeText("""[{"no":1,"zaman":"olmaz","metin":"a"},{"no":2,"zaman":"2030-01-02T09:00","metin":"ilacımı"}]""")
+        assertEquals(listOf("ilacımı"), HatirlaticiDeposu(app, f).hepsi().map { it.metin })
+        f.writeText("[{\"no\":1,")
+        assertEquals(0, HatirlaticiDeposu(app, f).hepsi().size)
+        assertTrue("okunamayan dosya kenara konur", File(f.path + ".bozuk").isFile)
     }
 
     @Test fun baska_dosya_yedek_sanilmaz() {

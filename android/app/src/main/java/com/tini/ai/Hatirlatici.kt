@@ -38,12 +38,14 @@ class HatirlaticiDeposu(private val c: Context, private val f: File = File(c.fil
     private val _liste = MutableStateFlow(oku())
     val liste: StateFlow<List<Hatirlatma>> = _liste
 
-    private fun oku(): List<Hatirlatma> = try {
-        Json.parseToJsonElement(f.readText()).jsonArray.map { it.jsonObject }.map {
-            Hatirlatma(it["no"]!!.jsonPrimitive.int, LocalDateTime.parse(it["zaman"]!!.jsonPrimitive.content), it["metin"]!!.jsonPrimitive.content, gunler(it["gunler"]?.jsonPrimitive?.contentOrNull))
+    /** Bozuk bir kayıt ötekileri götürmez. */
+    private fun oku(): List<Hatirlatma> = okuDosya(f) { Json.parseToJsonElement(it).jsonArray }.orEmpty().mapNotNull {
+        try {
+            val o = it.jsonObject
+            Hatirlatma(o["no"]!!.jsonPrimitive.int, LocalDateTime.parse(o["zaman"]!!.jsonPrimitive.content), o["metin"]!!.jsonPrimitive.content, gunler(o["gunler"]?.jsonPrimitive?.contentOrNull))
+        } catch (e: Exception) {
+            null
         }
-    } catch (e: Exception) {
-        emptyList()
     }
 
     private fun yaz(l: List<Hatirlatma>) {
