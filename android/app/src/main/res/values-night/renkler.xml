@@ -4,4 +4,7 @@
     <style name="Tini" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/zemin</item>
     </style>
+    <color name="pencere_zemin">#38234F</color>
+    <color name="pencere_yazi">#FDEEDA</color>
+    <color name="pencere_dugme">#FFB35C</color>
 </resources>

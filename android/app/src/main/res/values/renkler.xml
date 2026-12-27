@@ -2,6 +2,12 @@
 <resources>
     <color name="simge_zemin">#FFB35C</color>
     <color name="zemin">#FBE3C4</color>
+    <color name="pencere_zemin">#FFF8EC</color>
+    <color name="pencere_yazi">#2C1748</color>
+    <color name="pencere_dugme">#6B3FA6</color>
+    <string name="bugun">Bugün ne var</string>
+    <string name="bugun_aciklama">Dersler, sınavlar, randevular ve hatırlatıcılar</string>
+    <string name="bos_gun">Bana söylediğin bir şey yok. \"Cuma matematik sınavım var\" diyebilirsin.</string>
     <string name="ad">Tini AI</string>
     <string name="konus">Tini ile konuş</string>
     <string name="sor">Tini\'ye sor</string>

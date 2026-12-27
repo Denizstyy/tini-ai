@@ -599,6 +599,15 @@ fun AyarEkrani(izinler: Izinler, geri: () -> Unit) {
                 for (b in Boy.entries) FilterChip(ayar.boy == b, { app.ayarlar.degistir { it.copy(boy = b) } }, { Text(b.ad, fontSize = 15.sp) })
             }
 
+            var pencere by remember { mutableStateOf("Dersler, sınavlar, randevular ve hatırlatıcılar ana ekranında dursun.") }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Bugün ne var", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                    Text(pencere, fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton({ if (!BugunPenceresi.ekle(c)) pencere = "Ana ekranda boş bir yere basılı tut, \"Widget'lar\"dan Tini AI'yı seç." }) { Text("Ekle") }
+            }
+
             Baslik("Sesi")
             Text(if (durum.hal == Hal.UYAN) durum.balon.ifEmpty { "Hazırlanıyor…" } else "Birine dokun, o sesle konuşayım.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             for (g in SESLER.chunked(5)) {

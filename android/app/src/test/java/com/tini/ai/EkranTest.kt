@@ -102,6 +102,25 @@ class EkranTest : EkranDenemesi() {
         d.sil(h.no); assertEquals(0, saatler.scheduledAlarms.size)
     }
 
+    @Test @Config(sdk = [26, 35], qualifiers = "w411dp-h891dp-420dpi") fun gunun_ozeti_bildirilir_ana_ekranda_durur() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val y = shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        fun cal() { app.hatirlaticilar.ekle(java.time.LocalDateTime.now().minusSeconds(1), Okul.OZET, java.time.DayOfWeek.entries); HatirlaticiAlici().onReceive(app, Intent(HatirlaticiAlici.CAL)); bekle(10) }
+        cal(); assertEquals("Boş günde susar.", 0, y.allNotifications.size)
+        val w = shadowOf(android.appwidget.AppWidgetManager.getInstance(app))
+        val no = w.createWidget(BugunPenceresi::class.java, R.layout.bugun)
+        fun yazi() = w.getViewFor(no).findViewById<android.widget.TextView>(R.id.isler).text.toString()
+        assertTrue(yazi(), "Bana söylediğin bir şey yok" in yazi())
+        val gun = app.okul.ozet().first
+        app.dersler.yaz(java.time.DayOfWeek.entries.flatMap { listOf("${it.value} matematik", "${it.value} fizik") }); app.takvim.yaz(listOf("$gun tarih sınavı")); bekle(10)
+        assertTrue(yazi(), yazi().startsWith("2 ders: matematik, fizik\nTarih sınavı"))
+        cek(w.getViewFor(no), "11-pencere", 700, 400)
+        cal()
+        val b = y.allNotifications.single()
+        assertTrue(b.extras.getString("android.title")!!, b.extras.getString("android.title") in setOf("Bugün", "Yarın"))
+        assertTrue("2 ders: matematik, fizik" in b.extras.getString("android.text")!!)
+    }
+
     @Test @Config(sdk = [35]) fun yeni_hatirlatici_eski_bildirimin_yerine_gecmez() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         for (m in listOf("ilacımı", "çayı")) {

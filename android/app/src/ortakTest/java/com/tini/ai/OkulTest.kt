@@ -101,4 +101,29 @@ class OkulTest {
         der("bu hafta ne var", "tarih sınavı, yarın"); der("yarınki programım", "matematik"); der("bugün işim var mı", "Bugün için")
         eller.yap("toplantımı sil"); assertTrue(h.l.none { "toplantı" in it.metin })
     }
+
+    @Test fun gunun_ozetini_her_gun_soyler() {
+        for (x in listOf("her sabah yedi buçukta günün özetini söyle", "her gün 7.30'da bugün ne var söyle", "her sabah bana programımı oku", "her sabah günün özetini hatırlat")) {
+            der(x, "her gün saat 7.30"); assertEquals("2026-12-25T07:30 günün özeti", h.l.single().let { "${it.zaman} ${it.metin}" })
+        }
+        der("hafta içi her sabah 7'de günün özetini söyle", "saat 7"); assertEquals(5, h.l.single().tekrar.size)
+        eller.yap("cuma derslerim: matematik, fizik"); eller.yap("cuma tarih sınavım var")
+        assertNull(okul.ozetYaz()); saat = saat.withHour(18); assertEquals("Yarın: 2 ders: matematik, fizik; tarih sınavı.", okul.ozetYaz())
+        saat = saat.plusDays(1).withHour(7); assertEquals("Bugün: 2 ders: matematik, fizik; tarih sınavı.", okul.ozetYaz())
+        der("günün özeti", "matematik, fizik"); der("bugün ne var", "Bugün: 2 ders")
+        der("her akşam 9'da günün özetini söyle", "yarının özetini"); assertEquals(21, h.l.single { it.metin == Okul.OZET }.zaman.hour)
+        der("günün özetini kapat", "artık özet göndermem"); assertTrue(h.l.none { it.metin == Okul.OZET })
+        assertNull(eller.yap("bu yazının özetini söyle"))
+    }
+
+    @Test fun okul_var_mi_takvime_ekle() {
+        der("yarın okul var mı", "Yarın resmî tatil değil"); eller.yap("Cuma derslerim: matematik, fizik")
+        der("yarın okul var mı", "2 dersin var"); der("yarın tatil mi", "Hayır. Yarın 2 dersin"); der("cumartesi okul var mı", "okul yok"); der("1 ocakta okul var mı", "Yılbaşı"); der("şimdiki dersim ne", "Bugün dersin yok")
+        assertEquals(null, okul.gunYaz(java.time.LocalDate.of(2026, 12, 26))); assertEquals("1 Ocak 2027: resmî tatil: Yılbaşı.", okul.gunYaz(java.time.LocalDate.of(2027, 1, 1)))
+        assertEquals("yarıyıl tatili", OkulTatili.meb(java.time.LocalDate.of(2027, 2, 5))); assertNull(OkulTatili.meb(java.time.LocalDate.of(2027, 2, 8))); assertEquals("Kurban Bayramı", OkulTatili.resmi(java.time.LocalDate.of(2027, 5, 17)))
+        is_("takvime ekle yarın dişçi", "2026-12-25 dişçi"); is_("Takvime ekle: cuma saat 5 maç", "2026-12-25T17:00 maç"); is_("cumartesi saat 4'te halı saha takvime ekle", "2026-12-26T16:00 halı saha")
+        assertEquals("2026-12-26T15:00 bir saat sonra halı saha var", h.l.single().let { "${it.zaman} ${it.metin}" })
+        der("hafta sonu ne var", "halı saha"); der("takvimden halı sahayı sil", "Sildim: halı saha"); assertTrue(h.l.isEmpty()); der("takvime ekle halı saha", "Hangi gün"); der("takvimden dişçiyi sil", "bulamadım")
+        eller.yap("yarın tarih sınavım var"); der("iyi geceler", "İyi geceler! Yarın: 2 ders", "tarih sınavı"); der("gelecek hafta ne var", "Gelecek hafta için")
+    }
 }
