@@ -97,6 +97,8 @@ class Eller(
         override fun oku() = l
         override fun yaz(notlar: List<String>) { l = notlar }
     },
+    /** Ders programı, sınavlar, ödevler. */
+    private val okul: Okul? = null,
     private val simdi: () -> LocalDateTime = LocalDateTime::now,
 ) {
     /** Tini bir şey sordu; sıradaki söz onun cevabı olabilir. */
@@ -231,7 +233,7 @@ class Eller(
     }
 
     private fun tek(soz: String, t: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? =
-        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: saatTarih(t, resme) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t) ?: hatirla(soz, t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
+        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: saatTarih(t, resme) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t) ?: hatirla(soz, t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
             ?: durum(t) ?: birim(t) ?: havaSor(soz, t, anlat) ?: doviz(t, anlat) ?: hesap(t) ?: harita(soz, t) ?: youtube(soz, t) ?: arama(soz, t, anlat)
             ?: numara(t) ?: mesaj(soz) ?: kisiAra(soz, t) ?: telefonAyari(t) ?: ac(soz, t) ?: kapat(soz, t) ?: if (resme) null else guncel(soz, t, anlat) ?: bilgi(soz, t, anlat)
 
@@ -283,6 +285,12 @@ class Eller(
         }
     }
 
+    private fun okulIsi(soz: String, t: String): ElSonucu? {
+        val o = okul ?: return null
+        o.silinecek(t)?.let { l -> return birini(l, "", "iş", o::isYaz) { x -> x.forEach(o::sil) } }
+        return o.yap(soz, t)?.let(::cevap)
+    }
+
     // --- resim ---
     private fun cizim(soz: String, t: String): ElSonucu? {
         val eski = sonCizim()
@@ -326,7 +334,7 @@ class Eller(
     /** "Yılbaşına kaç gün var", "15 ocağa kaç gün kaldı". Bayram gibi her yıl değişen günleri bilmez. */
     private fun gunSay(t: String): ElSonucu? {
         val m = Regex("(.+?) (?:kac gun (?:var|kaldi|sonra)|(?:daha )?kac gun)").matchEntire(t) ?: Regex("kac gun (?:var|kaldi) (.+)").matchEntire(t) ?: return null
-        val ne = m.groupValues[1].replace(Regex("\\bocaga\\b"), "ocak").replace(Regex("\\baraliga\\b"), "aralik")
+        val ne = m.groupValues[1]
         val bugun = simdi().toLocalDate()
         fun yilda(ay: Int, gun: Int) = LocalDate.of(bugun.year, ay, gun).let { if (it < bugun) it.plusYears(1) else it }
         val g = when {
@@ -471,7 +479,7 @@ class Eller(
         if (Regex("(sen )?(neler|ne|baska ne|baska neler|hangi isleri) (yapabil\\w*|yapiyorsun|yaparsin|biliyorsun|becerebil\\w*)( misin)?|yardim( et)?|komutlar(in)?( neler)?|(bana )?(ne|nasil|neler) yardim\\w* (ede\\w*|olabil\\w*)|ne ise yararsin|seni nasil kullan\\w*").matches(t)) {
             cevap(
                 "Uygulama, site ve YouTube açarım. Alarm, sayaç ve hatırlatıcı kurarım. Havaya, dövize bakar, internette ararım. Müziği, sesi ve feneri yönetirim. Resim çizer, gösterdiğin resme bakarım. " +
-                    "Not alır, alışveriş listeni tutar, hesap yapar, mesajını hazırlarım. Fıkra, bilmece de bilirim. Mesela \"Her gün dokuzda ilacımı hatırlat\" de.",
+                    "Not alır, alışveriş listeni tutar, hesap yapar, mesajını hazırlarım. Ders programını, sınavlarını ve ödevlerini aklımda tutarım. Fıkra, bilmece de bilirim. Mesela \"Her gün dokuzda ilacımı hatırlat\" de.",
             )
         } else {
             null
@@ -920,7 +928,7 @@ class Eller(
                 "\\b(son dakika|haberler\\w*( ne|de ne)?|gundem\\w*) |\\bmac\\w* (kac kac|sonucu|ne zaman|skoru|kim kazandi)|\\bkim kazandi|\\bpuan durumu|" +
                 "\\b(vizyonda|deprem (oldu|mu oldu)|fiyati ne|fiyati kac|kac lira) ",
         )
-        private const val BILDIRIM_YOK = " Ama bildirim iznim yok, duymayabilirsin; Ayarlar'dan izin ver."
+        internal const val BILDIRIM_YOK = " Ama bildirim iznim yok, duymayabilirsin; Ayarlar'dan izin ver."
         private val PARA = mapOf("dolar" to "USD", "euro" to "EUR", "sterlin" to "GBP")
         /** Yarım kalan bir sorunun cevabı değil, yeni bir iş gibi duran sözler. */
         private val KOMUT = Regex("\\b(ac|acar|kapat\\w*|kur|kurar|cal|ara|arar|hatirlat\\w*|kac|ne|nasil\\w*|nedir|kimdir|neden|mi|misin|musun)\\b")

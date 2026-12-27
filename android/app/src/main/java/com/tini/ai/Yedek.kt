@@ -23,7 +23,7 @@ class YedekHatasi(metin: String) : Exception(metin)
  */
 class Yedek(
     private val ayarlar: AyarDeposu, private val notlar: Notlar, private val hafiza: Notlar, private val liste: Notlar,
-    private val hatirlaticilar: Hatirlaticilar, private val sohbet: Sohbet,
+    private val hatirlaticilar: Hatirlaticilar, private val sohbet: Sohbet, private val dersler: Notlar, private val takvim: Notlar,
 ) {
     fun al(): String {
         val a = ayarlar.simdi
@@ -34,6 +34,7 @@ class Yedek(
                 put("dolas", a.dolas); put("sesliOku", a.sesliOku); put("internet", a.internet)
             })
             put("notlar", dizi(notlar.oku())); put("hafiza", dizi(hafiza.oku())); put("liste", dizi(liste.oku()))
+            put("dersler", dizi(dersler.oku())); put("takvim", dizi(takvim.oku()))
             put("hatirlaticilar", JsonArray(hatirlaticilar.hepsi().map { h -> buildJsonObject { put("zaman", h.zaman.toString()); put("metin", h.metin); put("gunler", gunYazisi(h.tekrar)) } }))
             put("sohbet", JsonArray(sohbet.mesajlar.value.filterNot { it.hata }.map { m -> buildJsonObject { put("ben", m.ben); put("metin", m.metin) } }))
         }.toString()
@@ -64,11 +65,14 @@ class Yedek(
         val gelenNot = ekle(notlar, o.sozler("notlar"), 1_000)
         val gelenBilgi = ekle(hafiza, o.sozler("hafiza").map { it.take(160) }, Eller.EN_COK_HAFIZA)
         val gelenListe = ekle(liste, o.sozler("liste").map { it.take(80) }, 100)
+        val gelenDers = ekle(dersler, o.sozler("dersler").filter { Regex("[1-7] .{1,40}").matches(it) }, 200)
+        val gelenIs = ekle(takvim, o.sozler("takvim").filter { Regex("\\d{4}-\\d{2}-\\d{2} .{1,100}").matches(it) }, 200)
         val yeni = hatirlatmalar.filter { (z, m, g) -> hatirlaticilar.hepsi().none { it.zaman == z && it.metin == m && it.tekrar == g } }.take(200)
         for ((z, m, g) in yeni) hatirlaticilar.ekle(z, m, g)
         val sohbetGeldi = mesajlar.isNotEmpty() && sohbet.geriYukle(mesajlar)
         val gelen = listOfNotNull(
             "$gelenNot not".takeIf { gelenNot > 0 }, "$gelenBilgi bilgi".takeIf { gelenBilgi > 0 }, "$gelenListe liste maddesi".takeIf { gelenListe > 0 },
+            "$gelenDers ders".takeIf { gelenDers > 0 }, "$gelenIs sınav ya da ödev".takeIf { gelenIs > 0 },
             "${yeni.size} hatırlatıcı".takeIf { yeni.isNotEmpty() }, "sohbetin".takeIf { sohbetGeldi },
         )
         val sonuc = if (gelen.isEmpty()) "Ayarların geri geldi, eklenecek başka bir şey yoktu." else "Geri geldi: ${gelen.joinToString()}. Ayarların da yüklendi."

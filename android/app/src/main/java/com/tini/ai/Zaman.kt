@@ -9,7 +9,7 @@ import java.time.temporal.TemporalAdjusters
 
 /** Söylenen zamanı anlar: "yarın dokuzda", "akşam sekiz buçukta", "cuma günü", "15 ocakta". Girdi [sade] ve [Sayilar.rakamla]'dan geçmiştir. */
 object Zaman {
-    private val GUNLER = mapOf(
+    internal val GUNLER = mapOf(
         "pazartesi" to DayOfWeek.MONDAY, "sali" to DayOfWeek.TUESDAY, "carsamba" to DayOfWeek.WEDNESDAY, "persembe" to DayOfWeek.THURSDAY,
         "cuma" to DayOfWeek.FRIDAY, "cumartesi" to DayOfWeek.SATURDAY, "pazar" to DayOfWeek.SUNDAY,
     )
@@ -73,11 +73,17 @@ object Zaman {
         if (Regex("\\b(obur gun|yarindan sonra\\w*|ertesi gun)\\b").containsMatchIn(t)) return bugun.plusDays(2)
         if (Regex("\\byarin\\w*\\b").containsMatchIn(t)) return bugun.plusDays(1)
         Regex("\\b(\\d{1,3}) gun sonra").find(t)?.let { return bugun.plusDays(it.groupValues[1].toLong()) }
-        Regex("\\b(\\d{1,2}) hafta sonra").find(t)?.let { return bugun.plusWeeks(it.groupValues[1].toLong()) }
-        Regex("\\b(\\d{1,2}) (${AYLAR.joinToString("|")})\\w*").find(t)?.let { m ->
+        Regex("\\b(\\d{1,2}) (hafta|ay|yil) sonra").find(t)?.let { m ->
+            val n = m.groupValues[1].toLong()
+            return when (m.groupValues[2]) { "hafta" -> bugun.plusWeeks(n); "ay" -> bugun.plusMonths(n); else -> bugun.plusYears(n) }
+        }
+        // "15 ocağa", "3 aralığa": sondaki k yumuşar.
+        Regex("\\b(\\d{1,2}) (${AYLAR.joinToString("|")})\\w*").find(t.replace("ocag", "ocak").replace("aralig", "aralik"))?.let { m ->
             val ay = AYLAR.indexOf(m.groupValues[2]) + 1
             return try {
-                LocalDate.of(bugun.year, ay, m.groupValues[1].toInt()).let { if (it < bugun) it.plusYears(1) else it }
+                val gun = m.groupValues[1].toInt()
+                if (ay == 2 && gun == 29) (bugun.year..bugun.year + 8).filter { java.time.Year.isLeap(it.toLong()) }.map { LocalDate.of(it, 2, 29) }.first { it >= bugun }
+                else LocalDate.of(bugun.year, ay, gun).let { if (it < bugun) it.plusYears(1) else it }
             } catch (e: java.time.DateTimeException) {
                 null
             }
@@ -139,9 +145,9 @@ object Zaman {
     private val ZAMAN_SOZU = Regex(
         "yarin\\w*|bugun|bu|hergun|sonlari|aksam\\w*|sabah\\w*|gece|ogle|ogleden|oglen|ogleyin|sonra|saat|saatte|obur|ertesi|gun|gunu|haftaya|hafta|sonu|gelecek|onumuzdeki|" +
             "bucuk\\w*|bucug\\w*|dakika\\w*|dk|saniye\\w*|yarim|ceyrek|kala|bana|beni|tini|lutfen|hatirlat\\w*|hatirlatici\\w*|kur|kurar|misin|($GUN_SOZU)$GUN_EKI|" +
-            "(${AYLAR.joinToString("|")})(ta|te|da|de|in|a|e)?|de|da|te|ta|diye|icin",
+            "(${AYLAR.joinToString("|")})(ta|te|da|de|in|a|e|i|u)?|ocaga|araliga|ay|yil|de|da|te|ta|diye|icin",
     )
-    private val BAGLAYAN = setOf("bucuk", "gece", "kala", "dakika", "saat", "saniye", "dk", "da", "de", "ta", "te", "gun", "hafta", "ceyrek") + AYLAR
+    private val BAGLAYAN = setOf("bucuk", "gece", "kala", "dakika", "saat", "saniye", "dk", "da", "de", "ta", "te", "gun", "hafta", "ceyrek", "ocaga", "araliga") + AYLAR
 
     /** "Yarın 9'da ilacımı hatırlat" -> "ilacımı": sözden zamanı ve "hatırlat"ı atar. */
     fun geriye(soz: String): String {
