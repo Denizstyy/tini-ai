@@ -60,7 +60,8 @@ class EllerTest {
     private var saat = LocalDateTime.of(2026, 12, 24, 15, 5) // Perşembe
     private val yok = "http://127.0.0.1:1"
     private val gunluk = BellekNot()
-    private val eller = Eller(t, Internet(yok, yok, yok, yok, yok), n, hafiza, h, { ayar }, { f -> ayar = f(ayar) }, { "Son sözüm." }, Eglence(Random(1)), liste = liste, okul = Okul(BellekNot(), BellekNot(), h) { saat }, karne = Karne(BellekNot()) { saat }, gunluk = Gunluk(gunluk) { saat }) { saat }
+    private val kartlar = BellekNot()
+    private val eller = Eller(t, Internet(yok, yok, yok, yok, yok), n, hafiza, h, { ayar }, { f -> ayar = f(ayar) }, { "Son sözüm." }, Eglence(Random(1)), liste = liste, okul = Okul(BellekNot(), BellekNot(), h) { saat }, karne = Karne(BellekNot()) { saat }, gunluk = Gunluk(gunluk) { saat }, kartlar = kartlar) { saat }
 
     /** Hatırlatıcı kurar mı: zamanı ve sözü. */
     private fun kurar(soz: String, zaman: String, metin: String) {
@@ -422,5 +423,20 @@ class EllerTest {
         der("sin 30", "1/2"); der("tan 90", "tanımsız"); der("log 100", "= 2"); der("10 un 3 lü kombinasyonu", "120"); der("5 in 2 li permütasyonu", "20"); der("sayıları sırala 5 2 9 1", "1, 2, 5, 9"); der("en büyük hangisi 5 12 7", "12")
         der("50 km/saat hızla 200 km kaç saatte gidilir", "4 saatte"); der("bir araba 3 saatte 240 km gidiyor hızı kaç", "80 kilometre"); der("saatte 80 km hızla 3 saatte kaç km gidilir", "240 kilometre"); der("3 bölü 4", "0,75")
         der("sesli cevap verme", "yazıyla"); assertEquals(false, ayar.sesliOku); der("cevapları sesli oku", "sesimle"); assertEquals(true, ayar.sesliOku); olur("okul günleri 7de alarm kur", "alarm:7:0:12345")
+    }
+
+    @Test fun komuta_benzeyen_sohbet_zihne_kalir() {
+        for (x in listOf("en sevdiğim öğretmen bana kızdı", "en sevdiğim arkadaşım taşındı", "en sevdiğim ders hangisi olmalı", "bir haftada 200 lira biriktirirsem ayda kaç lira olur", "sınavdan 45 aldım çok üzgünüm", "fizikten 3 soru sorar mısın", "annem bana 50 lira verdi ne yapsam", "tamam da bunu nasıl yapacağım",
+            "peki neden gökyüzü mavi", "1/2 pizza yedim", "teneffüste top oynadık", "ilk dersim çok sıkıcıydı", "sıfat tamlaması ile isim tamlaması farkı ne", "günde kaç bardak su içmeliyim", "yalnız hissediyorum", "zıplamak kalori yakar mı", "küçük prens ne anlatıyor", "bin yıl önce ne vardı")) assertNull(x, eller.yap(x))
+        der("alfabede kaç harf var", "29"); der("sesli harfler neler", "ı, i"); der("mavi ile sarı karışınca ne olur", "yeşil"); olur("bandırmadan izmire kaç km", "adres:https://www.google.com/maps/dir/?api=1&origin=Band%C4%B1rma&destination=%C4%B0zmir")
+    }
+
+    @Test fun ezber_kartlari() {
+        der("kartlarımdan sor", "Hiç kartın yok"); der("Kart ekle: Malazgirt = 1071", "Malazgirt = 1071"); assertEquals(listOf("Malazgirt = 1071"), kartlar.l)
+        der("kartlarımdan sor", "Malazgirt?"); der("1453", "Cevabı: 1071. Malazgirt?"); der("1071", "0 tanesini ilk seferde")
+        der("kartlarla çalışalım", "Malazgirt?"); der("1071", "1 tanesini ilk seferde")
+        der("kart ekle", "sorusu ne"); der("Fotosentez nedir", "Cevabı ne"); der("Bitkinin ışıkla besin yapması", "2 kartın var"); der("kartlarım", "Fotosentez nedir = Bitkinin")
+        der("malazgirt kartını sil", "sildim"); assertEquals(1, kartlar.l.size); der("kart ekle osmanlının kuruluşu", "cevabı ne olsun"); der("1299", "osmanlının kuruluşu = 1299"); der("kartlarımı sil", "2 kartı")
+        for (x in listOf("kredi kartı nedir", "kartal nasıl avlanır", "kart oyunu öner")) assertNull(x, eller.yap(x))
     }
 }

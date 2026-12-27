@@ -54,6 +54,11 @@ internal object Bilgiler {
         Olay("(?:dunyanin )?en buyuk okyanus(?:u)?(?: .*)?", "En büyük okyanus Büyük Okyanus, yani Pasifik."), Olay("turkiyenin en (?:uzun nehri|buyuk golu)(?: .*)?", "En uzun nehrimiz Kızılırmak, en büyük gölümüz Van Gölü."),
         Olay("(?:dunyada )?kac kita\\w*(?: var)?|kitalar(?: (?:neler|say\\w*|hangileri))+", "Yedi kıta sayılır: Asya, Afrika, Kuzey Amerika, Güney Amerika, Antarktika, Avrupa, Avustralya."),
         Olay("turkiyenin nufusu(?: (?:kac|ne kadar|nedir))?(?: milyon)?", "Yaklaşık 86 milyon (TÜİK, 2025 sonu)."), Olay("dunyanin cevresi(?: (?:kac|ne kadar))?(?: (?:km|kilometre))?", "Dünya'nın çevresi ekvatorda yaklaşık 40 bin kilometre."),
+        Olay("(?:turk |turkce )?alfabe(?:de|sinde|mizde)? (?:de )?kac harf(?: var)?|turkcede kac harf var", "Türk alfabesinde 29 harf var: 8 ünlü, 21 ünsüz."),
+        Olay("(?:sesli|unlu) harfler(?: (?:neler|hangileri|say|nedir))?|kac (?:sesli|unlu) harf var", "Sekiz ünlü var: a, e, ı, i, o, ö, u, ü. Kalınlar a, ı, o, u; inceler e, i, ö, ü."),
+        Olay("(?:sessiz|unsuz) harfler(?: (?:neler|hangileri|say|nedir))?|kac (?:sessiz|unsuz) harf var", "Yirmi bir ünsüz var: b, c, ç, d, f, g, ğ, h, j, k, l, m, n, p, r, s, ş, t, v, y, z."),
+        Olay("(?:bir )?yuzyil kac yil(?:dir)?|(?:bir )?asir kac yil(?:dir)?", "Bir yüzyıl 100 yıl."), Olay("(?:gunes sisteminin |gunes sistemindeki )?en kucuk gezegen(?: .*)?", "En küçük gezegen Merkür."), Olay("(?:dunyanin )?en buyuk ulke(?:si)?(?: (?:hangisi|neresi|ne))?", "Yüzölçümü en büyük ülke Rusya."),
+        Olay("roma(?: imparatorlugu)? ne zaman yikildi", "Batı Roma 476'da, Doğu Roma (Bizans) 1453'te yıkıldı."),
         Olay("dunyanin en yuksek dagi(?: .*)?|everest\\w* (?:kac metre|yuksekligi).*", "Dünyanın en yüksek dağı Everest, 8849 metre."), Olay("(?:insan(?:da|in)? )?(?:vucud\\w* )?kac kemik\\w*(?: var.*)?|insan vucudunda kac kemik\\w*(?: var.*)?", "Yetişkin bir insanda 206 kemik var."),
         Olay("istiklal marsi\\w* kim (?:yazdi|yazmis\\w*)|istiklal marsi\\w* (?:yazari|sairi)(?: .*)?", "İstiklal Marşı'nı Mehmet Akif Ersoy yazdı, Osman Zeki Üngör besteledi."),
     )
@@ -65,6 +70,7 @@ internal object Bilgiler {
 
     fun bil(t: String): String? {
         plaka(t)?.let { return it }
+        boya(t)?.let { return it }
         element(t)?.let { return it }
         Regex("(.+?) (?:kimyasal )?formulu$NE").matchEntire(t)?.let { m -> (iyeliksiz(m.groupValues[1]) + m.groupValues[1].removeSuffix("yun")).firstNotNullOfOrNull { FORMUL[it] }?.let { return "Formülü $it." } }
         if (t.split(' ').size > 9) return null
@@ -163,6 +169,13 @@ internal object Bilgiler {
         if (Regex("mevsimler(?:in)? ingilizce(?:si|leri)?(?: (?:ne|neler|say|soyle))?").matches(t)) return "İlkbahar spring, yaz summer, sonbahar autumn, kış winter."
         if (Regex("renkler(?:in)? ingilizce(?:si|leri)?(?: (?:ne|neler|say|soyle))?").matches(t)) return "Kırmızı red, mavi blue, sarı yellow, yeşil green, turuncu orange, mor purple, pembe pink, siyah black, beyaz white, kahverengi brown, gri gray."
         return null
+    }
+
+    private val BOYA = mapOf(setOf("mavi", "sari") to "yeşil", setOf("kirmizi", "sari") to "turuncu", setOf("kirmizi", "mavi") to "mor", setOf("kirmizi", "beyaz") to "pembe", setOf("siyah", "beyaz") to "gri", setOf("mavi", "beyaz") to "açık mavi", setOf("kirmizi", "yesil") to "kahverengi", setOf("kirmizi", "siyah") to "bordo", setOf("mor", "sari") to "kahverengi", setOf("mavi", "turuncu") to "kahverengi")
+    /** "Mavi ile sarı karışınca ne olur". */
+    private fun boya(t: String): String? {
+        val m = Regex("(\\w+)(?: (?:ile|ve|la|yla|arti))? (\\w+)(?: rengi)? (?:kari\\w+|birles\\w+)(?: (?:ne|hangi renk)(?: renk)?(?: (?:olur|cikar))?)?").matchEntire(t) ?: return null
+        return BOYA[m.groupValues.drop(1).toSet()]?.let { "Boyada ${it} olur." }
     }
 
     fun plakaSorusu(sec: (Int) -> Int): Ogretmen.Soru = sec(81).let { i -> Ogretmen.Soru("%02d hangi ilin plakası?".format(i + 1), listOf(sade(ILLER[i])) + IL_ADI.filterValues { it == i + 1 }.keys, "%02d ${ILLER[i]}.".format(i + 1)) }

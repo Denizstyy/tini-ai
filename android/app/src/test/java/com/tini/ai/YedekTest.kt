@@ -56,6 +56,17 @@ class YedekTest : EkranDenemesi() {
         assertEquals(3, app.hatirlaticilar.hepsi().size); assertEquals(1, app.notlar.oku().size)
     }
 
+    @Test fun eski_sohbetler_ve_kartlar_yedege_girer() {
+        app.arsiv.hepsiniSil(); app.arsiv.koy(listOf(Mesaj(true, "Merhaba"), Mesaj(false, "Selam!")), 1_000L); app.kartlar.yaz(listOf("Malazgirt = 1071"))
+        val yer = Uri.fromFile(File(app.cacheDir, "arsiv.json").apply { createNewFile() }); app.yedekAl(yer)
+        app.arsiv.hepsiniSil(); app.kartlar.yaz(emptyList())
+        val c = app.yedekYukle(yer)
+        assertTrue(c, "1 eski sohbet" in c && "1 ezber kartı" in c)
+        assertEquals(listOf(Mesaj(true, "Merhaba"), Mesaj(false, "Selam!")), app.arsiv.oku(1_000L)); assertEquals(listOf("Malazgirt = 1071"), app.kartlar.oku())
+        assertTrue("çoğalmaz", "eski sohbet" !in app.yedekYukle(yer)); assertEquals(1, app.arsiv.liste.value.size)
+        app.arsiv.hepsiniSil()
+    }
+
     @Test fun bozuk_hatirlatici_otekileri_goturmez() {
         val f = File(app.cacheDir, "h.json")
         f.writeText("""[{"no":1,"zaman":"olmaz","metin":"a"},{"no":2,"zaman":"2030-01-02T09:00","metin":"ilacımı"}]""")
