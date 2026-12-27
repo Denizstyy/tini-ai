@@ -53,6 +53,7 @@ class TiniApp : Application() {
     lateinit var takvim: NotDosyasi private set
     lateinit var puanlar: NotDosyasi private set
     lateinit var gunlukler: NotDosyasi private set
+    lateinit var kartlar: NotDosyasi private set
     val karne get() = Karne(puanlar)
     val gunluk get() = Gunluk(gunlukler)
     lateinit var okul: Okul private set
@@ -101,7 +102,7 @@ class TiniApp : Application() {
         temizlik = kapsam.launch(Dispatchers.IO) { synchronized(resimKilidi) { resimler.temizle(sohbet.resimler + arsiv.resimler() + sohbet.resimler + setOfNotNull(taslak.value)) } }
     }
 
-    private val yedek get() = Yedek(ayarlar, notlar, hafiza, liste, hatirlaticilar, sohbet, dersler, takvim, puanlar, gunlukler)
+    private val yedek get() = Yedek(ayarlar, notlar, hafiza, liste, hatirlaticilar, sohbet, dersler, takvim, puanlar, gunlukler, kartlar, arsiv)
 
     /** Yedeği seçilen dosyaya yazar; olup biteni söyleyen cümleyi döner. */
     fun yedekAl(adres: Uri): String = try {
@@ -153,9 +154,10 @@ class TiniApp : Application() {
         takvim = NotDosyasi(File(filesDir, "takvim.json")) { BugunPenceresi.yenile(this) }
         puanlar = NotDosyasi(File(filesDir, "karne.json"))
         gunlukler = NotDosyasi(File(filesDir, "gunluk.json"))
+        kartlar = NotDosyasi(File(filesDir, "kartlar.json"))
         resimler = Resimler(this)
         okul = Okul(dersler, takvim, hatirlaticilar)
-        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz }, sonCizim = { sohbet.sonCizim }, liste = liste, okul = okul, karne = karne, gunluk = gunluk)
+        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz }, sonCizim = { sohbet.sonCizim }, liste = liste, okul = okul, karne = karne, gunluk = gunluk, kartlar = kartlar)
         val adres = { goz: Boolean, aktif: () -> Boolean ->
             val z = modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç.")
             motor.ensureRunning(z, if (goz) modeller.gozYolu() else null, isActive = aktif)

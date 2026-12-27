@@ -46,6 +46,18 @@ class SohbetArsivi(private val yer: File, private val enCok: Int = 30, private v
         yenile()
     }
 
+    /** Yedekten gelen sohbetler; burada olan ve yer kalmayan eklenmez. Kaç tane eklendiğini döner. */
+    @Synchronized
+    fun geriKoy(l: List<Pair<Long, List<Mesaj>>>): Int {
+        val var_ = nolar()
+        val yeni = l.filter { (no, m) -> no !in var_ && m.any { it.ben } }.distinctBy { it.first }.sortedByDescending { it.first }.take(maxOf(0, enCok - var_.size))
+        if (yeni.isEmpty()) return 0
+        yer.mkdirs()
+        for ((no, m) in yeni) SohbetDosyasi(dosya(no)).yaz(m)
+        yenile()
+        return yeni.size
+    }
+
     fun oku(no: Long): List<Mesaj> = SohbetDosyasi(dosya(no)).oku()
 
     /** Sohbet yeniden açıldı: kaydı buradan çıkar, resimleri onunla gider. */

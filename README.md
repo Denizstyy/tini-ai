@@ -95,7 +95,7 @@ Tini'nin telefonda tek başına çalışan hâli `android/` klasöründe. Bilgis
 - Resme bakar ve resim çizer; ayrıntısı aşağıda.
 - "Neler yapabilirsin?" diye sor, kendisi anlatır. "Gizlen", "dolaşma", "daha yavaş konuş" gibi sözlerle onu da yönetirsin.
 - Başka uygulamada seçtiğin ya da paylaştığın yazıyı Tini'ye gönderebilirsin; uzunsa "Özetle", "Türkçeye çevir" ve "Basitçe anlat" düğmeleri çıkar.
-- Ayarlar'daki "Yedek al" notlarını, listeni, hatırlatıcılarını, ayarlarını ve sohbetini seçtiğin dosyaya yazar; yeni telefonda "Yedekten geri yükle" dersin. Resimler dosyaya girmez, dosya şifresizdir. Tini hiçbir şeyi kendiliğinden buluta ya da yeni telefona kopyalatmaz.
+- Ayarlar'daki "Yedek al" notlarını, listeni, hatırlatıcılarını, sınav notlarını, ezber kartlarını, ayarlarını ve sohbetlerini seçtiğin dosyaya yazar; yeni telefonda "Yedekten geri yükle" dersin. Resimler dosyaya girmez, dosya şifresizdir. Tini hiçbir şeyi kendiliğinden buluta ya da yeni telefona kopyalatmaz.
 - Hızlı ayarlara "Tini ile konuş" kutusu eklenebilir; telefon ayarlarından dijital asistan olarak da seçilebilir.
 - Android 8 ve üstü, 64 bit ARM işlemci ister. Üç zihinden birini seçersin, ilk açılışta iner:
 

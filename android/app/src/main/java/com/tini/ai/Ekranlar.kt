@@ -177,7 +177,7 @@ private fun halYazisi(d: Durum): String = when (d.hal) {
 
 /** Boş ekranda dokununca denenen örnekler. Hepsi zihin uyanmadan çalışır; `ornekler_calisir` denemesi bunu sınar. */
 internal val YAPABILDIKLERIM = listOf(
-    "Okul" to listOf("Pazartesi derslerim: matematik, tarih, İngilizce", "Yarın matematik sınavım var", "Matematikten 85 aldım", "3x + 5 = 20 çöz", "Büyük kelimesinin zıt anlamlısı ne?", "Türkçe sorusu sor", "25 dakika ders çalışacağım"),
+    "Okul" to listOf("Pazartesi derslerim: matematik, tarih, İngilizce", "Yarın matematik sınavım var", "Matematikten 85 aldım", "Kart ekle: Malazgirt = 1071", "Kartlarımdan sor", "3x + 5 = 20 çöz", "Büyük kelimesinin zıt anlamlısı ne?", "Türkçe sorusu sor", "25 dakika ders çalışacağım"),
     "Günlük işler" to listOf("Yarın yedide uyandır", "Her gün dokuzda ilacımı hatırlat", "Listeye süt ve ekmek ekle", "Not al: kitabı geri ver", "Markete 50 lira harcadım", "Yarın ne var?", "Dolar kaç lira?"),
     "Oyun ve eğlence" to listOf("Oyun oynayalım", "Adam asmaca oynayalım", "Bilmece sor", "Bana soru sor", "İlginç bir bilgi söyle", "Zıpla"),
     "Telefon" to listOf("YouTube'da belgesel aç", "Sesi yüzde 30 yap", "Feneri aç", "Pilim kaç?", "En yakın eczane"),
@@ -742,10 +742,11 @@ private fun Aklimdakiler() {
     var program by remember { mutableStateOf(app.okul.program()) }
     var ders by remember { mutableStateOf(app.okul.saatYazisi()) }
     var puanlar by remember { mutableStateOf(app.karne.hepsi()) }
+    var kartlar by remember { mutableStateOf(app.kartlar.oku()) }
     var gunluk by remember { mutableStateOf(app.gunluk.ozetler()) }
     val bugun = java.time.LocalDate.now()
     Baslik("Aklımdakiler")
-    if (hatirlatmalar.isEmpty() && isler.isEmpty() && program.isEmpty() && ders == null && notlar.isEmpty() && hafiza.isEmpty() && alinacak.isEmpty() && puanlar.isEmpty() && gunluk.isEmpty()) {
+    if (hatirlatmalar.isEmpty() && isler.isEmpty() && program.isEmpty() && ders == null && notlar.isEmpty() && hafiza.isEmpty() && alinacak.isEmpty() && puanlar.isEmpty() && gunluk.isEmpty() && kartlar.isEmpty()) {
         Text(
             "Henüz bir şey yok. \"Yarın dokuzda ilacımı hatırlat\", \"Not al: süt alınacak\" \"Şunu unutma: kahveyi şekersiz severim\" ya da \"Cuma matematik sınavım var\" diyebilirsin.",
             lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -756,6 +757,7 @@ private fun Aklimdakiler() {
     ders?.let { AkilSatiri(it, "Ders saatleri") { app.okul.saatleriSil(); ders = null } }
     for ((g, l) in program) AkilSatiri(l.joinToString(), "${g.getDisplayName(java.time.format.TextStyle.FULL, TR)} dersleri") { app.okul.gunuSil(g); program = app.okul.program() }
     for (p in puanlar.takeLast(40)) AkilSatiri("${p.ders} ${p.puan}", "Sınav notu, ${Zaman.gunAdi(p.gun, bugun)}") { app.karne.sil(p); puanlar = app.karne.hepsi() }
+    for (k in kartlar) AkilSatiri(k, "Ezber kartı") { app.kartlar.yaz(kartlar - k); kartlar = app.kartlar.oku() }
     for ((tur, ad, ozet) in gunluk) AkilSatiri(ozet, ad) { app.gunluk.sil(tur); gunluk = app.gunluk.ozetler() }
     alinacak.forEachIndexed { i, n -> AkilSatiri(n, "Alışveriş listesi") { app.liste.yaz(alinacak.filterIndexed { k, _ -> k != i }); alinacak = app.liste.oku() } }
     notlar.forEachIndexed { i, n -> AkilSatiri(n, "Not") { app.notlar.yaz(notlar.filterIndexed { k, _ -> k != i }); notlar = app.notlar.oku() } }

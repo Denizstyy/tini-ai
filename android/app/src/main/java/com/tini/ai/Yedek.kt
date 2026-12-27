@@ -24,6 +24,7 @@ class YedekHatasi(metin: String) : Exception(metin)
 class Yedek(
     private val ayarlar: AyarDeposu, private val notlar: Notlar, private val hafiza: Notlar, private val liste: Notlar,
     private val hatirlaticilar: Hatirlaticilar, private val sohbet: Sohbet, private val dersler: Notlar, private val takvim: Notlar, private val puanlar: Notlar, private val kayitlar: Notlar,
+    private val kartlar: Notlar, private val arsiv: SohbetArsivi,
 ) {
     fun al(): String {
         val a = ayarlar.simdi
@@ -34,11 +35,15 @@ class Yedek(
                 put("dolas", a.dolas); put("sesliOku", a.sesliOku); put("internet", a.internet)
             })
             put("notlar", dizi(notlar.oku())); put("hafiza", dizi(hafiza.oku())); put("liste", dizi(liste.oku()))
-            put("dersler", dizi(dersler.oku())); put("takvim", dizi(takvim.oku())); put("karne", dizi(puanlar.oku())); put("gunluk", dizi(kayitlar.oku()))
+            put("dersler", dizi(dersler.oku())); put("takvim", dizi(takvim.oku())); put("karne", dizi(puanlar.oku())); put("gunluk", dizi(kayitlar.oku())); put("kartlar", dizi(kartlar.oku()))
             put("hatirlaticilar", JsonArray(hatirlaticilar.hepsi().map { h -> buildJsonObject { put("zaman", h.zaman.toString()); put("metin", h.metin); put("gunler", gunYazisi(h.tekrar)); put("her", h.her) } }))
-            put("sohbet", JsonArray(sohbet.mesajlar.value.filterNot { it.hata }.map { m -> buildJsonObject { put("ben", m.ben); put("metin", m.metin) } }))
+            put("sohbet", yazisma(sohbet.mesajlar.value.filterNot { it.hata }))
+            put("arsiv", JsonArray(arsiv.liste.value.map { e -> buildJsonObject { put("no", e.no); put("sohbet", yazisma(arsiv.oku(e.no))) } }))
         }.toString()
     }
+
+    private fun yazisma(l: List<Mesaj>) = JsonArray(l.map { m -> buildJsonObject { put("ben", m.ben); put("metin", m.metin) } })
+    private fun mesajlar(o: JsonObject, ad: String) = o.dizi(ad).mapNotNull { it as? JsonObject }.mapNotNull { m -> m.yazi("metin")?.let { Mesaj(m.yazi("ben") == "true", it) } }
 
     /** Yedektekileri ekler; ne geldiğini söyleyen cümleyi döner. Dosya baştan sona okunamazsa hiçbir şeye dokunmaz. */
     fun yukle(metin: String, simdi: LocalDateTime = LocalDateTime.now()): String {
@@ -50,7 +55,7 @@ class Yedek(
             val h2 = Hatirlatma(0, zaman, h.yazi("metin").orEmpty().ifBlank { "Hatırlatma" }, gunler(h.yazi("gunler")), h.yazi("her").orEmpty())
             if (zaman > simdi) h2 else h2.sonraki(simdi)
         }
-        val mesajlar = o.dizi("sohbet").mapNotNull { it as? JsonObject }.mapNotNull { m -> m.yazi("metin")?.let { Mesaj(m.yazi("ben") == "true", it) } }
+        val mesajlar = mesajlar(o, "sohbet")
 
         (o["ayarlar"] as? JsonObject)?.let { v ->
             ayarlar.degistir { a ->
@@ -72,12 +77,14 @@ class Yedek(
         val gelenIs = ekle(takvim, o.sozler("takvim").filter { Regex("\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2})? .{1,100}").matches(it) }, 200)
         val gelenPuan = ekle(puanlar, o.sozler("karne").filter { Karne.SATIR.matches(it) }, 300)
         val gelenGunluk = o.sozler("gunluk").filter { Gunluk.SATIR.matches(it) }.let { g -> if (kayitlar.oku().isNotEmpty()) 0 else { kayitlar.yaz(g.takeLast(1000)); g.size } }
+        val gelenKart = ekle(kartlar, o.sozler("kartlar").filter { " = " in it }.map { it.take(310) }, 300)
+        val gelenSohbet = arsiv.geriKoy(o.dizi("arsiv").mapNotNull { it as? JsonObject }.mapNotNull { e -> e.yazi("no")?.toLongOrNull()?.takeIf { it > 0 }?.let { it to mesajlar(e, "sohbet") } })
         val yeni = hatirlatmalar.filter { y -> hatirlaticilar.hepsi().none { it.copy(no = 0) == y } }.take(200)
         for (h in yeni) hatirlaticilar.ekle(h.zaman, h.metin, h.tekrar, h.her)
         val sohbetGeldi = mesajlar.isNotEmpty() && sohbet.geriYukle(mesajlar)
         val gelen = listOfNotNull(
             "$gelenNot not".takeIf { gelenNot > 0 }, "$gelenBilgi bilgi".takeIf { gelenBilgi > 0 }, "$gelenListe liste maddesi".takeIf { gelenListe > 0 },
-            "$gelenDers ders".takeIf { gelenDers > 0 }, "$gelenIs sınav ya da ödev".takeIf { gelenIs > 0 }, "$gelenPuan sınav notu".takeIf { gelenPuan > 0 }, "$gelenGunluk harcama, okuma ve su kaydı".takeIf { gelenGunluk > 0 },
+            "$gelenDers ders".takeIf { gelenDers > 0 }, "$gelenIs sınav ya da ödev".takeIf { gelenIs > 0 }, "$gelenPuan sınav notu".takeIf { gelenPuan > 0 }, "$gelenKart ezber kartı".takeIf { gelenKart > 0 }, "$gelenSohbet eski sohbet".takeIf { gelenSohbet > 0 }, "$gelenGunluk harcama, okuma ve su kaydı".takeIf { gelenGunluk > 0 },
             "${yeni.size} hatırlatıcı".takeIf { yeni.isNotEmpty() }, "sohbetin".takeIf { sohbetGeldi },
         )
         val sonuc = if (gelen.isEmpty()) "Ayarların geri geldi, eklenecek başka bir şey yoktu." else "Geri geldi: ${gelen.joinToString()}. Ayarların da yüklendi."
