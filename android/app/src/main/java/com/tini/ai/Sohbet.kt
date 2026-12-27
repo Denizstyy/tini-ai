@@ -55,6 +55,8 @@ class Sohbet(
     /** Adı verilen resimler artık sohbette değil, silinebilir. */
     private val resimDustu: (Set<String>) -> Unit,
     private val bitti: () -> Unit = {},
+    /** Sohbet silindi. */
+    private val unutuldu: () -> Unit = {},
 ) {
     private val _durum = MutableStateFlow(Durum())
     val durum: StateFlow<Durum> = _durum.asStateFlow()
@@ -110,11 +112,14 @@ class Sohbet(
         _bekleyenCizim.value = null
     }
 
-    /** Yazı alanına resim eklendi: soru yazılırken bakmaya başlar. */
-    fun resmeHazirlan(resim: String) {
+    private val hazirlaniyor = AtomicBoolean(false)
+
+    /** Soru yazılmaya başlandı ya da yazı alanına [resim] eklendi: gönderilene kadar yazışmayı okur, resme bakar. */
+    fun hazirlan(resim: String? = null) {
         if (mesgul) return // Süren cevabı yavaşlatmasın.
+        if (!hazirlaniyor.compareAndSet(false, true) && resim == null) return
         val gecmis = _mesajlar.value
-        kapsam.launch(Dispatchers.IO) { zihin.onceden(ayar().isim, gecmis, resim) }
+        kapsam.launch(Dispatchers.IO) { try { zihin.onceden(ayar().isim, gecmis, resim) } finally { hazirlaniyor.set(false) } }
     }
 
     @Synchronized
@@ -129,6 +134,7 @@ class Sohbet(
         _tekrar.value = null
         val eski = _mesajlar.getAndUpdate { emptyList() }
         sakla()
+        unutuldu()
         resimleriBirak(eski)
     }
 
@@ -230,7 +236,7 @@ class Sohbet(
 
     private suspend fun sesliSohbet(aktif: () -> Boolean): Durum {
         goster(aktif, Durum(Hal.UYAN, "Uyanıyorum…"))
-        kapsam.launch(Dispatchers.IO) { zihin.isit(_mesajlar.value) } // İlk cevap daha çabuk gelir.
+        kapsam.launch(Dispatchers.IO) { zihin.onceden(ayar().isim, _mesajlar.value, null) } // İlk cevap daha çabuk gelir.
         val t = ses()
         t.odak(true)
         var kalan = Durum()
