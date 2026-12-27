@@ -14,6 +14,8 @@ class Eglence(private val zar: Random = Random.Default) {
 
     fun yaziTura() = if (zar.nextBoolean()) "Yazı geldi!" else "Tura geldi!"
     fun zar() = "${zar.nextInt(1, 7)} geldi!"
+    /** 1 ile [son] arasında bir sayı. */
+    fun sec(son: Int) = zar.nextInt(1, son + 1)
     fun sayi(son: Int) = "${zar.nextInt(1, son + 1)}."
 
     companion object {

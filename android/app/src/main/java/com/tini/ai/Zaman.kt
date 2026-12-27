@@ -77,6 +77,8 @@ object Zaman {
             val n = m.groupValues[1].toLong()
             return when (m.groupValues[2]) { "hafta" -> bugun.plusWeeks(n); "ay" -> bugun.plusMonths(n); else -> bugun.plusYears(n) }
         }
+        if (Regex("\\bay(?:in)? son(?:u|unda| gunu\\w*)\\b").containsMatchIn(t)) return bugun.with(TemporalAdjusters.lastDayOfMonth())
+        ayinGunu(t)?.let { n -> return (0L..12L).map { bugun.withDayOfMonth(1).plusMonths(it) }.first { it.lengthOfMonth() >= n && it.withDayOfMonth(n) >= bugun }.withDayOfMonth(n) }
         // "15 ocağa", "3 aralığa": sondaki k yumuşar.
         Regex("\\b(\\d{1,2}) (${AYLAR.joinToString("|")})\\w*").find(t.replace("ocag", "ocak").replace("aralig", "aralik"))?.let { m ->
             val ay = AYLAR.indexOf(m.groupValues[2]) + 1
@@ -114,6 +116,84 @@ object Zaman {
         else -> g.joinToString(" ve ", "her ") { it.getDisplayName(java.time.format.TextStyle.FULL, TR).lowercase(TR) }
     }
 
+    /** "Ayın 15'inde", "ayın on beşinde": ayın kaçı. */
+    private fun ayinGunu(t: String): Int? {
+        val m = Regex("\\bayin (\\w+)(?: (\\w+))?").find(t) ?: return null
+        fun sayi(s: String): Int? = AY_EKI.firstNotNullOfOrNull { ek -> if (s.endsWith(ek)) Sayilar.rakamla(s.removeSuffix(ek)).toIntOrNull() else null }
+        val (ilk, iki) = m.destructured
+        val onluk = ilk.toIntOrNull()
+        // "15 inde", "10 besinde"; ek yoksa "ayın 3 güzel günü" gibi bir sözdür.
+        val n = if (onluk == null) sayi(ilk) else if (iki in AY_EKI) onluk else if (onluk in listOf(10, 20, 30)) sayi(iki)?.takeIf { it in 1..9 }?.plus(onluk) else null
+        return n?.takeIf { it in 1..31 }
+    }
+    private val AY_EKI = listOf("sinde", "sinda", "inde", "unde", "inda", "unda", "sine", "sina", "ine", "une", "ina", "una", "si", "i", "u")
+
+    /** Haftanın günlerine bağlı olmayan yineleme, [Hatirlatma.her] biçiminde; yoksa null. */
+    fun herBul(t: String): String? {
+        Regex("\\b(\\d{1,2}) (gunde|saatte|haftada) (?:1|bir)\\b").find(t)?.let { m ->
+            val n = m.groupValues[1].toInt().coerceAtLeast(1)
+            return when (m.groupValues[2]) { "gunde" -> "gun$n"; "haftada" -> "gun${7 * n}"; else -> "saat${n.coerceAtMost(12)}" }
+        }
+        return when {
+            Regex("\\bgun asiri\\b").containsMatchIn(t) -> "gun2"
+            Regex("\\bhaftada (?:1|bir)\\b").containsMatchIn(t) -> "gun7"
+            Regex("\\b(?:her saat(?: basi\\w*)?|saat basi|saatte (?:1|bir))\\b(?! \\d)").containsMatchIn(t) -> "saat1"
+            Regex("\\bher (?:yil|sene)\\b").containsMatchIn(t) -> "yil"
+            Regex("\\bher ay").containsMatchIn(t) -> if (Regex("\\bson(?:u|unda| gunu\\w*)\\b").containsMatchIn(t)) "ay31" else ayinGunu(t)?.let { "ay$it" } ?: "ay1"
+            else -> null
+        }
+    }
+
+    fun herYaz(her: String, an: LocalDateTime): String {
+        val n = her.filter { it.isDigit() }.toIntOrNull() ?: 1
+        return when {
+            her == "yil" -> "her yıl " + an.format(DateTimeFormatter.ofPattern("d MMMM", TR))
+            her == "ay31" -> "her ayın son günü"
+            her.startsWith("ay") -> "her ayın $n. günü"
+            her.startsWith("gun") -> if (n == 1) "her gün" else if (n == 7) "haftada bir" else "$n günde bir"
+            else -> (if (n == 1) "her saat" else "$n saatte bir") + " (sabah ${GUNDUZ.first} ile gece ${GUNDUZ.last} arası)"
+        }
+    }
+
+    /** İlk çalış. [gun]: sözde geçen gün. */
+    fun herIlk(her: String, gun: LocalDate?, saat: LocalTime, simdi: LocalDateTime): LocalDateTime {
+        if (her.startsWith("saat")) return herSonraki(her, simdi.withMinute(0).withSecond(0).withNano(0), simdi)!!
+        val bas = (if (her == "yil" || her.startsWith("gun")) gun else null) ?: simdi.toLocalDate()
+        val ilk = (if (her.startsWith("ay")) ayin(bas, her.drop(2).toInt()) else bas).atTime(saat)
+        return if (ilk > simdi) ilk else herSonraki(her, ilk, simdi)!!
+    }
+
+    /** [an]da çalmış bir yinelemenin [simdi]den sonraki ilk çalışı; [her] tanınmıyorsa null. */
+    fun herSonraki(her: String, an: LocalDateTime, simdi: LocalDateTime): LocalDateTime? {
+        val n = her.filter { it.isDigit() }.toLongOrNull() ?: 1
+        if (n < 1) return null
+        val saatlik = her.startsWith("saat")
+        /** Uzun süre kapalı kalan telefonda geçen günler tek tek sayılmasın. */
+        val gecen = maxOf(0, if (saatlik) java.time.Duration.between(an, simdi).toHours() / n else java.time.temporal.ChronoUnit.DAYS.between(an, simdi) / n)
+        val sira: (Long) -> LocalDateTime = when (her.filter { it.isLetter() }) {
+            "yil" -> { k -> an.plusYears(k) }
+            "ay" -> { k -> ayin(an.toLocalDate().withDayOfMonth(1).plusMonths(k), n.toInt()).atTime(an.toLocalTime()) }
+            "gun" -> { k -> an.plusDays((gecen + k) * n) }
+            "saat" -> { k -> an.plusHours((gecen + k) * n) }
+            else -> return null
+        }
+        return (0L..400L).asSequence().map(sira).firstOrNull { it > simdi && it > an && (!saatlik || it.hour in GUNDUZ) }
+    }
+
+    private fun ayin(ay: LocalDate, gun: Int): LocalDate = ay.withDayOfMonth(minOf(gun, ay.lengthOfMonth()))
+    /** Saat başı hatırlatma gece uyandırmasın. */
+    private val GUNDUZ = 9..22
+
+    /** Saati söylenmeyen vakit: "akşama", "yarın sabah". */
+    fun vakitBul(t: String): Saat? = when {
+        Regex("\\bogleden sonra\\b").containsMatchIn(t) -> Saat(15, 0, true)
+        Regex("\\bikindi\\w*\\b").containsMatchIn(t) -> Saat(16, 0, true)
+        Regex("\\baksam\\w*\\b").containsMatchIn(t) -> Saat(19, 0, true)
+        Regex("\\bsabah\\w*\\b").containsMatchIn(t) -> Saat(9, 0, true)
+        Regex("\\bgece\\b").containsMatchIn(t) -> Saat(22, 0, true)
+        else -> null
+    }
+
     /** [simdi]den sonra, [gunler]den birine ve [saat]e denk gelen ilk an. */
     fun siradaki(gunler: List<DayOfWeek>, saat: LocalTime, simdi: LocalDateTime): LocalDateTime =
         (0L..7L).map { simdi.toLocalDate().plusDays(it).atTime(saat) }.first { it > simdi && it.dayOfWeek in gunler }
@@ -142,6 +222,11 @@ object Zaman {
 
     fun anYaz(a: LocalDateTime, bugun: LocalDate): String = gunAdi(a.toLocalDate(), bugun) + " saat " + "%d.%02d".format(a.hour, a.minute)
 
+    /** Sözden bütünüyle atılacak zamanlar: "her ayın 15'inde", "iki günde bir", "gece yarısı". */
+    private val YINELEME = Regex(
+        "(?<!\\p{L})(?:(?:her\\s+)?ayın\\s+(?:son\\s+günü(?:nde)?|(?:\\p{L}+\\s+)?\\S*(?:[ıiuü]nd[ae]|\\d['’]?\\S*))|(?:her\\s+)?ay\\s+sonu(?:nda)?|\\S+\\s+(?:günde|saatte|haftada)\\s+bir|haftada\\s+bir|gün\\s+aşırı|" +
+            "her\\s+(?:saat(?:\\s+başı)?|yıl|sene|ay)|saat\\s+başı|gece\\s+yarısı(?:nda)?)(?!\\p{L})", RegexOption.IGNORE_CASE,
+    )
     private val ZAMAN_SOZU = Regex(
         "yarin\\w*|bugun|bu|hergun|sonlari|aksam\\w*|sabah\\w*|gece|ogle|ogleden|oglen|ogleyin|sonra|saat|saatte|obur|ertesi|gun|gunu|haftaya|hafta|sonu|gelecek|onumuzdeki|" +
             "bucuk\\w*|bucug\\w*|dakika\\w*|dk|saniye\\w*|yarim|ceyrek|kala|bana|beni|tini|lutfen|hatirlat\\w*|hatirlatici\\w*|kur|kurar|misin|($GUN_SOZU)$GUN_EKI|" +
@@ -151,7 +236,7 @@ object Zaman {
 
     /** "Yarın 9'da ilacımı hatırlat" -> "ilacımı": sözden zamanı ve "hatırlat"ı atar. */
     fun geriye(soz: String): String {
-        val parca = soz.trim().split(Regex("[\\s,;:]+")).filter { it.isNotEmpty() }
+        val parca = YINELEME.replace(soz, " ").trim().split(Regex("[\\s,;:]+")).filter { it.isNotEmpty() }
         val sadeler = parca.map { sade(it) }
         val at = BooleanArray(parca.size)
         for (i in parca.indices.reversed()) {

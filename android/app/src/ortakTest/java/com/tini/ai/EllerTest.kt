@@ -41,7 +41,7 @@ class BellekHatirlatici : Hatirlaticilar {
     val l = ArrayList<Hatirlatma>()
     var izin = true
     override fun hepsi() = l.toList()
-    override fun ekle(zaman: LocalDateTime, metin: String, tekrar: List<DayOfWeek>): Boolean { l += Hatirlatma((l.maxOfOrNull { it.no } ?: 0) + 1, zaman, metin, tekrar); return izin }
+    override fun ekle(zaman: LocalDateTime, metin: String, tekrar: List<DayOfWeek>, her: String): Boolean { l += Hatirlatma((l.maxOfOrNull { it.no } ?: 0) + 1, zaman, metin, tekrar, her); return izin }
     override fun sil(no: Int) { l.removeAll { it.no == no } }
 }
 
@@ -241,6 +241,38 @@ class EllerTest {
         der("5 mil kaç kilometre", "5 mil 8,047 kilometre"); der("70 inç kaç santim eder", "177,8 santim"); der("100 fahrenhayt kaç derece", "37,78 derece"); der("iki buçuk saat kaç dakika", "150 dakika"); der("bir kilo kaç gram", "1000 gram"); der("0 derece kaç fahrenhayt", "32 fahrenhayt"); der("3 dönüm kaç metrekare", "3000 metrekare")
         assertNull(eller.yap("5 kilo kaç metre")); assertNull(eller.yap("İki elma kaç armut"))
         der("yılbaşına kaç gün var", "8 gün var: 1 Ocak 2027"); der("15 ocağa kaç gün kaldı", "22 gün"); der("cumaya kaç gün var", "1 gün"); der("cumhuriyet bayramına kaç gün var", "29 Ekim 2027"); assertNull(eller.yap("tatile kaç gün var"))
+    }
+
+    @Test fun baska_araliklarla_hatirlatir() {
+        fun kur(soz: String, zaman: String, metin: String, her: String) { kurar(soz, zaman, metin); assertEquals(soz, her, h.l.single().her) }
+        kur("her ayın 15'inde kirayı hatırlat", "2027-01-15T09:00", "kirayı", "ay15"); kur("ayın on beşinde saat 10'da kirayı hatırlat", "2027-01-15T10:00", "kirayı", ""); kur("ayın yirmisinde kirayı hatırlat", "2027-01-20T09:00", "kirayı", "")
+        kur("her ayın son günü faturayı hatırlat", "2026-12-31T09:00", "faturayı", "ay31"); kur("iki günde bir akşam sekizde ilacımı hatırlat", "2026-12-24T20:00", "ilacımı", "gun2")
+        kur("her saat su içmeyi hatırlat", "2026-12-24T16:00", "su içmeyi", "saat1"); kur("her yıl 5 martta babamı aramayı hatırlat", "2027-03-05T09:00", "babamı aramayı", "yil")
+        kurar("akşama ekmek almayı hatırlat", "2026-12-24T19:00", "ekmek almayı"); kurar("yarın akşam çöpü hatırlat", "2026-12-25T19:00", "çöpü"); kurar("gece yarısı ışıkları hatırlat", "2026-12-25T00:00", "ışıkları")
+        fun sonra(her: String, an: String, simdi: String) = Zaman.herSonraki(her, LocalDateTime.parse(an), LocalDateTime.parse(simdi)).toString()
+        assertEquals("2027-02-28T09:00", sonra("ay31", "2027-01-31T09:00", "2027-01-31T09:00")); assertEquals("2027-03-31T09:00", sonra("ay31", "2027-02-28T09:00", "2027-02-28T09:00"))
+        assertEquals("2027-01-02T09:00", sonra("saat1", "2027-01-01T22:00", "2027-01-01T22:00")); assertEquals("2027-06-02T09:00", sonra("gun2", "2027-01-01T09:00", "2027-05-31T10:00")); assertEquals("2030-03-05T09:00", sonra("yil", "2027-03-05T09:00", "2029-04-01T09:00"))
+        assertEquals("null", sonra("olmaz", "2027-01-01T09:00", "2027-01-01T09:00"))
+    }
+
+    @Test fun ders_calisma_ve_hesap() {
+        der("bayrama kaç gün var", "Ramazan Bayramı"); der("1000 gram kaç kilo", "1000 gram 1 kilo"); der("kurban bayramına kaç gün var", "16 Mayıs 2027"); der("sömestr ne zaman", "25 Ocak 2027"); der("karne ne zaman", "22 Ocak 2027")
+        kurar("25 dakika ders çalışacağım", "2026-12-24T15:30", "mola zamanı, eline sağlık"); assertTrue(t.olan.isEmpty())
+        for (s in listOf("yarın 3 saat çalışacağım", "5 dakika sonra ders çalışacağım", "bugün çok çalıştım")) { h.l.clear(); assertNull(s, eller.yap(s)); assertTrue(s, h.l.isEmpty()) }
+        der("70, 80 ve 90'ın ortalaması kaç", "80"); der("notlarım 70 85 90 ortalamam kaç", "81,67"); der("350 lira yüzde 20 indirimle kaç lira", "280"); der("144'ün karekökü kaç", "12"); der("5 üzeri 3 kaç", "125"); der("dün günlerden neydi", "23 Aralık"); der("2008 doğumluyum kaç yaşındayım", "18")
+        eller.yap("sesi yarıya indir"); assertEquals(50, t.ses); eller.yap("son ses yap"); olur("fotoğraf çek", "ac:Kamera"); olur("Tarkan çal", "adres:https://www.youtube.com/results?search_query=Tarkan")
+    }
+
+    @Test fun oyunlar() {
+        der("taş kağıt makas oynayalım", "Sen ne seçtin"); der("taş", "Ben "); der("makas", "Ben "); assertNull(eller.yap("sıkıldım"))
+        der("çarpım tablosu sor", "kere")
+        var soru = (eller.yap("bilmiyorum") as ElSonucu.Cevap).metin
+        repeat(5) { val (a, b) = Regex("(\\d) kere (\\d) kaç eder").find(soru)!!.destructured; soru = (eller.yap("${a.toInt() * b.toInt()}") as ElSonucu.Cevap).metin; assertTrue(soru, "Doğru" in soru) }
+        der("yeter", "5 doğru")
+        der("sayı tahmin oyunu oynayalım", "Tahmin et")
+        var alt = 1; var ust = 100
+        while (true) { val n = (alt + ust) / 2; val c = (eller.yap("$n") as ElSonucu.Cevap).metin; if ("Bildin" in c) break; if ("büyük" in c) alt = n + 1 else ust = n - 1; assertTrue(c, alt <= ust) }
+        olur("feneri aç", "fener:true")
     }
 
     @Test fun uzun_yazi_is_yaptirmaz() {

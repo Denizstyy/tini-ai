@@ -35,7 +35,7 @@ class Yedek(
             })
             put("notlar", dizi(notlar.oku())); put("hafiza", dizi(hafiza.oku())); put("liste", dizi(liste.oku()))
             put("dersler", dizi(dersler.oku())); put("takvim", dizi(takvim.oku()))
-            put("hatirlaticilar", JsonArray(hatirlaticilar.hepsi().map { h -> buildJsonObject { put("zaman", h.zaman.toString()); put("metin", h.metin); put("gunler", gunYazisi(h.tekrar)) } }))
+            put("hatirlaticilar", JsonArray(hatirlaticilar.hepsi().map { h -> buildJsonObject { put("zaman", h.zaman.toString()); put("metin", h.metin); put("gunler", gunYazisi(h.tekrar)); put("her", h.her) } }))
             put("sohbet", JsonArray(sohbet.mesajlar.value.filterNot { it.hata }.map { m -> buildJsonObject { put("ben", m.ben); put("metin", m.metin) } }))
         }.toString()
     }
@@ -47,9 +47,8 @@ class Yedek(
         if (surum > SURUM) throw YedekHatasi("Bu yedek daha yeni bir Tini'den. Önce Tini'yi güncelle.")
         val hatirlatmalar = o.dizi("hatirlaticilar").mapNotNull { it as? JsonObject }.mapNotNull { h ->
             val zaman = try { LocalDateTime.parse(h.yazi("zaman").orEmpty()) } catch (e: DateTimeParseException) { return@mapNotNull null }
-            val gunler = gunler(h.yazi("gunler"))
-            val sira = if (zaman > simdi) zaman else if (gunler.isEmpty()) return@mapNotNull null else Zaman.siradaki(gunler, zaman.toLocalTime(), simdi)
-            Triple(sira, h.yazi("metin").orEmpty().ifBlank { "Hatırlatma" }, gunler)
+            val h2 = Hatirlatma(0, zaman, h.yazi("metin").orEmpty().ifBlank { "Hatırlatma" }, gunler(h.yazi("gunler")), h.yazi("her").orEmpty())
+            if (zaman > simdi) h2 else h2.sonraki(simdi)
         }
         val mesajlar = o.dizi("sohbet").mapNotNull { it as? JsonObject }.mapNotNull { m -> m.yazi("metin")?.let { Mesaj(m.yazi("ben") == "true", it) } }
 
@@ -66,9 +65,9 @@ class Yedek(
         val gelenBilgi = ekle(hafiza, o.sozler("hafiza").map { it.take(160) }, Eller.EN_COK_HAFIZA)
         val gelenListe = ekle(liste, o.sozler("liste").map { it.take(80) }, 100)
         val gelenDers = ekle(dersler, o.sozler("dersler").filter { Regex("[1-7] .{1,40}").matches(it) }, 200)
-        val gelenIs = ekle(takvim, o.sozler("takvim").filter { Regex("\\d{4}-\\d{2}-\\d{2} .{1,100}").matches(it) }, 200)
-        val yeni = hatirlatmalar.filter { (z, m, g) -> hatirlaticilar.hepsi().none { it.zaman == z && it.metin == m && it.tekrar == g } }.take(200)
-        for ((z, m, g) in yeni) hatirlaticilar.ekle(z, m, g)
+        val gelenIs = ekle(takvim, o.sozler("takvim").filter { Regex("\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2})? .{1,100}").matches(it) }, 200)
+        val yeni = hatirlatmalar.filter { y -> hatirlaticilar.hepsi().none { it.copy(no = 0) == y } }.take(200)
+        for (h in yeni) hatirlaticilar.ekle(h.zaman, h.metin, h.tekrar, h.her)
         val sohbetGeldi = mesajlar.isNotEmpty() && sohbet.geriYukle(mesajlar)
         val gelen = listOfNotNull(
             "$gelenNot not".takeIf { gelenNot > 0 }, "$gelenBilgi bilgi".takeIf { gelenBilgi > 0 }, "$gelenListe liste maddesi".takeIf { gelenListe > 0 },
