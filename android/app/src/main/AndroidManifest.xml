@@ -102,6 +102,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- Ana ekranda günün dersleri, sınavları ve hatırlatıcıları -->
+        <receiver android:name=".BugunPenceresi" android:exported="false" android:label="@string/bugun">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/bugun" />
+        </receiver>
+
         <service
             android:name=".KonusKutusu"
             android:exported="true"

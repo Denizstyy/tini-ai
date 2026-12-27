@@ -1,0 +1,65 @@
+package com.tini.ai
+
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/** Zihni uyandırmaya değmeyen sözler: selam, teşekkür, başka şehrin saati. Telefonda zihnin cevabı yirmi saniyeyi bulur. */
+internal object Sozler {
+    private const val EK = "(?: (?:tini|kanka|kankam|dostum|canim|abi|ya|cok|sana|ederim|olsun))*"
+    private val MERHABA = Regex("(?:merhaba|merhabalar|selam|selamlar|selamun aleykum|sa|slm|mrb|alo)$EK")
+    private val NASILSIN = Regex("(?:(?:merhaba|merhabalar|selam|selamlar|slm|mrb)$EK )?(?:nasilsin|naber|ne haber|nbr|nasil gidiyor|iyi misin|ne yapiyorsun|napiyorsun|ne var ne yok|keyifler nasil)$EK")
+    private val SAGOL = Regex("(?:(?:tamam|super|harika|cok) )?(?:tesekkur\\w*|sag ?ol\\w*|sagol\\w*|eyvallah|tsk|eline saglik|ellerine saglik)$EK")
+    private val GUNAYDIN = Regex("gunaydin$EK|hayirli sabahlar$EK")
+    private val GECE = Regex("(?:hadi )?(?:iyi geceler|tatli ruyalar|iyi uykular|ben (?:uyuyorum|yatiyorum))$EK")
+    private val AKSAM = Regex("iyi (?:aksamlar|gunler|sabahlar|ogleler)$EK")
+
+    /** [gun]: o günün özeti, boşsa null. Günaydına bugün, iyi gecelere yarın eklenir. [sec]: 0 ile verilen sayı arasından seçer. */
+    fun selam(t: String, isim: String, z: LocalDateTime, sec: (Int) -> Int, gun: (LocalDate) -> String?): String? {
+        val ad = if (isim.isBlank()) "" else " $isim"
+        fun biri(vararg l: String) = l[sec(l.size)]
+        val bugun = z.toLocalDate()
+        return when {
+            NASILSIN.matches(t) -> biri("İyiyim$ad, ekranında dolanıyorum. Sen nasılsın?", "Bomba gibiyim! Sen nasılsın$ad?", "Keyfim yerinde. Senin günün nasıl gidiyor$ad?")
+            MERHABA.matches(t) -> biri("Merhaba$ad! Ne yapalım?", "Selam$ad! Buradayım.", "Merhaba$ad! Seni dinliyorum.")
+            SAGOL.matches(t) -> biri("Rica ederim$ad!", "Ne demek, her zaman.", "Rica ederim. Başka bir şey olursa buradayım.")
+            GUNAYDIN.matches(t) -> "Günaydın$ad!" + (gun(bugun)?.let { " $it" } ?: " Güzel bir gün olsun.")
+            // Gece yarısından sonra "yarın" uyanılacak gündür.
+            GECE.matches(t) -> "İyi geceler$ad!" + (gun(if (z.hour < 5) bugun else bugun.plusDays(1))?.let { " $it" } ?: " Tatlı rüyalar.")
+            AKSAM.matches(t) -> "Sana da$ad!"
+            else -> null
+        }
+    }
+
+    private val SEHIRLER = listOf(
+        Triple("istanbul|ankara|izmir|turkiye|bandirma", "Türkiye'de", "Europe/Istanbul"), Triple("londra|ingiltere", "Londra'da", "Europe/London"), Triple("berlin|almanya|frankfurt|munih|koln", "Almanya'da", "Europe/Berlin"),
+        Triple("paris|fransa", "Paris'te", "Europe/Paris"), Triple("amsterdam|hollanda", "Hollanda'da", "Europe/Amsterdam"), Triple("roma|italya", "İtalya'da", "Europe/Rome"), Triple("madrid|ispanya|barselona", "İspanya'da", "Europe/Madrid"),
+        Triple("atina|yunanistan", "Atina'da", "Europe/Athens"), Triple("moskova", "Moskova'da", "Europe/Moscow"), Triple("baku|azerbaycan", "Bakü'de", "Asia/Baku"), Triple("dubai", "Dubai'de", "Asia/Dubai"),
+        Triple("tokyo|japonya", "Tokyo'da", "Asia/Tokyo"), Triple("seul|guney kore|kore", "Seul'de", "Asia/Seoul"), Triple("pekin|cin|sangay", "Pekin'de", "Asia/Shanghai"), Triple("yeni delhi|hindistan", "Hindistan'da", "Asia/Kolkata"),
+        Triple("sidney|sydney", "Sidney'de", "Australia/Sydney"), Triple("new york|washington|nev york", "New York'ta", "America/New_York"), Triple("los angeles|kaliforniya|california", "Los Angeles'ta", "America/Los_Angeles"),
+        Triple("sikago|chicago", "Şikago'da", "America/Chicago"), Triple("toronto", "Toronto'da", "America/Toronto"), Triple("mekke|medine|suudi arabistan", "Mekke'de", "Asia/Riyadh"), Triple("lefkosa|kibris", "Kıbrıs'ta", "Asia/Nicosia"),
+    ).map { Regex("(?:su an |simdi )?(?:${it.first})(?: ?(?:da|de|ta|te|nin|nun|in|un))?(?: (?:su an|simdi))? saat(?:i)?(?: (?:kac|ne))?(?: oldu)?") to it }
+
+    /** "New York'ta saat kaç": [z] telefonun kendi saatidir. */
+    fun dunyaSaati(t: String, z: LocalDateTime, bolge: ZoneId = ZoneId.systemDefault()): String? {
+        val (_, ad, yer) = SEHIRLER.firstOrNull { it.first.matches(t) }?.second ?: return null
+        val orada = z.atZone(bolge).withZoneSameInstant(ZoneId.of(yer)).toLocalDateTime()
+        val gun = orada.toLocalDate().compareTo(z.toLocalDate()).let { if (it > 0) ", ertesi gün" else if (it < 0) ", bir önceki gün" else "" }
+        return "$ad saat %d.%02d$gun.".format(orada.hour, orada.minute)
+    }
+}
+
+/** Okulun olmadığı günler. Resmî tatiller her yıl aynı gündür; bayramlar ve MEB'in araları yalnız açıklanmış yıl için bilinir. */
+internal object OkulTatili {
+    private val HER_YIL = mapOf("01-01" to "Yılbaşı", "04-23" to "23 Nisan", "05-01" to "1 Mayıs", "05-19" to "19 Mayıs", "07-15" to "15 Temmuz", "08-30" to "30 Ağustos", "10-29" to "29 Ekim")
+    private val BAYRAM = listOf(Triple("2027-03-09", "2027-03-11", "Ramazan Bayramı"), Triple("2027-05-16", "2027-05-19", "Kurban Bayramı"))
+    private val MEB = listOf(Triple("2027-01-25", "2027-02-05", "yarıyıl tatili"), Triple("2027-03-08", "2027-03-12", "ara tatil"), Triple("2027-06-26", "2027-08-31", "yaz tatili"))
+
+    private fun ara(l: List<Triple<String, String, String>>, g: LocalDate) = l.firstOrNull { g in LocalDate.parse(it.first)..LocalDate.parse(it.second) }?.third
+    /** Üniversite dahil herkese tatil. */
+    fun resmi(g: LocalDate): String? = ara(BAYRAM, g) ?: HER_YIL["%02d-%02d".format(g.monthValue, g.dayOfMonth)]
+    /** Yalnız Millî Eğitim'e bağlı okullar. */
+    fun meb(g: LocalDate): String? = ara(MEB, g)
+    fun haftaSonu(g: LocalDate) = g.dayOfWeek == DayOfWeek.SATURDAY || g.dayOfWeek == DayOfWeek.SUNDAY
+}

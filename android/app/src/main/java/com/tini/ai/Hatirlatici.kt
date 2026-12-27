@@ -124,11 +124,14 @@ class HatirlaticiAlici : BroadcastReceiver() {
                 if (app.ayarlar.simdi.ekranda && Settings.canDrawOverlays(c)) MaskotServisi.basla(c, onde = false)
             }
         }
-        val gelen = depo.gelenler()
+        // Günün özeti çalarken hazırlanır; boş günde bildirim gelmez.
+        val gelen = depo.gelenler().mapNotNull { h -> if (h.metin != Okul.OZET) h else app.okul.ozetYaz()?.let { h.copy(metin = it) } }
         for (h in gelen) bildir(c, h)
-        if (gelen.isNotEmpty()) app.seslen(gelen.joinToString(". ") { if (it.metin == "Alarm") "Alarm zamanı" else "Hatırlatayım: ${it.metin}" } + ".")
+        if (gelen.isNotEmpty()) app.seslen(gelen.joinToString(". ") { if (it.metin == "Alarm") "Alarm zamanı" else if (ozetMi(it)) it.metin.trimEnd('.') else "Hatırlatayım: ${it.metin}" } + ".")
         if (i.action != CAL) depo.hepsiniKur()
     }
+
+    private fun ozetMi(h: Hatirlatma) = h.metin.startsWith("Bugün: ") || h.metin.startsWith("Yarın: ")
 
     private fun bildir(c: Context, h: Hatirlatma) {
         val y = c.getSystemService(NotificationManager::class.java)
@@ -139,8 +142,8 @@ class HatirlaticiAlici : BroadcastReceiver() {
         )
         y.notify(
             BILDIRIM + h.no,
-            Notification.Builder(c, KANAL).setSmallIcon(R.drawable.bildirim).setColor(0xFF6B3FA6.toInt()).setContentTitle(h.metin.replaceFirstChar { it.titlecase(TR) })
-                .setContentText("Tini hatırlatıyor").setCategory(Notification.CATEGORY_REMINDER).setContentIntent(ac).setAutoCancel(true)
+            Notification.Builder(c, KANAL).setSmallIcon(R.drawable.bildirim).setColor(0xFF6B3FA6.toInt()).setContentTitle(if (ozetMi(h)) h.metin.substringBefore(':') else h.metin.replaceFirstChar { it.titlecase(TR) })
+                .setContentText(if (ozetMi(h)) h.metin.substringAfter(": ") else "Tini hatırlatıyor").apply { if (ozetMi(h)) style = Notification.BigTextStyle().bigText(h.metin.substringAfter(": ").replace("; ", "\n")) }.setCategory(Notification.CATEGORY_REMINDER).setContentIntent(ac).setAutoCancel(true)
                 .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "10 dakika ertele", ertele).build()).build(),
         )
     }

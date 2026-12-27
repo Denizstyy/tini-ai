@@ -263,6 +263,16 @@ class EllerTest {
         eller.yap("sesi yarıya indir"); assertEquals(50, t.ses); eller.yap("son ses yap"); olur("fotoğraf çek", "ac:Kamera"); olur("Tarkan çal", "adres:https://www.youtube.com/results?search_query=Tarkan")
     }
 
+    @Test fun zihni_uyandirmadan_cevaplar() {
+        for (s in listOf("Merhaba", "Selam Tini", "Nasılsın?", "Merhaba Tini, nasılsın?", "Naber kanka", "Teşekkür ederim", "Sağ ol", "Günaydın", "İyi geceler Tini", "İyi akşamlar")) assertTrue(s, eller.yap(s) is ElSonucu.Cevap)
+        for (s in listOf("Merhaba demek neden güzel", "Nasılsın diye sorana ne denir", "Teşekkür mektubu yaz", "Annem nasıl", "Günaydın şiiri yaz")) assertNull(s, eller.yap(s))
+        fun s(t: String) = Sozler.dunyaSaati(t, LocalDateTime.of(2026, 12, 24, 15, 5), java.time.ZoneId.of("Europe/Istanbul"))
+        assertEquals("New York'ta saat 7.05.", s("new york ta saat kac")); assertEquals("Tokyo'da saat 21.05.", s("tokyo da saat kac")); assertEquals("Londra'da saat 12.05.", s("londra saati")); assertNull(s("saat kac"))
+        der("geçen cuma ayın kaçıydı", "18 Aralık 2026"); der("15 mart hangi gün", "15 Mart 2027, Pazartesi"); der("bir düzine kaç eder", "12"); der("yarım kilo kaç gram", "500 gram"); der("bir yılda kaç hafta var", "52,14")
+        olur("en yakın eczane nerede", "adres:https://www.google.com/maps/search/?api=1&query=en+yak%C4%B1n+eczane"); olur("ambulans çağır", "ara:112"); olur("WhatsApp'tan anneme yaz: geldim", "whatsapp:111:geldim"); olur("karanlık modu aç", "ayar:EKRAN"); olur("sayacı durdur", "ac:Saat")
+        eller.yap("not al fizik ödevi sayfa 45"); eller.yap("not al süt"); der("fizik notlarımı göster", "fizik ödevi sayfa 45."); der("yeni sohbet aç", "Yeni sohbet"); der("yazı tura", "geldi")
+    }
+
     @Test fun oyunlar() {
         der("taş kağıt makas oynayalım", "Sen ne seçtin"); der("taş", "Ben "); der("makas", "Ben "); assertNull(eller.yap("sıkıldım"))
         der("çarpım tablosu sor", "kere")
@@ -282,7 +292,7 @@ class EllerTest {
     }
 
     @Test fun sohbet_modele_kalir() {
-        for (s in listOf("Nasılsın?", "Bana bir hikâye anlat", "Türkiye'nin başkenti neresi?", "Bugün çok yorgunum", "Sence kahve mi çay mı?", "Teşekkür ederim", "İki kedi arasındaki fark ne", "Moralim bozuk",
+        for (s in listOf("Bana bir hikâye anlat", "Türkiye'nin başkenti neresi?", "Bugün çok yorgunum", "Sence kahve mi çay mı?", "İki kedi arasındaki fark ne", "Moralim bozuk",
             "Annem beni üzdü", "Bana kendinden bahset", "Müzik sever misin?", "Sesin çok güzel", "Saat kaçta uyumalıyım?", "Havalı bir isim öner", "Not ortalamam düştü", "Alarm neden çalar", "Beni unutma", "Bana doğruyu söyle", "Adım gibi eminim", "Sesin neden kalın", "Uyumadan önce ne yapayım", "Dur bakalım", "Sen kimsin?", "Annem kimdir sence", "Aşk nedir sence", "Seni seviyorum ve özlüyorum", "Cumartesi ne yapalım", "Ona ne diyeyim", "Kapıyı aç"))
             assertNull("$s -> ${eller.yap(s)}", eller.yap(s))
         assertTrue(t.olan.isEmpty())

@@ -62,6 +62,8 @@ class TiniApp : Application() {
     /** Başka uygulamadan paylaşılan, yazı alanına konmayı bekleyen yazı. */
     val gelenYazi = MutableStateFlow<String?>(null)
     private val resimKilidi = Any()
+    internal var temizlik: Job? = null
+        private set
 
     /** Resim eklenemeyince nedeni; yazı alanının üstünde, okunana kadar durur. */
     val uyari = MutableStateFlow<String?>(null)
@@ -88,7 +90,7 @@ class TiniApp : Application() {
 
     /** Uygulama açılırken, ne sohbette ne yazı alanında olan resimleri siler. */
     private fun resimleriTemizle() {
-        kapsam.launch(Dispatchers.IO) { synchronized(resimKilidi) { resimler.temizle(sohbet.resimler + setOfNotNull(taslak.value)) } }
+        temizlik = kapsam.launch(Dispatchers.IO) { synchronized(resimKilidi) { resimler.temizle(sohbet.resimler + setOfNotNull(taslak.value)) } }
     }
 
     private val yedek get() = Yedek(ayarlar, notlar, hafiza, liste, hatirlaticilar, sohbet, dersler, takvim)
@@ -139,8 +141,8 @@ class TiniApp : Application() {
         notlar = NotDosyasi(File(filesDir, "notlar.json"))
         hafiza = NotDosyasi(File(filesDir, "hafiza.json"))
         liste = NotDosyasi(File(filesDir, "liste.json"))
-        dersler = NotDosyasi(File(filesDir, "dersler.json"))
-        takvim = NotDosyasi(File(filesDir, "takvim.json"))
+        dersler = NotDosyasi(File(filesDir, "dersler.json")) { BugunPenceresi.yenile(this) }
+        takvim = NotDosyasi(File(filesDir, "takvim.json")) { BugunPenceresi.yenile(this) }
         resimler = Resimler(this)
         okul = Okul(dersler, takvim, hatirlaticilar)
         val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz }, sonCizim = { sohbet.sonCizim }, liste = liste, okul = okul)
@@ -159,6 +161,7 @@ class TiniApp : Application() {
             // Fırça inince beklettiği isteği çizer; konuşma sürüyorsa bitmesini bekler.
             combine(modeller.firca.hal, sohbet.durum) { h, d -> h == ModelHali.Hazir && d.hal == Hal.BOS }.distinctUntilChanged().filter { it }.collect { sohbet.bekleyeniCiz() }
         }
+        kapsam.launch { hatirlaticilar.liste.collect { BugunPenceresi.yenile(this@TiniApp) } }
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(a: Activity) { _onde.value = true }
             override fun onActivityStopped(a: Activity) { if (!a.isChangingConfigurations) _onde.value = false }
@@ -286,10 +289,13 @@ internal fun <T> okuDosya(f: File, coz: (String) -> T): T? = try {
     null
 }
 
-class NotDosyasi(private val f: File) : Notlar {
+class NotDosyasi(private val f: File, private val degisti: () -> Unit = {}) : Notlar {
     override fun oku(): List<String> = okuDosya(f) { m -> Json.parseToJsonElement(m).jsonArray.map { it.jsonPrimitive.content } }.orEmpty()
     @Synchronized
-    override fun yaz(notlar: List<String>) = yazDosya(f, JsonArray(notlar.map { JsonPrimitive(it) }).toString())
+    override fun yaz(notlar: List<String>) {
+        yazDosya(f, JsonArray(notlar.map { JsonPrimitive(it) }).toString())
+        degisti()
+    }
 }
 
 class SohbetDosyasi(private val f: File) : Defter {

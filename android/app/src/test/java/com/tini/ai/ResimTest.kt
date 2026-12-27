@@ -34,6 +34,9 @@ class ResimTest {
     /** Her denemede klasörler yenidir, FileProvider ise öncekini hatırlar. */
     @Before fun saglayiciyiUnuttur() = ReflectionHelpers.getStaticField<MutableMap<*, *>>(FileProvider::class.java, "sCache").clear()
 
+    /** Açılıştaki temizlik denemenin eklediği resmi silmesin. */
+    @Before fun temizligiBekle() { app.temizlik?.let { t -> kotlinx.coroutines.runBlocking { t.join() } } }
+
     /** Sol yarısı kırmızı, sağ yarısı mavi. */
     private fun ikiRenk(en: Int, boy: Int) = Bitmap.createBitmap(en, boy, Bitmap.Config.ARGB_8888).also {
         val c = Canvas(it)
