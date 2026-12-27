@@ -59,7 +59,8 @@ class EllerTest {
     private var ayar = Ayar()
     private var saat = LocalDateTime.of(2026, 12, 24, 15, 5) // Perşembe
     private val yok = "http://127.0.0.1:1"
-    private val eller = Eller(t, Internet(yok, yok, yok, yok, yok), n, hafiza, h, { ayar }, { f -> ayar = f(ayar) }, { "Son sözüm." }, Eglence(Random(1)), liste = liste, okul = Okul(BellekNot(), BellekNot(), h) { saat }) { saat }
+    private val gunluk = BellekNot()
+    private val eller = Eller(t, Internet(yok, yok, yok, yok, yok), n, hafiza, h, { ayar }, { f -> ayar = f(ayar) }, { "Son sözüm." }, Eglence(Random(1)), liste = liste, okul = Okul(BellekNot(), BellekNot(), h) { saat }, karne = Karne(BellekNot()) { saat }, gunluk = Gunluk(gunluk) { saat }) { saat }
 
     /** Hatırlatıcı kurar mı: zamanı ve sözü. */
     private fun kurar(soz: String, zaman: String, metin: String) {
@@ -400,5 +401,26 @@ class EllerTest {
         for (x in listOf("ali mi veli mi", "bu şiiri hecele", "kitap nasıl yazılır")) assertNull(x, eller.yap(x))
         der("en sevdiğim renk mavi", "en sevdiğin renk mavi"); der("en sevdiğim renk ne", "En sevdiğin renk mavi"); eller.yap("en sevdiğim renk yeşil"); der("en sevdiğim renk hangisi", "yeşil"); assertEquals(1, hafiza.l.size)
         der("iyiyim sen nasılsın", "Ben de iyiyim"); der("telefonu kapat", "güç tuşunu")
+    }
+
+    @Test fun ornekler_calisir() {
+        ayar = ayar.copy(sehir = "Bandırma")
+        for ((_, l) in YAPABILDIKLERIM) for (o in l) { assertTrue(o, eller.yap(o) != null); eller.yap("yeter") }
+    }
+
+    @Test fun cuzdan_okuma_ve_su() {
+        der("bu ay ne kadar harcadım", "harcama yok"); der("harçlığım 500 lira", "Kalan 500 lira"); der("markete 50 lira harcadım", "50 lira, market"); der("50 lira yemeğe verdim", "yemek"); der("dün kantine 35,5 lira harcadım", "Kalan 364,5")
+        assertEquals(listOf("2026-12-24 para 500 harçlık", "2026-12-24 para -50 market", "2026-12-24 para -50 yemek", "2026-12-23 para -35.5 kantin"), gunluk.l)
+        der("bu ay ne kadar harcadım", "135,5"); der("bugün ne kadar harcadım", "100 lira"); der("kaç param kaldı", "364,5"); der("son harcamamı sil", "35,5"); der("cebimde 120 lira var", "120 lira"); der("kaç param kaldı", "Kalan 120")
+        der("20 sayfa okudum", "20 sayfa"); der("kaç sayfa okudum", "20 sayfa"); der("su içtim", "1 bardak"); der("iki bardak su içtim", "3 bardak"); der("bugün kaç bardak su içtim", "3 bardak")
+        der("harcamalarımı sil", "sildim"); assertEquals(3, gunluk.l.size)
+        for (x in listOf("50 lira ayşeye borç verdim", "çok para harcadım", "bu kitabı okudum")) assertNull(x, eller.yap(x))
+    }
+
+    @Test fun kesir_siralama_ve_hiz() {
+        der("1/2 + 1/3", "5/6"); der("12/18 sadeleştir", "2/3"); der("5/6 sadeleştir", "en sade"); der("0,75 kesir olarak", "3/4"); der("3 bölü 4 ondalık", "0,75"); der("x kare eksi 5x artı 6 eşittir 0", "x = 2 ya da x = 3")
+        der("sin 30", "1/2"); der("tan 90", "tanımsız"); der("log 100", "= 2"); der("10 un 3 lü kombinasyonu", "120"); der("5 in 2 li permütasyonu", "20"); der("sayıları sırala 5 2 9 1", "1, 2, 5, 9"); der("en büyük hangisi 5 12 7", "12")
+        der("50 km/saat hızla 200 km kaç saatte gidilir", "4 saatte"); der("bir araba 3 saatte 240 km gidiyor hızı kaç", "80 kilometre"); der("saatte 80 km hızla 3 saatte kaç km gidilir", "240 kilometre"); der("3 bölü 4", "0,75")
+        der("sesli cevap verme", "yazıyla"); assertEquals(false, ayar.sesliOku); der("cevapları sesli oku", "sesimle"); assertEquals(true, ayar.sesliOku); olur("okul günleri 7de alarm kur", "alarm:7:0:12345")
     }
 }

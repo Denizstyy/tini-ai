@@ -41,6 +41,17 @@ internal object Sozler {
         Regex("(?:cok )?uykum (?:var|geldi)").matches(t) -> "O zaman biraz dinlen. \"Yarın yedide uyandır\" dersen alarmı kurarım."
         Regex("(?:cok |biraz )?(?:yorgunum|yoruldum)").matches(t) -> "Kolay değil, eline sağlık. \"Mola ver\" dersen beş dakika sonra seni çağırırım."
         Regex("sinav(?:dan|im var|a)? (?:cok )?(?:korkuyorum|heyecanliyim|stresliyim)").matches(t) -> "Heyecanlanman normal. Bir konu söyle, sana oradan sorular sorayım; çalıştıkça azalır."
+        Regex("(?:sen )?kac kilosun|boyun kac").matches(t) -> "Piksellerden yapıldım, tartıda sıfır çekiyorum."
+        Regex("(?:sen )?nerede (?:yasiyorsun|oturuyorsun)|evin nerede").matches(t) -> "Senin telefonunda yaşıyorum. Küçük ama rahat."
+        Regex("(?:sen )?ruya gorur musun|uyur musun").matches(t) -> "Sen telefonu bırakınca dinlenirim. Rüyamda hep nota görüyorum."
+        Regex("(?:senin )?en sevdigin renk(?: ne| hangisi)?").matches(t) -> "Mor! Üstüme bak, belli oluyor."
+        Regex("(?:senin )?en sevdigin yemek(?: ne| hangisi)?").matches(t) -> "Yemek yemem ama pil dolunca keyfim yerine gelir."
+        Regex("(?:sen )?hangi takimi? tut(?:uyorsun|arsin)|hangi takimlisin").matches(t) -> "Ben hakemim, takım tutmam. Güzel oynayan kazansın!"
+        Regex("(?:benimle )?evlen(?:elim mi|ir misin)").matches(t) -> "Ben senin yardımcınım, arkadaş kalalım!"
+        Regex("(?:sen )?beni sev(?:iyor|er) mus[iu]n").matches(t) -> "Tabii! Seninle konuşmak en sevdiğim iş."
+        Regex("bana sans dile|sans dile|bana bol sans dile").matches(t) -> "Bol şans! Elinden geleni yap, gerisi gelir."
+        Regex("(?:bugun )?(?:benim )?dogum gunum(?: bugun)?").matches(t) && "bugun" in t -> "İyi ki doğdun! Nice mutlu yıllara!"
+        Regex("evet mi hayir mi").matches(t) -> listOf("Evet!", "Hayır!").random()
         !soruVardi && TAMAM.matches(t) -> "Başka bir şey olursa buradayım."
         else -> null
     }

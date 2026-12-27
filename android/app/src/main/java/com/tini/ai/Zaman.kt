@@ -103,7 +103,7 @@ object Zaman {
 
     /** Tekrar eden günler: "her gun", "hafta ici", "her pazartesi"; tekrar yoksa boş. */
     fun tekrarBul(t: String): List<DayOfWeek> = when {
-        Regex("\\bhafta ici\\w*\\b").containsMatchIn(t) -> DayOfWeek.entries.take(5)
+        Regex("\\bhafta ici\\w*\\b|\\b(?:okul gunleri|her okul gunu)\\b").containsMatchIn(t) -> DayOfWeek.entries.take(5)
         Regex("\\b(her gun|her sabah|her aksam|her gece|hergun)\\b").containsMatchIn(t) -> DayOfWeek.entries
         Regex("\\bhafta sonlari\\b|\\bher hafta sonu\\b").containsMatchIn(t) -> listOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
         else -> Regex("\\bher ($GUN_SOZU)\\b|\\b($GUN_SOZU)(?:leri|lari)\\b").findAll(t).map { m -> GUNLER.getValue(m.groupValues.drop(1).first { it.isNotEmpty() }) }.distinct().toList()
@@ -224,7 +224,7 @@ object Zaman {
 
     /** Sözden bütünüyle atılacak zamanlar: "her ayın 15'inde", "iki günde bir", "gece yarısı". */
     private val YINELEME = Regex(
-        "(?<!\\p{L})(?:(?:her\\s+)?ayın\\s+(?:son\\s+günü(?:nde)?|(?:\\p{L}+\\s+)?\\S*(?:[ıiuü]nd[ae]|\\d['’]?\\S*))|(?:her\\s+)?ay\\s+sonu(?:nda)?|\\S+\\s+(?:günde|saatte|haftada)\\s+bir|haftada\\s+bir|gün\\s+aşırı|" +
+        "(?<!\\p{L})(?:(?:her\\s+)?ayın\\s+(?:son\\s+günü(?:nde)?|(?:\\p{L}+\\s+)?\\S*(?:[ıiuü]nd[ae]|\\d['’]?\\S*))|(?:her\\s+)?ay\\s+sonu(?:nda)?|(?:her\\s+)?\\S+\\s+(?:günde|saatte|haftada)\\s+bir|haftada\\s+bir|gün\\s+aşırı|" +
             "her\\s+(?:saat(?:\\s+başı)?|yıl|sene|ay)|saat\\s+başı|gece\\s+yarısı(?:nda)?)(?!\\p{L})", RegexOption.IGNORE_CASE,
     )
     private val ZAMAN_SOZU = Regex(

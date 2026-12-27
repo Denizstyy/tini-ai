@@ -122,7 +122,7 @@ class OkulTest {
         assertEquals(null, okul.gunYaz(java.time.LocalDate.of(2026, 12, 26))); assertEquals("1 Ocak 2027: resmî tatil: Yılbaşı.", okul.gunYaz(java.time.LocalDate.of(2027, 1, 1)))
         assertEquals("yarıyıl tatili", OkulTatili.meb(java.time.LocalDate.of(2027, 2, 5))); assertNull(OkulTatili.meb(java.time.LocalDate.of(2027, 2, 8))); assertEquals("Kurban Bayramı", OkulTatili.resmi(java.time.LocalDate.of(2027, 5, 17)))
         is_("takvime ekle yarın dişçi", "2026-12-25 dişçi"); is_("Takvime ekle: cuma saat 5 maç", "2026-12-25T17:00 maç"); is_("cumartesi saat 4'te halı saha takvime ekle", "2026-12-26T16:00 halı saha")
-        assertEquals("2026-12-26T15:00 bir saat sonra halı saha var", h.l.single().let { "${it.zaman} ${it.metin}" })
+        assertEquals("2026-12-26T15:00 bir saat sonra halı sahan var", h.l.single().let { "${it.zaman} ${it.metin}" })
         der("hafta sonu ne var", "halı saha"); der("takvimden halı sahayı sil", "Sildim: halı saha"); assertTrue(h.l.isEmpty()); der("takvime ekle halı saha", "Hangi gün"); der("takvimden dişçiyi sil", "bulamadım")
         eller.yap("yarın tarih sınavım var"); der("iyi geceler", "İyi geceler! Yarın: 2 ders", "tarih sınavı"); der("gelecek hafta ne var", "Gelecek hafta için")
     }
@@ -151,5 +151,10 @@ class OkulTest {
         takvim.l = listOf("2027-01-05 matematik sınavı", "2026-12-30 tarih sınavı"); der("en yakın sınavım ne", "tarih sınavı", "6 gün")
         is_("matematik ödevi ekle yarına", "2026-12-25 matematik ödevi")
         dersler.l = listOf("0 40 14:00 14:50 15:40", "4 matematik", "4 tarih", "4 fizik"); der("kaç ders kaldı", "1 dersin kaldı: fizik")
+    }
+
+    @Test fun hali_saha_ve_disci_yazilir() {
+        is_("Cumartesi saat 3te halı saha var", "2026-12-26T15:00 halı saha"); is_("yarın saat 5te dişçi var", "2026-12-25T17:00 dişçi")
+        for (x in listOf("yarın maç var", "yarın saat 8de maç var")) assertNull(x, eller.yap(x))
     }
 }

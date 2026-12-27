@@ -38,14 +38,96 @@ internal object Matematik {
         return null
     }
 
-    fun coz(soz: String, t: String): String? = denklem(soz) ?: sayilar(t) ?: sekil(t)
+    fun coz(soz: String, t: String): String? = denklem(soz) ?: kesir(soz, t) ?: ozel(t) ?: sayilar(t) ?: sekil(t)
+
+    private fun kesirYaz(pay: Long, payda: Long): String {
+        val b = obeb(abs(pay), abs(payda)).let { if (payda < 0) -it else it }
+        return if (payda / b == 1L) "${pay / b}" else "${pay / b}/${payda / b}"
+    }
+
+    /** "1/2 + 1/3", "12/18 sadeleştir", "0,75 kesir olarak", "3 bölü 4 ondalık". */
+    private fun kesir(soz: String, t: String): String? {
+        val s = soz.trim().trimEnd('?', '.', '=').lowercase(TR).replace('×', '*').replace(Regex("\\s+(?:kaç(?: eder)?|kaçtır|sonucu|hesapla|nedir)$"), "")
+        Regex("(\\d{1,6})\\s*/\\s*(\\d{1,6})\\s*([-+*xç:]|artı|eksi|çarpı|bölü)\\s*(\\d{1,6})\\s*/\\s*(\\d{1,6})").matchEntire(s)?.let { m ->
+            val (a, b, i, c, d) = m.destructured
+            val (p, q, r, w) = listOf(a, b, c, d).map(String::toLong)
+            if (q == 0L || w == 0L) return "Payda sıfır olamaz."
+            val (pay, payda) = when (i) { "+", "artı" -> p * w + r * q to q * w; "-", "eksi" -> p * w - r * q to q * w; "*", "x", "çarpı" -> p * r to q * w; else -> p * w to q * r }
+            if (payda == 0L) return "Sıfıra bölünmez ki."
+            val k = kesirYaz(pay, payda)
+            return "Sonuç $k" + if ('/' in k) ", yani yaklaşık ${yaz(pay.toDouble() / payda)}." else "."
+        }
+        val r = Sayilar.rakamla(t)
+        Regex("(\\d{1,9})(?: bolu |\\s*/\\s*)(\\d{1,9})(?:'?[iıuü]?)\\s*(?:kesrini |kesri )?(?:sadeleş\\S*|en sade hali\\S*)(?:\\s+mısın)?").matchEntire(s.replace(" bölü ", "/"))?.let { m ->
+            val (a, b) = m.groupValues.drop(1).map(String::toLong)
+            if (b == 0L) return "Payda sıfır olamaz."
+            val k = kesirYaz(a, b)
+            return if (k == "$a/$b") "$k zaten en sade hâli." else "$a/$b = $k."
+        }
+        Regex("(\\d{1,9}) (?:bolu )?(\\d{1,9}) (?:ondalik|ondalikli|virgullu)\\w*(?: .*)?").matchEntire(r)?.let { m -> val (a, b) = m.groupValues.drop(1).map(String::toDouble); return if (b == 0.0) "Payda sıfır olamaz." else "${BigDecimal(a / b).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')}." }
+        Regex("(\\d{1,5})[.,](\\d{1,6})(?:[iıuü'])*\\s+(?:kesir|kesre)(?:\\s+\\S+){0,2}").matchEntire(s)?.let { m ->
+            val (tam, ond) = m.destructured
+            val payda = Math.pow(10.0, ond.length.toDouble()).toLong()
+            return "$tam,$ond = ${kesirYaz(tam.toLong() * payda + ond.toLong(), payda)}."
+        }
+        return null
+    }
+
+    private val ACI = mapOf(0 to listOf("0", "1", "0"), 30 to listOf("1/2", "√3/2", "√3/3"), 45 to listOf("√2/2", "√2/2", "1"), 60 to listOf("√3/2", "1/2", "√3"), 90 to listOf("1", "0", "tanımsız"), 180 to listOf("0", "-1", "0"))
+
+    /** Trigonometri, logaritma, kombinasyon, sıralama, hız problemi. */
+    private fun ozel(t: String): String? {
+        val r = Sayilar.rakamla(t)
+        Regex("(sin|sinus|cos|kosinus|tan|tanjant) (\\d{1,3})(?: derece)?$SORU").matchEntire(r)?.let { m ->
+            val i = when (m.groupValues[1].first()) { 's' -> 0; 't' -> 2; else -> 1 }
+            val d = m.groupValues[2].toInt()
+            val ad = listOf("sin", "cos", "tan")[i]
+            ACI[d]?.let { return "$ad $d° = ${it[i]}." }
+            val rad = Math.toRadians(d.toDouble())
+            if (i == 2 && d % 180 == 90) return "tan $d° tanımsız."
+            return "$ad $d° yaklaşık ${BigDecimal(listOf(Math.sin(rad), Math.cos(rad), Math.tan(rad))[i]).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')}."
+        }
+        Regex("(?:log|logaritma) (?:(\\d{1,3}) tabaninda )?(\\d{1,9})$SORU").matchEntire(r)?.let { m ->
+            val taban = m.groupValues[1].toIntOrNull() ?: 10
+            val x = m.groupValues[2].toDouble()
+            if (x <= 0 || taban < 2) return null
+            return "log${if (taban == 10) "" else " $taban tabanında"} ${m.groupValues[2]} = ${yaz(Math.log(x) / Math.log(taban.toDouble()))}."
+        }
+        Regex("(\\d{1,2}) ?(?:in|un|nin|nun)? (\\d{1,2}) ?(?:li|lu)? (kombinasyon|permutasyon)\\w*$SORU").matchEntire(r)?.let { m ->
+            val (n, k) = m.groupValues.drop(1).take(2).map(String::toLong)
+            if (k > n) return "$n elemandan $k tane seçilemez."
+            var s = java.math.BigInteger.ONE
+            for (i in 0 until k) s = s * java.math.BigInteger.valueOf(n - i)
+            if (m.groupValues[3] == "kombinasyon") for (i in 1..k) s = s / java.math.BigInteger.valueOf(i)
+            return "$n'in $k'li ${if (m.groupValues[3] == "kombinasyon") "kombinasyonu" else "permütasyonu"} $s.".replace("'in", " elemanın").replace("'li", "'li")
+        }
+        val n = SAYI.findAll(r).map { it.value }.toList()
+        val soz = SAYI.replace(r, " ").trim().replace(Regex("\\s+"), " ")
+        if (n.size in 2..20) {
+            val d = n.map { it.replace(',', '.').toDouble() }
+            if (Regex("(?:(?:su |bu )?sayilari )?(?:(?:kucukten buyuge|buyukten kucuge) (?:dogru )?)?(?:sirala|siralar misin)").matches(soz)) return (if ("buyukten" in soz) d.sortedDescending() else d.sorted()).joinToString { yaz(it) } + "."
+            if (Regex("(?:en )?(?:buyuk|buyugu) (?:hangisi|olan|sayi)(?: hangisi)?|hangisi (?:daha |en )?buyuk").matches(soz)) return "En büyüğü ${yaz(d.max())}."
+            if (Regex("(?:en )?(?:kucuk|kucugu) (?:hangisi|olan|sayi)(?: hangisi)?|hangisi (?:daha |en )?kucuk").matches(soz)) return "En küçüğü ${yaz(d.min())}."
+        }
+        // Yol, hız, zaman.
+        if (n.size == 2 && Regex("\\b(?:hiz\\w*|gid\\w*|yol\\w*|sur\\w*)\\b").containsMatchIn(r) && Regex("\\bkac\\b").containsMatchIn(r)) {
+            fun bul(birim: String) = Regex("(\\d+(?:[.,]\\d+)?) (?:$birim)").find(r)?.groupValues?.get(1)?.replace(',', '.')?.toDouble()
+            val hiz = bul("km[ /](?:saat|sa|h)\\b|(?:km|kilometre)\\w* hiz\\w*")
+            val yol = Regex("(\\d+(?:[.,]\\d+)?) (?:km|kilometre)(?![ /](?:saat|sa|h|hiz)\\b)(?!\\w* hiz)").find(r)?.groupValues?.get(1)?.replace(',', '.')?.toDouble()
+            val sure = Regex("(?<!km[ /])(?<!kilometre )\\b(\\d+(?:[.,]\\d+)?) saat\\w*").find(r)?.groupValues?.get(1)?.replace(',', '.')?.toDouble()
+            if (hiz != null && yol != null && sure == null && hiz > 0) return "${yaz(yol / hiz)} saatte gider. Zaman = yol / hız."
+            if (hiz != null && sure != null && yol == null) return "${yaz(hiz * sure)} kilometre gider. Yol = hız × zaman."
+            if (yol != null && sure != null && hiz == null && sure > 0) return "Hızı saatte ${yaz(yol / sure)} kilometre. Hız = yol / zaman."
+        }
+        return null
+    }
 
     fun yaz(d: Double): String = BigDecimal(d).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
 
     /** "3x + 5 = 20", "x² - 5x + 6 = 0": birinci ve ikinci derece. */
     private fun denklem(soz: String): String? {
-        if ('=' !in soz || soz.length > 80) return null
-        val s = soz.lowercase(TR).replace(Regex("(?<!\\p{L})x\\s+(?:kaç|kac|nedir|ne)\\p{L}*|(?<!\\p{L})(?:ise|denklem\\p{L}*|çöz\\p{L}*|coz\\p{L}*|misin|bul|tini)(?!\\p{L})|[?!:]"), " ")
+        if ('=' !in soz && !Regex("eşittir", RegexOption.IGNORE_CASE).containsMatchIn(soz) || soz.length > 80) return null
+        val s = soz.lowercase(TR).replace("eşittir", "=").replace(Regex("(?<!\\p{L})artı(?!\\p{L})"), "+").replace(Regex("(?<!\\p{L})eksi(?!\\p{L})"), "-").replace(Regex("(?<!\\p{L})çarpı(?!\\p{L})"), "*").replace(Regex("(?<!\\p{L})bölü(?!\\p{L})"), "/").replace(Regex("x['’]?\\s*(?:in\\s+)?kare(?:si)?(?!\\p{L})"), "x^2").replace(Regex("(?<!\\p{L})x\\s+(?:kaç|kac|nedir|ne)\\p{L}*|(?<!\\p{L})(?:ise|denklem\\p{L}*|çöz\\p{L}*|coz\\p{L}*|misin|bul|tini)(?!\\p{L})|[?!:]"), " ")
             .replace("²", "^2").replace('−', '-').replace('×', '*').replace('·', '*').replace('÷', '/').replace(',', '.').replace(Regex("\\s+"), "").trimEnd('.')
         if (!Regex("[\\dx+\\-*/().^]+=[\\dx+\\-*/().^]+").matches(s) || 'x' !in s) return null
         val acik = s.replace("x^2", "(x*x)").replace(Regex("(?<=[\\d)x])(?=[x(])|(?<=\\))(?=\\d)"), "*")
