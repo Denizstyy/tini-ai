@@ -30,6 +30,17 @@ class ParcaTest {
         assertTrue("Şu an" in Zihin.istek("", emptyList(), "Bugün hangi bayram var", null).toString())
     }
 
+    @Test fun sunucu_hatasi_internet_yok_sanilmaz() {
+        val s = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        s.createContext("/") { x -> x.sendResponseHeaders(202, -1); x.close() }; s.start()
+        try {
+            val k = "http://127.0.0.1:${s.address.port}/"
+            val e = Eller(SahteTelefon(), Internet(k, k, k, k, k), BellekNot(), BellekNot(), BellekHatirlatici(), { Ayar() }, {})
+            fun metin(x: String) = (e.yap(x) as ElSonucu.Cevap).metin
+            assertTrue(metin("internette kedi maması ara"), "Arama sitesi" in metin("internette kedi maması ara")); assertTrue("cevap vermiyor" in metin("Ankara'da hava nasıl"))
+        } finally { s.stop(0) }
+    }
+
     @Test fun internet_sayfalari_okunur() {
         val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         fun ver(yol: String, govde: String) = s.createContext(yol) { x -> val b = govde.toByteArray(); x.sendResponseHeaders(200, b.size.toLong()); x.responseBody.use { it.write(b) } }

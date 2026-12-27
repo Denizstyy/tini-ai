@@ -50,6 +50,8 @@ class GercekResimTest {
             if (satir.isBlank()) { sohbet = yeni(); println("---"); continue }
             val (soz, beklenen, yol) = satir.split('\t') + listOf("", "")
             val ad = yol.takeIf { it.isNotEmpty() }?.let { resimler.ekle(paylasilan(File(it))) }
+            // Soruyu yazmak zaman alır; Tini o arada resme bakmaya başlar.
+            System.getenv("TINI_YAZMA_SN")?.toLongOrNull()?.takeIf { ad != null }?.let { sohbet.resmeHazirlan(ad!!); Thread.sleep(it * 1000) }
             val bas = System.nanoTime()
             val once = sohbet.mesajlar.value.size
             sohbet.yaz(soz, ad)

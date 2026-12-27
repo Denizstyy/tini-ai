@@ -39,6 +39,7 @@ class Motor(
     private var users = 0
     private val inUse get() = users > 0
     private var memoryShort = false
+    private var hidden = false
 
     val running: Boolean @Synchronized get() = process?.isAlive == true
 
@@ -53,6 +54,7 @@ class Motor(
      */
     @Synchronized
     fun ensureRunning(modelFile: File, goz: File? = null, isActive: () -> Boolean = { true }): MotorAdresi {
+        hidden = false
         users++ // Matched by done(), also after a failure.
         idleStop?.cancel(false)
         val current = endpoint
@@ -76,6 +78,8 @@ class Motor(
             "--jinja",
             "--reasoning", "off",
             "--cache-ram", "0",
+            // Without it Gemma cannot step back even one word in what it has read, and starts over, picture included.
+            "--swa-full",
             "--no-webui",
         ) + (if (goz == null) emptyList() else listOf("--mmproj", goz.path))
         val builder = ProcessBuilder(command)
@@ -123,6 +127,14 @@ class Motor(
     }
 
     /**
+     * Nothing of Tini is on the screen any more. The model is the largest thing in the phone's memory, so
+     * Android would close the whole app for it: keep it only for a short look at another app.
+     */
+    fun arkaPlanda() {
+        timer.execute { synchronized(this) { hidden = true; if (process?.isAlive == true && !inUse) scheduleIdleStop() } }
+    }
+
+    /**
      * Android is short of memory, or the app went to the background: stop soon, but let a
      * running turn finish (opening an app also sends the app to the background). Returns at
      * once, so it is safe on the main thread.
@@ -159,7 +171,7 @@ class Motor(
 
     private fun scheduleIdleStop() {
         idleStop?.cancel(false)
-        val seconds = if (memoryShort) MEMORY_SHORT_S else TimeUnit.MINUTES.toSeconds(IDLE_MINUTES)
+        val seconds = if (memoryShort) MEMORY_SHORT_S else if (hidden) HIDDEN_S else TimeUnit.MINUTES.toSeconds(IDLE_MINUTES)
         idleStop = timer.schedule({ stopIfIdle() }, seconds, TimeUnit.SECONDS)
     }
 
@@ -202,6 +214,7 @@ class Motor(
         private const val START_TIMEOUT_S = 180L
         private const val IDLE_MINUTES = 5L
         private const val MEMORY_SHORT_S = 20L
+        private const val HIDDEN_S = 90L
         internal const val NO_MEMORY = "Telefonda bunun için yeterli boş bellek yok. Diğer uygulamaları kapatıp yeniden dene."
 
         /** Big cores only on most phones: 4 threads beats 8 that include the small cores. */

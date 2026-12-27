@@ -164,14 +164,27 @@ class GozTest {
         }
     }
 
-    @Test fun yazi_okunmayacaksa_kucuk_resim_gider() = SahteSunucu("Kedi.", "Sarı.", "Miyav.", "Evet.").use { s ->
+    @Test fun dikkatli_bak_denmedikce_kucuk_resim_gider() = SahteSunucu("Kedi.", "Sarı.", "Miyav.", "Evet.").use { s ->
         val z = Zihin({ _, _ -> s.adres(true) }, resimOku = oku, kucukOku = { "kucuk-$it".toByteArray() })
         var g = emptyList<Mesaj>()
-        for ((soz, resim) in listOf("Bu ne?" to "b.jpg", "Rengi ne?" to null, "Burada ne yazıyor?" to null, "Emin misin?" to null)) {
+        for ((soz, resim) in listOf("Bu ne?" to "b.jpg", "Burada ne yazıyor?" to null, "Yanlış okudun, daha dikkatli bak" to null, "Toplam kaç?" to null)) {
             z.cevapla("", g, soz, null, { true }, resim) {}
             g = g + Mesaj(true, soz, resim = resim) + Mesaj(false, "Tamam.")
         }
-        assertEquals("yazı okunduktan sonra ayrıntılısı kalır", listOf("kucuk-b.jpg", "kucuk-b.jpg", "b.jpg", "b.jpg"), s.gelen.map { i -> listOf("kucuk-b.jpg", "b.jpg").single { "base64," + b64(it) + "\"" in i } })
+        assertEquals("büyüğüne bir kez bakınca o kalır", listOf("kucuk-b.jpg", "kucuk-b.jpg", "b.jpg", "b.jpg"), s.gelen.map { i -> listOf("kucuk-b.jpg", "b.jpg").single { "base64," + b64(it) + "\"" in i } })
+    }
+
+    @Test fun soru_yazilirken_resme_bakilir() = SahteSunucu("x", "Kedi.").use { s ->
+        var acik = 0
+        val z = Zihin({ _, _ -> acik++; s.adres(true) }, resimOku = oku) { acik-- }
+        val g = soru(1)
+        z.onceden("", g, "b.jpg"); z.cevapla("", g, "Bu ne?", null, { true }, "b.jpg") {}
+        assertEquals(0, acik)
+        val (once, sonra) = s.gelen
+        assertTrue(once, "\"max_tokens\":1," in once + "," && "\"stream\":false" in once)
+        fun resmeKadar(x: String) = x.substringAfter("\"messages\"").substringBefore("Resme bak. ")
+        assertEquals("aynı baş: motor resme bir daha bakmaz", resmeKadar(once), resmeKadar(sonra))
+        Zihin({ _, _ -> throw MotorHatasi("Bellek yetmedi") }, resimOku = oku).onceden("", g, "b.jpg") // Susar.
     }
 
     @Test fun yazismanin_basi_her_sozde_kaymaz() {
