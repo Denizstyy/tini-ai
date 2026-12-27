@@ -260,13 +260,21 @@ class GozTest {
     private fun sahteMotor(klasor: File): File = File(klasor, "libllama-server.so").apply {
         writeText(
             """#!/usr/bin/env python3
-import sys, http.server
+import sys, os, json, http.server
 open(sys.argv[0] + ".log", "a").write(" ".join(sys.argv[1:]) + "\n")
 class S(http.server.BaseHTTPRequestHandler):
     def do_GET(self): self.send_response(200); self.end_headers()
     def log_message(self, *a): pass
+    def do_POST(self):
+        d = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["filename"]
+        yol = sys.argv[sys.argv.index("--slot-save-path") + 1] + d
+        is_ = self.path.split("=")[1]
+        open(sys.argv[0] + ".log", "a").write(is_ + "\n")
+        if is_ == "save": open(yol, "w").write("okunan")
+        elif open(yol).read() != "okunan": os._exit(1)
+        self.send_response(200); self.end_headers()
 if "oldur" in " ".join(sys.argv):
-    import os; os.kill(os.getpid(), 9)
+    os.kill(os.getpid(), 9)
 http.server.HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), S).serve_forever()
 """,
         )
@@ -287,7 +295,7 @@ http.server.HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])
             assertEquals("gözlü motor düz soruya da bakar", b, m.ensureRunning(zihin))
             assertEquals(b, m.ensureRunning(zihin, goz))
             assertTrue(!m.ensureRunning(zihin2).goz)
-            val acilislar = File(p.path + ".log").readLines()
+            val acilislar = File(p.path + ".log").readLines().filter { "--model" in it }
             assertEquals(listOf(false, true, false), acilislar.map { "--mmproj ${goz.path}" in it })
             val h = runCatching { m.ensureRunning(zihin, f("oldur.gguf")) }.exceptionOrNull()
             assertTrue("Android belleği geri aldıysa öyle denir: $h", h is MotorHatasi && "bellek" in h.message!!)
@@ -311,5 +319,49 @@ http.server.HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])
         } finally {
             m.stop()
         }
+    }
+
+    @Test fun motor_okudugunu_unutmaz() {
+        val c = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val k = File(c.cacheDir, "motor3").apply { mkdirs() }
+        val yuva = File(c.cacheDir, "yuva")
+        val p = sahteMotor(k)
+        val zihin = File(k, "z.gguf").apply { writeText("x") }
+        fun isler() = File(p.path + ".log").readLines().map { if ("--model" in it) "ac" else it }.also { File(p.path + ".log").delete() }
+        fun bekle(ne: String, oldu: () -> Boolean) { val son = System.nanoTime() + 10_000_000_000; while (!oldu()) { assertTrue(ne, System.nanoTime() < son); Thread.sleep(20) } }
+        val m = Motor(c, k, p, File(k, "gunluk"), 2)
+        try {
+            m.ensureRunning(zihin); m.done()
+            bekle("ilk okunan saklanır") { yuva.list().orEmpty().any { it.endsWith("-6.bin") } }
+            m.ensureRunning(zihin); m.done(); m.stop()
+            assertEquals(listOf("ac", "save", "save"), isler())
+            m.ensureRunning(zihin)
+            m.baskaIs(); m.done(); m.stop() // Çizim tarifi sohbetin yerine saklanmaz.
+            assertEquals(listOf("ac", "restore", "save"), isler())
+            m.ensureRunning(zihin); m.baskaIs(); m.done(); m.ensureRunning(zihin); m.done(); m.stop()
+            assertEquals("tariften sonra sohbet geri gelir", listOf("ac", "restore", "save", "restore", "save"), isler())
+            yuva.listFiles()!!.single().writeText("bozuk!")
+            assertTrue("bozuk dosya motoru düşürse de Tini açılır", m.ensureRunning(zihin).baseUrl.isNotEmpty() && m.running)
+            m.done(); m.stop()
+            assertEquals(listOf("ac", "restore", "ac"), isler().take(3))
+            yuva.listFiles()!!.single().writeText("yarı"); m.ensureRunning(zihin); m.done(); m.stop()
+            assertEquals("kısa kalmış dosya hiç verilmez", "ac", isler().let { it[0].also { _ -> assertTrue("restore" !in it) } })
+            m.ensureRunning(zihin); m.done(); m.unut()
+            bekle("silinen sohbet dosyada da kalmaz") { yuva.list()!!.isEmpty() }
+            m.stop()
+            assertEquals(0, yuva.list()!!.size)
+        } finally {
+            m.stop()
+        }
+    }
+
+    @Test fun yazarken_yazisma_okunur() = SahteSunucu("x", "Mavi.").use { s ->
+        val z = Zihin({ _, _ -> s.adres(false) })
+        val g = soru(1)
+        z.onceden("", g, null); z.cevapla("", g, "En sevdiğin renk?", null, { true }) {}
+        val (once, sonra) = s.gelen
+        fun soruyaKadar(x: String) = x.substringAfter("\"messages\"").substringBeforeLast("{\"role\":\"user\"")
+        assertEquals(soruyaKadar(once), soruyaKadar(sonra))
+        assertTrue("soru 1" in once)
     }
 }

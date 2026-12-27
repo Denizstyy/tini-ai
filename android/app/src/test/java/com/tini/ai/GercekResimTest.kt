@@ -18,7 +18,8 @@ import java.io.File
 /**
  * Gerçek zihin, göz ve fırçayla yazılı sohbet: resim gösterilir, sorulur, çizdirilir. Ortam: TINI_SERVER, TINI_MODEL, TINI_GOZ,
  * TINI_CIZ (bu bilgisayar için derlenmiş tini-ciz), TINI_FIRCA ve TINI_SENARYO. Senaryonun her satırı "söz", isteğe bağlı olarak
- * sekmeyle ayrılmış "cevapta geçmesi gereken" ve "resmin yolu"dur; boş satır yeni sohbet demektir. Çizilenler build/cizimler'dedir.
+ * sekmeyle ayrılmış "cevapta geçmesi gereken" ve "resmin yolu"dur; boş satır yeni sohbet demektir,
+ * "!kapat" motoru kapatır. Çizilenler build/cizimler'dedir.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
@@ -31,7 +32,7 @@ class GercekResimTest {
         val c = ApplicationProvider.getApplicationContext<android.app.Application>()
         val resimler = Resimler(c)
         val motor = Motor(c, File(s!!).parentFile!!, File(s), File("build/motor.log"), 4)
-        val zihin = Zihin({ goz, a -> motor.ensureRunning(File(m!!), if (goz) File(g!!) else null, a) }, { emptyList() }, { resimler.oku(it) }, { resimler.kucukOku(it) }) { motor.done() }
+        val zihin = Zihin({ goz, a -> motor.ensureRunning(File(m!!), if (goz) File(g!!) else null, a) }, { emptyList() }, { resimler.oku(it) }, { resimler.kucukOku(it) }, motor::baskaIs) { motor.done() }
         val ressam = TelefonRessami(zihin, Firca(File(ciz!!).parentFile!!, File(ciz), 4), resimler, { File(f!!) }, { Long.MAX_VALUE }, motor::stop, c.cacheDir)
         val cizimler = File("build/cizimler").apply { deleteRecursively(); mkdirs() }
         val olmadi = mutableListOf<String>()
@@ -48,10 +49,11 @@ class GercekResimTest {
         var n = 0
         for (satir in File(senaryo!!).readLines().filterNot { it.startsWith("#") }) {
             if (satir.isBlank()) { sohbet = yeni(); println("---"); continue }
+            if (satir == "!kapat") { motor.stop(); println("(motor kapandı)"); continue }
             val (soz, beklenen, yol) = satir.split('\t') + listOf("", "")
             val ad = yol.takeIf { it.isNotEmpty() }?.let { resimler.ekle(paylasilan(File(it))) }
             // Soruyu yazmak zaman alır; Tini o arada resme bakmaya başlar.
-            System.getenv("TINI_YAZMA_SN")?.toLongOrNull()?.takeIf { ad != null }?.let { sohbet.resmeHazirlan(ad!!); Thread.sleep(it * 1000) }
+            System.getenv("TINI_YAZMA_SN")?.toLongOrNull()?.takeIf { ad != null }?.let { sohbet.hazirlan(ad!!); Thread.sleep(it * 1000) }
             val bas = System.nanoTime()
             val once = sohbet.mesajlar.value.size
             sohbet.yaz(soz, ad)

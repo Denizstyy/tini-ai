@@ -58,25 +58,24 @@ class Zihin(
     private val resimOku: (String) -> ByteArray? = { null },
     /** Aynısının küçüğü: yazıyı da sayıları da okumaya yeter, bakması yarı sürer. */
     private val kucukOku: (String) -> ByteArray? = resimOku,
+    /** Motor birazdan sohbetten başka bir şey okuyacak. */
+    private val baskaIs: () -> Unit = {},
     private val bitti: () -> Unit = {},
 ) {
     /** Zihne giden yazışmanın ilk mesajı. Yerinde kaldıkça model eski sözleri ve resmi baştan okumaz. */
     @Volatile private var bastaki: Mesaj? = null
 
-    /** Motoru önceden açar; olmazsa susar, soru sorulunca yine denenir ve orada söylenir. */
-    fun isit(gecmis: List<Mesaj>) {
-        try { adres(bakilan(gecmis, null) != null) { true } } catch (e: Exception) { /* Yukarıda */ } finally { bitti() }
-    }
-
     /**
-     * Yazı alanına eklenen [resim]e, soru daha yazılırken bakar: motor gördüğünü aklında tutar, soru gelince yalnız onu okur.
-     * Soru önce gelirse motorda sırasını bekler, bakılan boşa gitmez.
+     * Soru daha yazılırken ya da söylenirken motoru açar, yazışmayı okutur ve yazı alanına eklenen [resim]e baktırır: motor
+     * bunları aklında tutar, soru gelince yalnız onu okur. Soru önce gelirse motorda sırasını bekler, okunan boşa gitmez.
      */
-    fun onceden(isim: String, gecmis: List<Mesaj>, resim: String) {
+    fun onceden(isim: String, gecmis: List<Mesaj>, resim: String?) {
         try {
-            val a = adres(true) { true }
-            if (!a.goz) return
-            val i = istek(isim, gecmis, "", null, hafiza(), a.model, resim = resim, resimOku = kucukOku)
+            val bakilan = bakilan(gecmis, resim)
+            val a = adres(bakilan != null) { true }
+            if (resim != null && !a.goz) return
+            val ayrintili = ayrintili(gecmis, "", resim)
+            val i = istek(isim, gecmis, "", null, hafiza(), a.model, resim = resim, bastaki = bastaki, basladi = { bastaki = it }) { if (!a.goz) null else if (ayrintili) resimOku(it) else kucukOku(it) }
             val c = baglan(a)
             try {
                 c.outputStream.use { it.write(JsonObject(i + ("max_tokens" to JsonPrimitive(1)) + ("stream" to JsonPrimitive(false))).toString().toByteArray()) }
@@ -119,7 +118,7 @@ class Zihin(
     /** Kullanıcının istediği resmin tarifi. [eski]: değiştirilecek resmin tarifi; konusu bilinmeyebilir. */
     fun tarif(soz: String, eski: Tarif?, aktif: () -> Boolean): Tarif {
         val o = try {
-            JSON.parseToJsonElement(sor(false, false, aktif, { tarifIstegi(soz, eski) }) {}) as? JsonObject
+            JSON.parseToJsonElement(sor(false, false, aktif, { baskaIs(); tarifIstegi(soz, eski) }) {}) as? JsonObject
         } catch (e: SerializationException) {
             null
         }

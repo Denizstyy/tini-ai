@@ -69,7 +69,7 @@ class TiniApp : Application() {
         kapsam.launch(Dispatchers.IO) {
             try {
                 val yeni = synchronized(resimKilidi) { resimler.ekle(adres).also { yeni -> taslak.getAndUpdate { yeni }?.let { resimleriSil(setOf(it)) } } }
-                if (modeller.zihinYolu() != null && modeller.gozYolu() != null) sohbet.resmeHazirlan(yeni)
+                if (modeller.zihinYolu() != null && modeller.gozYolu() != null) sohbet.hazirlan(yeni)
             } catch (e: ResimHatasi) { uyari.value = e.message }
         }
     }
@@ -142,11 +142,11 @@ class TiniApp : Application() {
             val z = modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç.")
             motor.ensureRunning(z, if (goz) modeller.gozYolu() else null, isActive = aktif)
         }
-        val zihin = Zihin(adres, { hafiza.oku() }, { resimler.oku(it) }, { resimler.kucukOku(it) }) { motor.done() }
+        val zihin = Zihin(adres, { hafiza.oku() }, { resimler.oku(it) }, { resimler.kucukOku(it) }, bitti = { motor.done() }, baskaIs = motor::baskaIs)
         val ressam = TelefonRessami(zihin, firca, resimler, modeller::fircaYolu, { ModelDeposu.bosBellek(this) }, motor::stop, cacheDir)
         sohbet = Sohbet(
             kapsam, { ayarlar.simdi }, eller, zihin, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")), ressam, ::resimleriSil,
-            bitti = ses::kullanildi,
+            bitti = ses::kullanildi, unutuldu = motor::unut,
         )
         resimleriTemizle() // Uygulama yarıda kapandıysa kalanlar.
         kapsam.launch {
@@ -167,11 +167,17 @@ class TiniApp : Application() {
     /** Tini kendiliğinden konuşur; ekranda değilse yalnızca sohbete yazar, bildirim zaten çalar. */
     fun seslen(metin: String) = sohbet.seslen(metin, sesli = (onde.value || MaskotServisi.calisiyor) && modeller.konusabilir())
 
-    fun sinama() = Sinama(this, modeller::zihinYolu, modeller::gozYolu, modeller::fircaYolu, { zihin, goz -> motor.ensureRunning(zihin, goz) }, motor::done, motor::stop, firca, ses::ver) { ayarlar.simdi }
+    fun sinama() = Sinama(this, modeller::zihinYolu, modeller::gozYolu, modeller::fircaYolu, { zihin, goz -> motor.ensureRunning(zihin, goz).also { motor.baskaIs() } }, motor::done, motor::stop, firca, ses::ver) { ayarlar.simdi }
 
     /** Zihin ya da modeller değişti: açık motor kapanır, sıradaki söz yenisiyle başlar. */
     fun zihniBirak() {
         kapsam.launch(Dispatchers.IO) { motor.stop() }
+    }
+
+    /** Soru yazılmaya başlandı: zihin şimdiden uyansın. Bellek darsa beklenir, ötekiler kapanmasın. */
+    fun yaziliyor() {
+        val b = android.app.ActivityManager.MemoryInfo().also { getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }
+        if (!b.lowMemory && modeller.zihinYolu() != null) sohbet.hazirlan()
     }
 
     /** Sohbet ekranı yeniden göründü. */

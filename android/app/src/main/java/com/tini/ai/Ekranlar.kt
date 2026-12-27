@@ -215,6 +215,8 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
         )
     }
     val yazili = metin.isNotBlank() || taslak != null
+    val basladi = metin.length >= 3
+    LaunchedEffect(basladi) { if (basladi) c.tini.yaziliyor() }
     val gider = yazili && (taslak == null || gorebilir)
     val gonder = {
         // Resim önce yazı alanından alınır: tam o sırada yenisi eklenirse gönderilen silinmesin.
