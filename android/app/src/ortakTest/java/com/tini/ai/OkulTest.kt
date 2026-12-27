@@ -82,4 +82,23 @@ class OkulTest {
         fun g(s: String) = Zaman.gunBul(Sayilar.rakamla(sade(s)), b).toString()
         assertEquals("2027-02-24", g("iki ay sonra")); assertEquals("2027-12-24", g("1 yıl sonra")); assertEquals("2028-02-29", g("29 şubatta")); assertEquals("2027-01-15", g("15 ocağa")); assertEquals("2027-12-03", g("3 aralığa")); assertEquals("null", g("31 nisan"))
     }
+
+    @Test fun randevu_ve_dogum_gunu() {
+        fun hat() = h.l.map { "${it.zaman} ${it.metin} ${it.her}".trim() }
+        is_("yarın saat 3'te dişçim var", "2026-12-25T15:00 dişçi"); assertEquals(listOf("2026-12-25T14:00 bir saat sonra dişçin var"), hat())
+        is_("Cuma günü maçım var", "2026-12-25 maç"); assertEquals(listOf("2026-12-24T18:00 yarın maçın var"), hat())
+        is_("cuma saat 10'da fizik sınavım var", "2026-12-25T10:00 fizik sınavı"); assertEquals(listOf("2026-12-24T18:00 yarın fizik sınavın var"), hat())
+        is_("Yarın Galatasaray maçı var"); is_("5 martta annemin doğum günü var", "0000-03-05 annemin doğum günü"); assertEquals(listOf("2027-03-05T09:00 bugün annemin doğum günü yil"), hat())
+        is_("doğum günüm 12 mayıs", "0000-05-12 senin doğum günün"); is_("annemin doğum günü için ne alayım"); is_("Ali'nin doğum günü 1 Ocak", "0000-01-01 Ali'nin doğum günü")
+        der("Ali'nin doğum gününe kaç gün var", "1 Ocak 2027, 8 gün var"); der("babamın doğum günü ne zaman", "Bilmiyorum"); assertNull(eller.yap("Atatürk'ün doğum günü ne zaman"))
+        saat = LocalDateTime.of(2027, 1, 2, 9, 0); der("doğum günleri", "1 Ocak 2028")
+    }
+
+    @Test fun gunun_ozeti() {
+        der("Yarın ne var?", "bir şey yok")
+        for (s in listOf("Cuma derslerim: matematik, fizik", "yarın 14.30'da toplantım var", "Yarın dokuzda ilacımı hatırlat", "Her gün onda çayı hatırlat", "yarın tarih sınavım var")) eller.yap(s)
+        der("Yarın ne var?", "Yarın: 2 ders: matematik, fizik; tarih sınavı; toplantı saat 14.30; saat 9.00 hatırlatma: ilacımı; saat 10.00 hatırlatma: çayı.")
+        der("bu hafta ne var", "tarih sınavı, yarın"); der("yarınki programım", "matematik"); der("bugün işim var mı", "Bugün için")
+        eller.yap("toplantımı sil"); assertTrue(h.l.none { "toplantı" in it.metin })
+    }
 }

@@ -42,7 +42,7 @@ class HatirlaticiDeposu(private val c: Context, private val f: File = File(c.fil
     private fun oku(): List<Hatirlatma> = okuDosya(f) { Json.parseToJsonElement(it).jsonArray }.orEmpty().mapNotNull {
         try {
             val o = it.jsonObject
-            Hatirlatma(o["no"]!!.jsonPrimitive.int, LocalDateTime.parse(o["zaman"]!!.jsonPrimitive.content), o["metin"]!!.jsonPrimitive.content, gunler(o["gunler"]?.jsonPrimitive?.contentOrNull))
+            Hatirlatma(o["no"]!!.jsonPrimitive.int, LocalDateTime.parse(o["zaman"]!!.jsonPrimitive.content), o["metin"]!!.jsonPrimitive.content, gunler(o["gunler"]?.jsonPrimitive?.contentOrNull), o["her"]?.jsonPrimitive?.contentOrNull.orEmpty())
         } catch (e: Exception) {
             null
         }
@@ -50,17 +50,17 @@ class HatirlaticiDeposu(private val c: Context, private val f: File = File(c.fil
 
     private fun yaz(l: List<Hatirlatma>) {
         _liste.value = l.sortedBy { it.zaman }
-        yazDosya(f, JsonArray(l.map { h -> buildJsonObject { put("no", h.no); put("zaman", h.zaman.toString()); put("metin", h.metin); if (h.tekrar.isNotEmpty()) put("gunler", gunYazisi(h.tekrar)) } }).toString())
+        yazDosya(f, JsonArray(l.map { h -> buildJsonObject { put("no", h.no); put("zaman", h.zaman.toString()); put("metin", h.metin); if (h.tekrar.isNotEmpty()) put("gunler", gunYazisi(h.tekrar)); if (h.her.isNotEmpty()) put("her", h.her) } }).toString())
     }
 
     override fun hepsi(): List<Hatirlatma> = _liste.value
 
     @Synchronized
-    override fun ekle(zaman: LocalDateTime, metin: String, tekrar: List<DayOfWeek>): Boolean {
+    override fun ekle(zaman: LocalDateTime, metin: String, tekrar: List<DayOfWeek>, her: String): Boolean {
         // Numara yeniden kullanılmaz: ekranda duran eski bildirimin yerine yenisi geçmesin, "ertele"si yenisini ertelemesin.
         val no = maxOf(kayit.getInt("no", 0), hepsi().maxOfOrNull { it.no } ?: 0) + 1
         kayit.edit().putInt("no", no).apply()
-        val h = Hatirlatma(no, zaman.withNano(0), metin.take(200), tekrar)
+        val h = Hatirlatma(no, zaman.withNano(0), metin.take(200), tekrar, her)
         yaz(hepsi() + h)
         kur(h)
         return Build.VERSION.SDK_INT < 33 || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -77,7 +77,7 @@ class HatirlaticiDeposu(private val c: Context, private val f: File = File(c.fil
     fun gelenler(simdi: LocalDateTime = LocalDateTime.now()): List<Hatirlatma> {
         val (gelen, kalan) = hepsi().partition { it.zaman <= simdi.plusSeconds(5) }
         if (gelen.isEmpty()) return gelen
-        val siradaki = gelen.filter { it.tekrar.isNotEmpty() }.map { it.copy(zaman = Zaman.siradaki(it.tekrar, it.zaman.toLocalTime(), maxOf(simdi, it.zaman))) }
+        val siradaki = gelen.mapNotNull { it.sonraki(simdi) }
         yaz(kalan + siradaki)
         siradaki.forEach(::kur)
         return gelen

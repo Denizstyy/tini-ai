@@ -674,7 +674,7 @@ private fun Aklimdakiler() {
         )
     }
     for (h in hatirlatmalar) AkilSatiri(h.metin, h.neZaman(bugun)) { app.hatirlaticilar.sil(h.no) }
-    for (i in isler) AkilSatiri(i.ad, Zaman.gunAdi(i.gun, bugun)) { app.okul.sil(i); isler = app.okul.isler() }
+    for (i in isler) AkilSatiri(i.ad, app.okul.neZaman(i)) { app.okul.sil(i); isler = app.okul.isler() }
     for ((g, l) in program) AkilSatiri(l.joinToString(), "${g.getDisplayName(java.time.format.TextStyle.FULL, TR)} dersleri") { app.okul.gunuSil(g); program = app.okul.program() }
     alinacak.forEachIndexed { i, n -> AkilSatiri(n, "Alışveriş listesi") { app.liste.yaz(alinacak.filterIndexed { k, _ -> k != i }); alinacak = app.liste.oku() } }
     notlar.forEachIndexed { i, n -> AkilSatiri(n, "Not") { app.notlar.yaz(notlar.filterIndexed { k, _ -> k != i }); notlar = app.notlar.oku() } }
