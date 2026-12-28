@@ -36,6 +36,28 @@ internal object Matematik {
         return "$dogru doğru $y yanlış: ${yaz(n)} net. " + if (lgs) "Üç yanlış bir doğruyu götürür diye hesapladım." else "Dört yanlış bir doğruyu götürür diye hesapladım; LGS'de üç yanlış götürür, orada ${yaz(dogru - y / 3.0)} net olur."
     }
 
+    /** "100'e kadar asal sayılar", "ilk 10 asal sayı", "iki basamaklı en küçük asal". */
+    fun asallar(t: String): String? {
+        fun asalMi(n: Int) = n > 1 && (2..Math.sqrt(n.toDouble()).toInt()).all { n % it != 0 }
+        Regex("(\\d{1,4}) ?(?:e|a|ye|ya) kadar(?: olan)? (?:butun |tum )?asal(?: sayi\\w*)?(?: (?:neler\\w*|say|yaz|kac tane|kac tane var))?|(\\d{1,4}) ?(?:den|dan|ten|tan) kucuk (?:kac (?:tane )?)?asal(?: sayi\\w*)?(?: (?:neler\\w*|say|yaz|var|kac tane|kac tane var))?").matchEntire(t)?.let { m ->
+            val n = (m.groupValues[1] + m.groupValues[2]).toInt()
+            val l = (2..if (m.groupValues[2].isEmpty()) n else n - 1).filter(::asalMi)
+            return if (l.isEmpty()) "Orada asal sayı yok; en küçük asal 2." else "${l.size} tane: ${l.take(60).joinToString()}${if (l.size > 60) " ve devamı" else ""}."
+        }
+        Regex("ilk (\\d{1,2}) asal(?: sayi\\w*)?(?: (?:neler\\w*|nedir|say|yaz))?").matchEntire(t)?.let { m ->
+            val n = m.groupValues[1].toInt()
+            if (n > 0) return "İlk $n asal sayı: ${generateSequence(2) { it + 1 }.filter(::asalMi).take(n).joinToString()}."
+        }
+        Regex("en (kucuk|buyuk) (\\d|bir|iki|uc|dort) basamakli asal(?: sayi)?(?: (?:kac\\w*|ne|nedir))?|(\\d|bir|iki|uc|dort) basamakli en (kucuk|buyuk) asal(?: sayi)?(?: (?:kac\\w*|ne|nedir))?").matchEntire(t)?.let { m ->
+            val b = (m.groupValues[2] + m.groupValues[3]).let { it.toIntOrNull() ?: (listOf("bir", "iki", "uc", "dort").indexOf(it) + 1) }
+            if (b !in 1..4) return null
+            val alt = if (b == 1) 2 else Math.pow(10.0, b - 1.0).toInt()
+            val ust = Math.pow(10.0, b.toDouble()).toInt() - 1
+            return "${if ("kucuk" in t) (alt..ust).first(::asalMi) else (ust downTo alt).first(::asalMi)}."
+        }
+        return null
+    }
+
     /** "Roma rakamıyla 14", "XIV kaç", "14 ikilik tabanda kaç", "1010 ikilik kaç". */
     fun sayiYazisi(soz: String, t: String): String? {
         val r = Sayilar.rakamla(t)

@@ -388,7 +388,7 @@ internal object Ansiklopedi {
         t.replace(Regex(" (?:neler|nelerdir|nedir|ne|neydi|nelerdi|kisaca|hakkinda bilgi|kimdir|kim|kimdi)$"), "").takeIf { it != t && it.length > 2 }?.let { DersNotu.NOTLAR[it] }?.let { return it }
         // Yalnız konunun adını yazan da onu soruyordur: "fotosentez", "Atatürk'ün ilkeleri".
         if (' ' in t || t.length >= 7) (listOf(t) + if (' ' in t) iyeliksiz(t) else emptyList()).firstNotNullOfOrNull { TERIM[it] }?.let { return it }
-        return terim(t) ?: fark(t) ?: formul(t) ?: icat(t) ?: eser(t) ?: bolge(t) ?: ulke(t) ?: fiil(t)
+        return terim(t) ?: fark(t) ?: formul(t) ?: t.takeIf { Regex(".* (?:cevresi|alani|hacmi)").matches(it) }?.let { FORMUL[it] } ?: icat(t) ?: eser(t) ?: bolge(t) ?: ulke(t) ?: fiil(t)
     }
 
     private fun terim(t: String): String? = (Regex("(?:ingilizce(?:de)? )?((?:simple|present|past) \\w+(?: tense)?) (?:ne zaman|nasil|nerede) kullanilir").matchEntire(t) ?: Regex("(?:bana )?(.+?)$NE+").matchEntire(t))?.groupValues?.get(1)?.let { a -> TERIM[a] ?: DersNotu.NOTLAR[a] ?: iyeliksiz(a).firstNotNullOfOrNull { DersNotu.NOTLAR[it] } ?: iyeliksiz(a).firstNotNullOfOrNull { TERIM[it] } }
