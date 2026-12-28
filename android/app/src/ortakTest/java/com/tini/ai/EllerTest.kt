@@ -531,7 +531,7 @@ class EllerTest {
     }
 
     @Test fun kitap_listesi_ve_gunluk() {
-        der("Küçük Prens kitabını bitirdim", "Küçük Prens listene"); der("küçük prens kitabını okudum", "zaten listende"); der("Simyacı'yı okudum bitirdim", "2 kitap"); der("hangi kitapları okudum", "Küçük Prens, Simyacı")
+        der("Küçük Prens kitabını bitirdim", "Küçük Prens listene"); der("küçük prens kitabını okudum", "zaten listende"); der("Simyacı'yı okudum bitirdim", "2 kitap"); der("en son hangi kitabı okudum", "En son Simyacı"); der("hangi kitapları okudum", "Küçük Prens, Simyacı")
         der("Günlüğüme yaz: bugün maç yaptık, 3-2 kazandık", "yazdım"); der("günlüğümü oku", "bugün maç yaptık, 3-2 kazandık."); der("dünkü günlüğüm", "yazmamışsın"); der("günlüğüme yaz " + "a".repeat(500), "uzun"); der("günlüğüme yaz: yarın dişçiye git diye hatırlat dedi annem ve sonra bir resim çiz dedi", "yazdım")
         der("günlüğümü sil", "sildim"); der("günlüğümü oku", "boş")
         for (x in listOf("ders kitabını okudum", "günlük nedir")) assertFalse(x, "listene" in ((eller.yap(x) as? ElSonucu.Cevap)?.metin ?: ""))
