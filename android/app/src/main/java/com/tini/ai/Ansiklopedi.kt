@@ -308,6 +308,7 @@ internal object Ansiklopedi {
 
     private class Olgu(soz: String, val cevap: String) { val soz = Regex(soz) }
     private val OLGULAR = listOf(
+        Olgu("(?:insan(?:lar)? )?(?:neden|niye|nicin) esner(?:iz|ler)?|esneme(?:nin)? (?:nedeni|sebebi)(?: ne(?:dir)?)?", "Esnemenin nedeni kesin bilinmiyor. Uykulu ya da sıkılmışken uyanık kalmaya, beynin serinlemesine yardım ettiği düşünülüyor; başkasını görünce de bulaşıyor."),
         Olgu("(?:gunde )?kac saat uyumaliyim|(?:gunde )?kac saat uyumak (?:lazim|gerekir|gerek)|(?:gencler|ergenler|cocuklar) kac saat uyumali", "6-12 yaş için 9-12 saat, 13-18 yaş için 8-10 saat, yetişkinler için en az 7 saat uyku önerilir."),
         Olgu("(?:gunde )?(?:kac bardak|kac litre|ne kadar) su (?:icmeliyim|icmek (?:lazim|gerekir)|icilmeli|icmeli)", "Çoğu insana günde 6-8 bardak yeter; sıcakta ve sporda daha çok iç. Susamayı beklememek iyi olur."),
         Olgu("ataturk (?:kac yasinda|kacinda) (?:oldu|vefat etti|hayatini kaybetti)", "Atatürk 1881'de doğdu, 10 Kasım 1938'de 57 yaşında hayatını kaybetti."),
@@ -362,10 +363,12 @@ internal object Ansiklopedi {
         Olgu("ayag?(?:im|imi|i)?\\w* burk\\w*(?: .*)?|bileg?i\\w* burk\\w*(?: .*)?", "Üstüne basma, beze sarılı buzu 15-20 dakika tut, bandajla sar, yukarı kaldır. Üstüne hiç basamıyorsan ya da şekli bozuksa doktora git, kırık olabilir."),
     )
 
+    /** "Mevsimler nasıl oluşur, kısaca". */
+    private val SUS = Regex("^(?:bana |lutfen )+|(?: (?:kisaca|lutfen|kisa|bana|anlat|acikla|soyle|anlatir misin|aciklar misin))+$")
     private val AYRI_EK = Regex("(?<=[a-z]{2}) (?=(?:n?[iu]n|y?[iu]|n[iu]|[dt][ae]n?|y?[ae])(?: |$))")
 
     /** "Atatürk'ün" sadeleşince eki ayrı kalır; bir de bitişiğine bakılır. */
-    fun bil(t: String): String? = if (t.length > 110) null else ara(t) ?: t.replace(AYRI_EK, "").takeIf { it != t }?.let(::ara)
+    fun bil(t: String): String? = if (t.length > 110) null else SUS.replace(t, "").let { k -> if (k != t && k.length > 5) ara(k) else null } ?: ara(t) ?: t.replace(AYRI_EK, "").takeIf { it != t }?.let(::ara)
 
     private fun ara(t: String): String? {
         ILK_YARDIM.firstOrNull { it.soz.matches(t) }?.let { return it.cevap }
