@@ -393,7 +393,7 @@ class Okul(
     // --- ders programı ---
     private fun programSor(t: String): String? {
         val p = program()
-        if (Regex("(?:benim )?ders program(?:im|imi|i|imiz)?(?: (?:ne|nasil|neler|nedir|oku|goster|soyle)\\w*)*(?: misin)?|(?:bu hafta )?(?:hangi|ne) derslerim var").matches(t)) {
+        if (Regex("(?:benim )?(?:ders program(?:im|imi|i|imiz)?|programim(?:i)?(?= (?:goster|oku|soyle)))(?: (?:ne|nasil|neler|nedir|oku|goster|soyle)\\w*)*(?: misin)?|(?:bu hafta )?(?:hangi|ne) derslerim var").matches(t)) {
             return if (p.isEmpty()) BOS else p.entries.joinToString(" ") { (g, l) -> "${gunAdi(g)}: ${l.joinToString()}." }
         }
         if (Regex("(?:sana )?(?:ders programimi|derslerimi) (?:yaz|gir|ekle|kaydet|soyle)\\w*(?: istiyorum| misin)?|ders program(?:i|imi)? (?:nasil )?(?:yaz|gir|ekle)\\w*").matches(t)) return "Gün gün söyle: \"Pazartesi matematik, fizik, tarih\", sonra \"Salı kimya, biyoloji\". Bitince \"ders programım\" dersen hepsini okurum."
@@ -436,6 +436,9 @@ class Okul(
     }
 
     private fun programYaz(soz: String, t: String): String? {
+        // "Pazartesi 1. ders matematik 2. ders fizik" sayılmış derslerdir.
+        val sirali = Regex("(?i)(?<![\\p{L}\\d])\\d{1,2}[.]?\\s*ders(?:im|i)?\\s*[:=-]?\\s*(?=\\p{L})")
+        if (sirali.findAll(soz).count() >= 2) return sirali.split(soz.trim().trimEnd('.', '!')).map { it.trim().trimEnd(',', ';') }.let { p -> if (sade(p[0]).removeSuffix(" gunu") !in Zaman.GUNLER || p.drop(1).any { it.isEmpty() || it.split(' ').size > 3 }) null else programYaz("${p[0]} derslerim: ${p.drop(1).joinToString()}", sade("${p[0]} derslerim ${p.drop(1).joinToString()}")) }
         if (Regex("\\d").containsMatchIn(t) || Regex("\\b(?:mi|ne|neler|hangi|kac|degil|yok|sil)\\b").containsMatchIn(t)) return null
         val sozler = soz.trim().trimEnd('.', '!').split(Regex("\\s+"))
         val s = sozler.map(::sade)

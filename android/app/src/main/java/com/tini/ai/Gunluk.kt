@@ -187,7 +187,7 @@ class Gunluk(internal val dosya: Notlar, private val simdi: () -> LocalDateTime 
         if (Regex("(?:ne kadar|kac) (?:param|lira(?:m)?) (?:kaldi|var)|(?:kalan )?param (?:ne kadar|kac)(?: kaldi)?|cuzdanim(?:da)?(?: (?:ne kadar|kac lira))?(?: (?:var|kaldi))?").matches(t)) {
             return if (l.isEmpty()) "Paranı bilmiyorum. \"Harçlığım 500 lira\" dersen harcadıkça düşerim." else "Kalan ${para(l.toplam())}."
         }
-        if (Regex("(?:bugun |dun |bu hafta |bu ay |gecen ay |toplam(?:da)? )?(?:(?:toplam )?(?:ne kadar|kac lira|kac para) (?:para )?harcadim|harcamalarim(?: (?:ne|neler|ne kadar|goster|soyle))?|nereye harcadim)(?: (?:bugun|bu ay|bu hafta))?").matches(t)) {
+        if (Regex("(?:bugun |dun |bu hafta |bu ay |gecen ay |toplam(?:da)? )?(?:(?:toplam )?(?:ne kadar|kac lira|kac para) (?:para )?harcadim|harcamalarim(?:i)?(?: (?:ne|neler|ne kadar|goster|soyle|listele))?|(?:en cok )?(?:nereye|neye|nelere) (?:en cok )?harcadim)(?: (?:bugun|bu ay|bu hafta))?").matches(t)) {
             val (ad, aralik) = ara(t, "bu ay")
             val h = l.filter { it.miktar.signum() < 0 && it.gun in aralik }
             if (h.isEmpty()) return "$ad yazdığım bir harcama yok. \"Markete 50 lira harcadım\" gibi söyle."

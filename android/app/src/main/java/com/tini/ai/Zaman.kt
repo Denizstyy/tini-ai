@@ -106,7 +106,7 @@ object Zaman {
     /** Tekrar eden günler: "her gun", "hafta ici", "her pazartesi"; tekrar yoksa boş. */
     fun tekrarBul(t: String): List<DayOfWeek> = when {
         Regex("\\bhafta ici\\w*\\b|\\b(?:okul gunleri|her okul gunu)\\b").containsMatchIn(t) -> DayOfWeek.entries.take(5)
-        Regex("\\b(her gun|her sabah|her aksam|her gece|hergun)\\b").containsMatchIn(t) -> DayOfWeek.entries
+        Regex("\\b(her gun|her sabah|her aksam|her gece|hergun|sabahlari|aksamlari|geceleri|ogleleri|oglenleri)\\b").containsMatchIn(t) -> DayOfWeek.entries
         Regex("\\bhafta sonlari\\b|\\bher hafta sonu\\b").containsMatchIn(t) -> listOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
         else -> Regex("\\bher ($GUN_SOZU)\\b|\\b($GUN_SOZU)(?:leri|lari)\\b").findAll(t).map { m -> GUNLER.getValue(m.groupValues.drop(1).first { it.isNotEmpty() }) }.distinct().toList()
     }
@@ -236,9 +236,12 @@ object Zaman {
     )
     private val BAGLAYAN = setOf("bucuk", "gece", "kala", "dakika", "saat", "saniye", "dk", "da", "de", "ta", "te", "gun", "hafta", "ceyrek", "ocaga", "araliga") + AYLAR
 
+    /** "Ayın 20 sinde" ve "sabahları" zamandır, hatırlatılacak şeyin adı değil. */
+    private val AYIN_GUNU = Regex("(?<!\\p{L})(?:(?:her\\s+)?ayın\\s+\\d{1,2}\\s*['’]?\\s*(?:s?[iıuü]n[dt][ea])|sabahları|akşamları|geceleri|öğleleri|öğlenleri)(?!\\p{L})", RegexOption.IGNORE_CASE)
+
     /** "Yarın 9'da ilacımı hatırlat" -> "ilacımı": sözden zamanı ve "hatırlat"ı atar. */
     fun geriye(soz: String): String {
-        val parca = YINELEME.replace(soz, " ").trim().split(Regex("[\\s,;:]+")).filter { it.isNotEmpty() }
+        val parca = YINELEME.replace(AYIN_GUNU.replace(soz, " "), " ").trim().split(Regex("[\\s,;:]+")).filter { it.isNotEmpty() }
         val sadeler = parca.map { sade(it) }
         val at = BooleanArray(parca.size)
         for (i in parca.indices.reversed()) {
