@@ -439,4 +439,12 @@ class EllerTest {
         der("malazgirt kartını sil", "sildim"); assertEquals(1, kartlar.l.size); der("kart ekle osmanlının kuruluşu", "cevabı ne olsun"); der("1299", "osmanlının kuruluşu = 1299"); der("kartlarımı sil", "2 kartı")
         for (x in listOf("kredi kartı nedir", "kartal nasıl avlanır", "kart oyunu öner")) assertNull(x, eller.yap(x))
     }
+
+    @Test fun saat_farki_sayac_ve_liste() {
+        der("23.30 da yatıp 7.15 te kalkarsam kaç saat uyurum", "7 saat 45 dakika"); der("11'de yatıp 7'de kalkarsam kaç saat uyurum", "8 saat"); der("saat 9'dan 17'ye kaç saat var", "8 saat var"); der("17.00'a ne kadar var", "var")
+        olur("geri sayım başlat 5 dakika", "sayac:300:Tini"); olur("3 dakika yumurta için", "sayac:180:Tini"); der("sus", "sustum")
+        liste.l = listOf("süt", "ekmek"); der("listede kaç şey var", "2 şey var"); der("sütü aldım", "Kalanlar: ekmek"); assertEquals(listOf("ekmek"), liste.l)
+        olur("wikipedia'da osmanlı ara", "adres:https://tr.wikipedia.org/w/index.php?search=osmanl%C4%B1")
+        for (x in listOf("susadım", "bir karar aldım", "derin bir nefes aldım", "5 dakika sonra yatıyorum")) assertNull(x, eller.yap(x))
+    }
 }

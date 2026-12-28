@@ -54,7 +54,68 @@ class Okul(
 
     private fun hatirlatmalar(i: OkulIsi) = setOf(hatirlatma(i), hatirlatma(i, BIR_SAAT))
 
-    fun yap(soz: String, t: String): String? = takvimeYaz(soz, t) ?: okulVarMi(t) ?: dersNe(t) ?: simdikiDers(t) ?: dersSaati(t) ?: gundem(t) ?: dogumGunu(soz, t) ?: programSor(t) ?: programYaz(soz, t) ?: isSor(t) ?: isYaz(soz, t)
+    fun yap(soz: String, t: String): String? = takvimeYaz(soz, t) ?: ertelendi(t) ?: canta(t) ?: neCalisayim(t) ?: okulVarMi(t) ?: dersNe(t) ?: simdikiDers(t) ?: dersSaati(t) ?: gundem(t) ?: dogumGunu(soz, t) ?: programSor(t) ?: programYaz(soz, t) ?: isSor(t) ?: isYaz(soz, t)
+
+    /** "Matematik sınavım 8 ocağa ertelendi", "fizik ödevi cumaya alındı": günü değişir, hatırlatması da. */
+    private fun ertelendi(t: String): String? {
+        val m = Regex("(.*?)\\b($IS)(?:imiz|miz|im|m|umuz|um|i|u|si|su|ni|nu)*(?: gunu| tarihi)? ?(.*?) ?(?:ertelendi|ertelediler|ertelenmis|alindi|aldilar|alinmis|cekildi|kaydi|degisti)").matchEntire(t) ?: return null
+        val (ne, tur, gunSozu) = m.destructured
+        if (tur !in OKUL) return null
+        val bugun = simdi().toLocalDate()
+        // "Cumaki sınav pazartesiye alındı": önceki gün eskisi, sonraki yenisidir.
+        val eski = Zaman.gunBul(ne, bugun)
+        val sozler = ne.split(' ').filter { s -> s.isNotEmpty() && Zaman.gunBul(s.removeSuffix("ki"), bugun) == null }.joinToString(" ")
+        val l = uyan(sozler, tur).filter { eski == null || gunSozu.isEmpty() || it.gun == eski }
+        if (l.isEmpty()) return null
+        if (l.size > 1) return "Hangisi? ${l.take(4).joinToString("; ", transform = ::isYaz)}. Adıyla söyle: \"${l[0].ad.substringBefore(' ')} ${TURLER.getValue(tur).ad}ım cumaya ertelendi\" gibi."
+        val yeni = Zaman.gunBul(gunSozu, bugun) ?: eski?.takeIf { gunSozu.isEmpty() } ?: return "Hangi güne? \"${l[0].ad} 8 ocağa ertelendi\" gibi söylersen değiştiririm."
+        if (yeni == l[0].gun) return "Bunu zaten biliyorum: ${isYaz(l[0])}."
+        sil(l[0])
+        return "Değiştirdim. " + yaz(yeni, l[0].ad, l[0].saat, okul = true).removePrefix("Yazdım: ").replaceFirstChar { it.titlecase(TR) }
+    }
+
+    /** "Çantama ne koyayım", "yarın hangi kitapları götüreyim": sıradaki okul gününün dersleri ve teslimleri. */
+    private fun canta(t: String): String? {
+        val m = Regex("(?:($GUN_SOZU) )?(?:(?:okul )?cantam(?:a|i|da)? (?:(?:ne|neler|hangi \\w+) (?:koy|al|ol|hazirla|gerek|lazim)\\w*|hazirla\\w*)(?: (?:lazim|gerek|misin|bana yardim et))?|(?:okula )?hangi (?:kitap|defter)\\w* (?:getir|gotur|al|koy|lazim|gerek)\\w*(?: lazim| gerek)?|okula ne (?:gotur|getir)\\w*(?: lazim)?)").matchEntire(t) ?: return null
+        if (program().isEmpty()) return BOS
+        val z = simdi()
+        val bugun = z.toLocalDate()
+        val g = m.groupValues[1].ifEmpty { null }?.let { Zaman.gunBul(it, bugun) }
+            ?: (0L..13L).map { bugun.plusDays(if (z.hour >= 9) it + 1 else it) }.firstOrNull { it.dayOfWeek in program() && OkulTatili.resmi(it) == null } ?: return null
+        val ad = Zaman.gunAdi(g, bugun).replaceFirstChar { it.titlecase(TR) }
+        val l = program()[g.dayOfWeek]?.takeIf { OkulTatili.resmi(g) == null } ?: return "$ad dersin yok, çantan boş kalabilir."
+        val ek = l.mapNotNull { d -> sade(d).let { s -> if (s.startsWith("beden") || s == "spor") "eşofmanını" else if (s.startsWith("resim") || s.startsWith("gorsel")) "resim malzemelerini" else if (s.startsWith("muzik")) "çalgını" else null } }.distinct()
+        val teslim = isler().filter { it.gun == g && !it.yillik }
+        return "$ad derslerin: ${l.distinct().joinToString()}. Bunların kitap ve defterlerini${if (ek.isEmpty()) "" else ", " + ek.joinToString()} ve kalem kutunu koy." + if (teslim.isEmpty()) "" else " Unutma: ${teslim.joinToString { it.ad }}."
+    }
+
+    /** "Bugün ne çalışsam", "çalışma programı yap": önce yarına yetişecekler, sonra yaklaşan sınavlar, sonra yarının dersleri. */
+    private fun neCalisayim(t: String): String? {
+        if (!Regex("(?:bana )?(?:bugun |simdi |bu aksam |yarin icin )?(?:(?:ne|neye|hangi (?:ders|konu)\\w*) (?:calis(?:sam|ayim|mali\\w*|acagim|mam (?:lazim|gerek\\w*)))(?: iyi olur)?|(?:bana )?(?:bir )?(?:ders )?calisma (?:program|plan)\\w* (?:yap|hazirla|cikar|olustur|oner)\\w*(?: misin)?)(?: bugun| simdi)?").matches(t)) return null
+        val bugun = simdi().toLocalDate()
+        val yarin = bugun.plusDays(1)
+        val isler = isler().filter { i -> !i.yillik && i.gun <= bugun.plusDays(21) && OKUL.any { sade(TURLER.getValue(it).ad) in sade(i.ad) } }
+        val dersler = program()[yarin.dayOfWeek]?.takeIf { OkulTatili.resmi(yarin) == null }.orEmpty().distinct()
+        if (isler.isEmpty() && dersler.isEmpty()) return "Yaklaşan bir sınavını ya da ödevini bilmiyorum. \"Cuma matematik sınavım var\" gibi söylersen sana göre sıraya koyarım."
+        val sinav = isler.filter { i -> listOf("sınav", "yazılı", "sözlü", "quiz", "vize", "final", "deneme").any { it in i.ad } }
+        val acil = isler.filter { it.gun <= yarin }
+        val adim = ArrayList<String>()
+        acil.filter { it !in sinav }.forEach { adim += "${it.ad} (${Zaman.gunAdi(it.gun, bugun)})" }
+        sinav.take(3).forEach { i ->
+            val n = ChronoUnit.DAYS.between(bugun, i.gun)
+            adim += "${i.ad} için " + if (n <= 1) "genel tekrar, sınav ${Zaman.gunAdi(i.gun, bugun)}" else "${if (n <= 4) 50 else 25} dakika, $n gün var"
+        }
+        isler.filter { it !in sinav && it !in acil }.take(2).forEach { adim += "${it.ad} için 25 dakika, ${ChronoUnit.DAYS.between(bugun, it.gun)} gün var" }
+        if (dersler.isNotEmpty()) adim += "yarınki derslere kısa bir göz atma: ${dersler.joinToString()}"
+        return "Ben olsam şu sırayla giderdim. " + adim.mapIndexed { n, a -> "${n + 1}) $a." }.joinToString(" ") + " \"Pomodoro başlat\" dersen süreyi ben tutarım."
+    }
+
+    /** Zihne sorulan okul sorusunun yanında gider: "yarınki sınavıma nasıl çalışayım" neye çalışılacağı bilinmeden cevaplanamaz. */
+    fun zihne(t: String): String? {
+        if (!Regex("\\b(?:sinav\\w*|yazili\\w*|odev\\w*|calis(?:ayim|sam|mali\\w*|mam|ma (?:program|plan)\\w*|acag\\w*))\\b").containsMatchIn(t)) return null
+        val yarin = simdi().toLocalDate().plusDays(1)
+        return isler().filter { !it.yillik && it.gun <= yarin.plusDays(20) }.take(5).joinToString("; ", transform = ::isYaz).ifEmpty { null }
+    }
 
     /** "Yarın ne var?", "bugünkü programım", "bu hafta ne var": dersler, işler ve hatırlatıcılar bir arada. */
     private fun gundem(t: String): String? {
@@ -132,6 +193,24 @@ class Okul(
             if (program().isEmpty()) return BOS
             val g = program().filter { (_, l) -> l.any { sade(it).startsWith(d) } }.keys
             return if (g.isEmpty()) "Ders programında böyle bir ders yok." else "${g.joinToString(transform = ::gunAdi)} günü var."
+        }
+        Regex("(dun|bugun) (?:hangi|ne) ders\\w* (?:vardi|gorduk|isledik|yaptik)").matchEntire(t)?.let { m ->
+            if (program().isEmpty()) return BOS
+            val l = program()[simdi().toLocalDate().minusDays(if (m.groupValues[1] == "dun") 1 else 0).dayOfWeek]
+            val gun = if (m.groupValues[1] == "dun") "Dün" else "Bugün"
+            return if (l == null) "$gun dersin yoktu." else "$gun ${l.size} dersin vardı: ${l.joinToString()}."
+        }
+        if (Regex("(?:okulun|derslerin) bitmesine (?:daha )?(?:kac (?:saat|dakika)|ne kadar) (?:var|kaldi)|okul(?:un)? (?:bitimine|cikisina) (?:kac (?:saat|dakika)|ne kadar) (?:var|kaldi)").matches(t)) {
+            if (program().isEmpty()) return BOS
+            if (saatler() == null) return SAAT_BOS
+            val (bas, son) = dersArasi(simdi().dayOfWeek) ?: return "Bugün dersin yok."
+            val an = simdi().toLocalTime()
+            return if (an >= son) "Bugünkü derslerin bitti." else "Son ders saat ${saatYaz(son)} olunca biter, ${Zaman.sureYaz(ChronoUnit.MINUTES.between(an, son).toInt() * 60)} var." + if (an < bas) " Daha başlamadı bile." else ""
+        }
+        if (Regex("(?:ogle arasi|ogle teneffusu|ogle tatili)(?:miz)?(?: (?:ne zaman|kacta|saat kacta))?(?: bas\\w*)?").matches(t)) {
+            val s = saatler() ?: return SAAT_BOS
+            val i = s.bas.indices.drop(1).filter { ChronoUnit.MINUTES.between(s.bas[it - 1].plusMinutes(s.sure), s.bas[it]) >= 25 }.firstOrNull() ?: return "Söylediğin ders saatlerinde uzun bir ara göremiyorum."
+            return "Öğle arası ${saatYaz(s.bas[i - 1].plusMinutes(s.sure))} ile ${saatYaz(s.bas[i])} arasında."
         }
         if (!Regex("(?:teneffus|zil)(?:e)? (?:ne zaman|kacta|kac dakika (?:var|kaldi)|ne kadar (?:var|kaldi))(?: (?:cal\\w*|bas\\w*))?|(?:ders|zil) ne zaman (?:bitiyor|bitecek|caliyor|calacak)|dersin bitmesine (?:kac dakika|ne kadar) (?:var|kaldi)").matches(t)) return null
         if (program().isEmpty()) return BOS
