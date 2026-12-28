@@ -81,7 +81,9 @@ Hatırlatıcılar yalnızca bilgisayar ve Tini açıkken çalar. Kapalıyken zam
 
 Tini'nin telefonda tek başına çalışan hâli `android/` klasöründe. Bilgisayar gerekmez; zihni, kulağı ve sesi telefonun içindedir.
 
-**[Tini AI 1.3.2 APK'sını indir](apk/Tini-AI-1.3.2.apk)**, aç ve kur. Android "bilinmeyen kaynak" izni isterse ver. Eskisinin üstüne kurulur; sohbetin ve ayarların kalır.
+**[Tini AI 1.62.0 APK'sını indir](apk/Tini-AI-1.62.0.apk)**, aç ve kur. Android "bilinmeyen kaynak" izni isterse ver.
+
+**Telefonunda 1.3.2 ya da daha eski Tini varsa:** 1.62.0 yeni bir anahtarla imzalandı, eskisinin üstüne kurulmaz. Önce eski Tini'de **Ayarlar → Yedek al** de ve dosyayı İndirilenler'e kaydet. Sonra eski Tini'yi sil, yenisini kur ve **Ayarlar → Yedekten geri yükle** ile dosyayı seç. Tini'nin çizdiği ve sohbetteki resimler yedeğe girmez; zihin dosyaları yeniden iner.
 
 - Ekranda, diğer uygulamaların üstünde dolaşır. **Dokun:** konuş ya da sustur. **Sürükle:** taşı. **Basılı tut:** menü.
 - Uygulamayı açınca sohbet ekranı gelir: yaz ya da mikrofona dokun. Sesli konuşmalar da burada görünür.
