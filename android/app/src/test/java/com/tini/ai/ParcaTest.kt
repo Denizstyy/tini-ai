@@ -9,6 +9,19 @@ import java.net.InetSocketAddress
 import kotlin.random.Random
 
 class ParcaTest {
+    @Test fun tablo_yazidan_ayrilir_sesli_okunmaz() {
+        val m = "Farklar şöyle:\n\n| Özellik | **Mitoz** | Mayoz |\n| :--- | :---: | --- |\n| Hücre | 2 | 4 |\n| Kromozom | Aynı |\n\nBaşka sorun var mı?"
+        val p = parcala(m)
+        assertEquals(listOf("Farklar şöyle:", "Başka sorun var mı?"), listOf(p[0].metin, p[2].metin)); assertEquals(3, p.size)
+        assertEquals(listOf(listOf("Özellik", "Mitoz", "Mayoz"), listOf("Hücre", "2", "4"), listOf("Kromozom", "Aynı", "")), p[1].tablo)
+        assertEquals("Farklar şöyle:\n\nÖzellik\tMitoz\tMayoz\nHücre\t2\t4\nKromozom\tAynı\t\n\nBaşka sorun var mı?", kopyalik(m))
+        assertEquals("Farklar şöyle: Başka sorun var mı?", okunur(m)); assertEquals("Tabloyu ekrana yazdım.", okunur("| a | b |\n|---|---|\n| 1 | 2 |"))
+        for (n in 1..9) { val b = CumleBolucu(); assertEquals("$n", "Farklar şöyle: Başka sorun var mı?", (m.chunked(n).flatMap { b.ekle(it) } + listOfNotNull(b.bitir())).joinToString(" ")) }
+        assertEquals(1, parcala("Evet | hayır").size); assertEquals(null, parcala("a | b\nc | d")[0].tablo); assertEquals(null, parcala("| Ülke | Başkent |")[0].tablo)
+        for (x in listOf("kedi ve köpeği karşılaştıran bir tablo yap", "bana haftalık ders çalışma tablosu hazırla", "farklarını tablo olarak yaz", "gezegenleri tabloyla göster", "ülkeler ve başkentleri tablosu")) assertTrue(x, Zihin.tabloIstendi(x))
+        for (x in listOf("periyodik tablo nedir", "bu tabloyu kim yaptı", "7 çarpım tablosu", "Mona Lisa tablosu nerede", "tabloyu anlamadım")) assertFalse(x, Zihin.tabloIstendi(x))
+    }
+
     @Test fun cumleler_akarken_bolunur() {
         val b = CumleBolucu()
         val c = "Merhaba! Bugün hava 3.5 derece. Kalın giyin, üşüme! 😊".chunked(3).flatMap { b.ekle(it) } + listOfNotNull(b.bitir())
