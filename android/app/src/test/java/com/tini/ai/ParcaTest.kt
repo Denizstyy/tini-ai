@@ -65,7 +65,7 @@ class ParcaTest {
             assertTrue(metin("yarın yağmur yağacak mı").startsWith("Pek beklenmiyor. Bandırma için yarın")); assertTrue(metin("bugün şemsiye alayım mı").startsWith("Evet, bekleniyor."))
             assertEquals("Bandırma için yarın güneş 08.25 doğuş, 17.42 batış.", metin("yarın güneş kaçta batacak"))
             assertTrue(metin("dolar kaç lira"), metin("dolar kaç lira").startsWith("1 dolar 45,50 lira.")); assertTrue(metin("100 dolar kaç lira").startsWith("100 dolar 4.550 lira.")); assertTrue(metin("910 lira kaç dolar").startsWith("910 lira 20,00 dolar."))
-            val b = (e.yap("Fotosentez nedir?") as ElSonucu.Bilgi).bilgi
+            val b = (e.yap("Fotosentez hakkında bilgi ver") as ElSonucu.Bilgi).bilgi
             assertTrue(b, b.startsWith("- Fotosentez: Fotosentez, ışık") && "Bitki" in b)
             assertTrue((e.yap("altın ne kadar") as ElSonucu.Bilgi).bilgi.contains("45 lira"))
         } finally { s.stop(0) }
