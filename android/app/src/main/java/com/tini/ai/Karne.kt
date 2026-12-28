@@ -49,10 +49,10 @@ class Karne(private val dosya: Notlar, private val simdi: () -> LocalDateTime = 
 
     /** "Matematik ortalamam 70 olsun diye kaç almalıyım". */
     private fun gerekli(t: String): String? {
-        val m = Regex("(?:.* )?$DERS(?:dan|den|tan|ten)?\\b.*? (\\d{2,3})\\b.*").matchEntire(t) ?: return null
         if (!Regex("\\bkac al(?:mam|mali\\w*|sam|irsam)\\b").containsMatchIn(t)) return null
-        val ders = ADLAR.getValue(m.groupValues[1])
-        val hedef = m.groupValues[2].toInt()
+        val ders = ADLAR.getValue(Regex("\\b$DERS(?:dan|den|tan|ten)?\\b").find(t)?.groupValues?.get(1) ?: return null)
+        // Lisede ve ortaokulda dersi geçme notu 50.
+        val hedef = Regex("\\b(\\d{2,3})\\b").find(t)?.value?.toInt() ?: if (Regex("\\b(?:gec(?:mek|mem|erim|ebilmek)|kalmam(?:ak|am))\\b").containsMatchIn(t)) 50 else return null
         val l = hepsi().filter { it.ders == ders }
         if (hedef > 100) return null
         if (l.isEmpty()) return "$ders notunu bilmiyorum. \"${buyuk(ders)} notum 85\" gibi söyle.".let(::buyuk)

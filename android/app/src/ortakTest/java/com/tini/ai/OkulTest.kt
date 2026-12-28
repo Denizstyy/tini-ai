@@ -190,6 +190,13 @@ class OkulTest {
         assertTrue(takvim.l.isEmpty())
     }
 
+    @Test fun tur38_eksikleri() {
+        der("2 yazılım 60 ve 70 ortalamam kaç", "Ortalaması 65."); der("yazılı ortalaması 55 75 90", "73,33"); der("sözlüm 90 yazılım 70 ortalama", "Ortalaması 80.")
+        der("5 mayıs 2010 hangi gün", "5 Mayıs 2010, Çarşamba."); der("31 şubat 2010 hangi gündü", "Öyle bir gün yok"); der("200ün yüzde 15i", "Sonuç 30."); der("45 derecenin sinüsü", "√2/2")
+        der("karne günü", "22 Ocak 2027"); der("kim icat etti telefonu", "Bell"); der("noktalı virgül nerede kullanılır", "sıralı"); der("arkadaşım bana küstü", "Zor bir durum")
+        der("bana su içmemi hatırlat her 2 saatte", "2 saatte bir", "su içmemi"); der("çöpü atmayı hatırlat yarın sabah 8de", "yarın saat 8.00", "çöpü atmayı"); assertEquals(2, h.l.size)
+    }
+
     @Test fun hali_saha_ve_disci_yazilir() {
         is_("Cumartesi saat 3te halı saha var", "2026-12-26T15:00 halı saha"); is_("yarın saat 5te dişçi var", "2026-12-25T17:00 dişçi")
         for (x in listOf("yarın maç var", "yarın saat 8de maç var")) assertNull(x, eller.yap(x))

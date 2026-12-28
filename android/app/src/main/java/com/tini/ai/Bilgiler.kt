@@ -59,7 +59,7 @@ internal object Bilgiler {
         Olay("(?:sessiz|unsuz) harfler(?: (?:neler|hangileri|say|nedir))?|kac (?:sessiz|unsuz) harf var", "Yirmi bir ünsüz var: b, c, ç, d, f, g, ğ, h, j, k, l, m, n, p, r, s, ş, t, v, y, z."),
         Olay("(?:bir )?yuzyil kac yil(?:dir)?|(?:bir )?asir kac yil(?:dir)?", "Bir yüzyıl 100 yıl."), Olay("(?:gunes sisteminin |gunes sistemindeki )?en kucuk gezegen(?: .*)?", "En küçük gezegen Merkür."), Olay("(?:dunyanin )?en buyuk ulke(?:si)?(?: (?:hangisi|neresi|ne))?", "Yüzölçümü en büyük ülke Rusya."),
         Olay("roma(?: imparatorlugu)? ne zaman yikildi", "Batı Roma 476'da, Doğu Roma (Bizans) 1453'te yıkıldı."),
-        Olay("dunyanin en yuksek dagi(?: .*)?|everest\\w* (?:kac metre|yuksekligi).*", "Dünyanın en yüksek dağı Everest, 8849 metre."), Olay("(?:insan(?:da|in)? )?(?:vucud\\w* )?kac kemik\\w*(?: var.*)?|insan vucudunda kac kemik\\w*(?: var.*)?", "Yetişkin bir insanda 206 kemik var."),
+        Olay("(?:dunyanin )?en yuksek dag(?:i)?(?: (?:ne|nedir|hangisi|neresi|hangi dag))?|dunyanin en yuksek dagi .*|everest\\w* (?:kac metre|yuksekligi).*", "Dünyanın en yüksek dağı Everest, 8849 metre."), Olay("(?:insan(?:da|in)? )?(?:vucud\\w* )?kac kemik\\w*(?: var.*)?|insan vucudunda kac kemik\\w*(?: var.*)?", "Yetişkin bir insanda 206 kemik var."),
         Olay("istiklal marsi\\w* kim (?:yazdi|yazmis\\w*)|istiklal marsi\\w* (?:yazari|sairi)(?: .*)?", "İstiklal Marşı'nı Mehmet Akif Ersoy yazdı, Osman Zeki Üngör besteledi."),
     )
 

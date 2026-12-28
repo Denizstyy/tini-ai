@@ -406,7 +406,8 @@ internal object Ansiklopedi {
 
     /** "Telefonu kim icat etti", "ampulün mucidi". */
     private fun icat(t: String): String? {
-        val ad = Regex("(.+?) kim (?:icat et\\w*|buldu|bulmus\\w*|kesfet\\w*|yapti|gelistirdi|kurdu)").matchEntire(t)?.groupValues?.get(1)
+        val ad = Regex("(?:peki )?kim (?:icat etti|buldu|kesfetti) (.+)").matchEntire(t)?.groupValues?.get(1)
+            ?: Regex("(.+?) kim (?:icat et\\w*|buldu|bulmus\\w*|kesfet\\w*|yapti|gelistirdi|kurdu)").matchEntire(t)?.groupValues?.get(1)
             ?: Regex("(.+?)(?: mucidi| kasifi)$KIM").matchEntire(t)?.groupValues?.get(1) ?: return null
         return (listOf(ad) + listOf("yi", "yu", "ni", "nu", "i", "u").filter { ad.endsWith(it) }.map { ad.dropLast(it.length) }.flatMap { listOf(it, if (it.endsWith("g")) it.dropLast(1) + "k" else it) } + iyeliksiz(ad)).firstNotNullOfOrNull { ICAT[it] }
     }

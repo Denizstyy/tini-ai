@@ -23,13 +23,13 @@ internal class Takip(private val kayit: Gunluk, private val simdi: () -> LocalDa
 
     /** "Haftalık raporum", "bu ay neler yaptım": yazılan her şeyin toplamı ve önceki haftayla farkı. */
     private fun rapor(t: String): String? {
-        if (!Regex("(?:benim )?(?:(?:haftalik|aylik|gunluk|calisma|bu haftaki|bu ayki|bugunku|gecen haftaki) )+(?:raporum\\w*|karnem|raporu\\w*)(?: (?:ne|nedir|soyle\\w*|goster\\w*|ver\\w*|cikar\\w*|hazirla\\w*))?(?: misin)?|(?:bu hafta|bu ay|gecen hafta) (?:neler|ne) (?:yaptim|calistim|basardim)").matches(t)) return null
+        if (!Regex("(?:benim )?(?:(?:haftalik|aylik|gunluk|calisma|bu haftaki|bu ayki|bugunku|gecen haftaki) )+(?:raporum\\w*|karnem|raporu\\w*)(?: (?:ne|nedir|soyle\\w*|goster\\w*|ver\\w*|cikar\\w*|hazirla\\w*))?(?: misin)?|(?:bu hafta|bu ay|gecen hafta|bugun) (?:neler|ne) (?:yaptim|calistim|basardim)").matches(t)) return null
         val b = bugun()
         val pazartesi = b.minusDays(b.dayOfWeek.value - 1L)
         val (ad, aralik, once) = when {
             Regex("\\bgecen hafta").containsMatchIn(t) -> Triple("Geçen hafta", pazartesi.minusDays(7)..pazartesi.minusDays(1), null)
             Regex("\\b(?:aylik|bu ay)").containsMatchIn(t) -> Triple("Bu ay", b.withDayOfMonth(1)..b, null)
-            Regex("\\b(?:gunluk|bugunku)\\b").containsMatchIn(t) -> Triple("Bugün", b..b, null)
+            Regex("\\b(?:gunluk|bugunku|bugun)\\b").containsMatchIn(t) -> Triple("Bugün", b..b, null)
             // Haftanın aynı gününe kadar olanla karşılaştırılır; yoksa salı günü hep geride görünürdü.
             else -> Triple("Bu hafta", pazartesi..b, pazartesi.minusDays(7)..b.minusDays(7))
         }
@@ -114,6 +114,10 @@ internal class Takip(private val kayit: Gunluk, private val simdi: () -> LocalDa
             kayit.ekle("soru", BigDecimal(n), Karne.dersAdi(ders), g)
             return "Yazdım, eline sağlık! ${if (g == bugun()) "Bugün" else "Dün"} ${toplam("soru", g..g)} soru oldu.${hedefYaz("soru", g)}"
         }
+        if (Regex("(?:ben )?(?:bu hafta |bu ay )?(?:en cok|en az) (?:hangi|ne) ders\\w*(?: soru)? (?:cozdum|cozmusum)").matches(t)) {
+            val l = kayit.hepsi().filter { it.tur == "soru" && it.ne.isNotEmpty() && ("bu " !in t || it.gun in kayit.ara(t, "bugun").second) }.groupBy { it.ne }.map { (d, x) -> d to x.sumOf { it.miktar.toInt() } }.sortedBy { if ("en az" in t) it.second else -it.second }
+            return if (l.isEmpty()) "Ders ders yazdığım soru yok. \"Matematikten 40 soru çözdüm\" dersen sayarım." else l.first().let { (d, n) -> "En ${if ("en az" in t) "az" else "çok"} $d: $n soru." } + if (l.size > 1) " Hepsi: ${l.joinToString { "${it.first} ${it.second}" }}." else ""
+        }
         if (!Regex("$ARA(?:toplam )?kac soru coz(?:dum|musum)(?: $ZAMAN)?").matches(t)) return null
         val (ad, aralik) = kayit.ara(t, "bugun")
         val l = kayit.hepsi().filter { it.tur == "soru" && it.gun in aralik }
@@ -146,6 +150,12 @@ internal class Takip(private val kayit: Gunluk, private val simdi: () -> LocalDa
             val l = kayit.hepsi().filter { it.tur == "kitap" && it.gun >= bas }
             return if (l.isEmpty()) "Yazdığım biten kitap yok. \"Küçük Prens kitabını bitirdim\" gibi söyle." else "${l.size} kitap: ${l.takeLast(12).joinToString { it.ne }}."
         }
+        if (Regex("(?:benim )?(?:en )?son (?:hangi |okudugum |bitirdigim )?kitab\\w*(?: (?:hangisi|ne|neydi|okudum|bitirdim))*").matches(t)) {
+            val son = kayit.hepsi().lastOrNull { it.tur == "kitap" } ?: return "Yazdığım biten kitap yok. \"Küçük Prens kitabını bitirdim\" gibi söyle."
+            return "En son ${son.ne} kitabını bitirdin."
+        }
+        // Soru sorarken kitap adı söylenmez: "bu yıl kaç kitabı bitirdim".
+        if (Regex("\\b(?:hangi|kac|neden|nicin|ne zaman|mi|mu)\\b").containsMatchIn(t)) return null
         val m = Regex("^(?:(?:bugün|dün|ben|az önce)\\s+)*(.{2,60}?)\\s+(?:adlı\\s+|isimli\\s+)?(?:kitabını|romanını|kitabı|romanı)\\s+(?:okuyup\\s+)?(?:bitirdim|okudum)[.!]*$", RegexOption.IGNORE_CASE).find(soz.trim())
             ?: Regex("^(?:(?:bugün|dün|ben|az önce)\\s+)*(.{2,60}?)['’]\\p{L}{1,3}\\s+(?:okudum(?:\\s+bitirdim)?|okuyup\\s+bitirdim)[.!]*$", RegexOption.IGNORE_CASE).find(soz.trim()) ?: return null
         val ad = m.groupValues[1].trim('"', '“', '”', ' ').replaceFirstChar { it.titlecase(TR) }

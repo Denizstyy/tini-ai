@@ -97,7 +97,7 @@ internal object Matematik {
             }
         }
         olasilik(r)?.let { return it }
-        Regex("(sin|sinus|cos|kosinus|tan|tanjant) (\\d{1,3})(?: derece)?$SORU").matchEntire(r)?.let { m ->
+        Regex("(sin|sinus|cos|kosinus|tan|tanjant) (\\d{1,3})(?: derece)?$SORU").matchEntire(r.replace(Regex("^(\\d{1,3}) derece(?:nin|lik acinin) (sinus|kosinus|tanjant)\\w*"), "$2 $1"))?.let { m ->
             val i = when (m.groupValues[1].first()) { 's' -> 0; 't' -> 2; else -> 1 }
             val d = m.groupValues[2].toInt()
             val ad = listOf("sin", "cos", "tan")[i]
@@ -326,6 +326,7 @@ internal object Matematik {
         val m = Regex("$s (?:tane|adet|kilo|paket|kisi|litre|metre) (?:tanesi |kilosu |adedi )?$s ?(?:lira|tl)(?:lik|dan|den)?(?: \\w+){0,2}$son").matchEntire(t)
             ?: Regex("(?:tanesi|kilosu|adedi|litresi) $s ?(?:lira|tl)(?:dan|den|ysa|ise)? (?:olan )?$s (?:tane |adet |kilo |litre )?(?:\\w+ ?){0,2}$son").matchEntire(t)
         if (m != null) return "${yaz(m.groupValues[1].replace(',', '.').toDouble() * m.groupValues[2].replace(',', '.').toDouble())} lira."
+        Regex("(\\d{1,9}) ?(?:nin|in|un|nun) yuzde $s ?(?:si|i|u|su|sini?|ini?)?(?: (?:kac|ne kadar|kactir|kac eder|nedir))?").matchEntire(t)?.let { return "Sonuç ${yaz(it.groupValues[2].replace(',', '.').toDouble() * it.groupValues[1].toDouble() / 100)}." }
         Regex("(?:yuzde )$s ?(?:si|i|u|su)? (\\d{1,9}) ?(?:nin|in|un|nun)(?: (?:kac|ne kadar|kactir|kac eder))?").matchEntire(t)?.let { return "Sonuç ${yaz(it.groupValues[1].replace(',', '.').toDouble() * it.groupValues[2].toDouble() / 100)}." }
         return null
     }
