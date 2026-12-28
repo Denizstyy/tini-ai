@@ -15,7 +15,7 @@ private val BINLIK = kotlin.text.Regex("(?<![\\d.,/:])([1-9]\\d{0,2})((?:\\.\\d{
 /** "1.250.000" → "1250000": noktayla ayrılan binlikler ondalık sanılmasın. */
 fun binlik(s: String): String = if ('.' !in s) s else BINLIK.replace(s) { it.value.replace(".", "") }
 
-private val YALNIZ_ISLEM = kotlin.text.Regex("\\s*\\(*-?\\d[\\d.,+\\-−–*/xX×÷:()\\s]*(?:\\s*(?:kaç|kaçtır|kaç eder|eder|nedir|sonucu|hesapla|=|\\?))*\\s*")
+private val YALNIZ_ISLEM = kotlin.text.Regex("\\s*(?:(?:[Pp]eki|[Şş]imdi|[Tt]ini|[Bb]ana|[Bb]ir de)[ ,]+)?\\(*-?\\d[\\d.,+\\-−–*/xX×÷:()\\s]*(?:\\s*(?:kaç|kaçtır|kaç eder|eder|nedir|sonucu|hesapla|=|\\?))*\\s*")
 
 /** "15 - 3": boşluk arasındaki çizgi, yalnız işlem yazılmışsa eksidir; [sade] onu noktalama sanıp atardı. "12 : 4" de bölmedir. */
 fun islemYazisi(s: String): String =

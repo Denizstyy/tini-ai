@@ -880,6 +880,17 @@ class EllerTest {
         eller.yap("anneme mesaj at geç kalacağım"); assertEquals("sms:111:geç kalacağım", t.olan.last())
     }
 
+    @Test fun ayni_konuda_ikinci_soz() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("listeye süt ekle", "süt"); der("2 ekmek de", "2 ekmek"); der("sütü aldım", "2 ekmek"); der("kaç şey kaldı", "1 şey"); der("hepsini sil", "Sildim"); assertTrue(liste.l.isEmpty())
+        der("12 x 8", "96"); der("peki 100 - 25", "75"); der("yarısı", "37,5")
+        der("yarın 7 de uyandır", "7.00"); der("bir de 8 de", "8.00")
+        der("matematikten 80 aldım", "80"); der("fizikten 60", "fizik 60")
+        der("bugün 40 soru çözdüm", "40"); der("10 daha", "50 soru")
+        // Önceki söz başka konudaysa bu kısa sözler bir iş başlatmaz.
+        for (s in listOf("10 daha", "onu sil", "2 ekmek de", "nüfusu kaç")) { eller.yap("dünya düz mü"); assertNull(s, eller.yap(s)) }
+    }
+
     @Test fun bozuk_sozler_hata_vermez() {
         // Rastgele bozulmuş sözler: ne anlaşılırsa anlaşılsın, kurallardan hata çıkmaz.
         val r = kotlin.random.Random(3)
