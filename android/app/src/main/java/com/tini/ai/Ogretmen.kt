@@ -37,7 +37,7 @@ internal object Ogretmen {
         Regex("(.+?n) baskenti?(?:si)?(?: (?:neresi(?:dir)?|nere|nedir|ne|hangi sehir|hangisi|soyle))?").matchEntire(t)?.let { m ->
             iyeliksiz(m.groupValues[1]).firstNotNullOfOrNull { ad -> BASKENTLER.firstOrNull { sade(it.first) == ad } }?.let { (u, b) -> return "${nin(u)} başkenti $b." }
         }
-        Regex("(.+?) hangi ulkenin baskenti(?:dir)?").matchEntire(t)?.let { m -> BASKENTLER.firstOrNull { sade(it.second) == m.groupValues[1] }?.let { (u, b) -> return "$b, ${nin(u)} başkenti." } }
+        Regex("(.+?) hangi ulkenin baskenti(?:dir)?").matchEntire(t)?.let { m -> m.groupValues[1].replace("kanberra", "canberra").let { b -> BASKENTLER.firstOrNull { sade(it.second) == b } }?.let { (u, b) -> return "$b, ${nin(u)} başkenti." } }
         val ing = (Regex("(?:ingilizce(?:de|si)? )(.+?) (?:ne demek|nasil denir|ne)").matchEntire(t) ?: Regex("(.+?) ingilizce(?:si|de|)(?: (?:ne|nedir|nasil|ne demek|nasil denir|ne denir|soyle))*").matchEntire(t))?.groupValues?.get(1)
         if (ing != null) {
             iyeliksiz(ing).firstNotNullOfOrNull { ad -> KELIMELER.firstOrNull { (_, l) -> l.any { sade(it) == ad } } }?.let { (e, _) -> return "İngilizcesi \"$e\"." }

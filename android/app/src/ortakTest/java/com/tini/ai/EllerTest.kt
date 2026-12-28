@@ -304,7 +304,7 @@ class EllerTest {
         eller.yap("sesi 30 yap"); assertEquals(30, t.ses); olur("anneme eve geliyorum yaz", "sms:111:eve geliyorum"); der("annemin numarası ne", "Annem: 111."); olur("bana bir şarkı aç", "medya:OYNAT"); olur("telefonun ışığını yak", "fener:true")
         kurar("10 dakika mola ver", "2026-12-24T15:15", "mola bitti, derse dönelim")
         eller.yap("listeye ekmek süt yumurta ekle"); der("listede ne var", "ekmek, süt, yumurta"); eller.yap("listeye tuvalet kağıdı ekle"); der("listede ne var", "yumurta, tuvalet kağıdı")
-        for (s in listOf("anneme hediye ne alsam yaz", "ışık yılı nedir", "anneme bir şiir yaz")) { t.olan.clear(); assertNull("$s ${eller.yap(s)}", eller.yap(s)); assertTrue(t.olan.isEmpty()) }
+        for (s in listOf("anneme hediye ne alsam yaz", "anneme bir şiir yaz")) { t.olan.clear(); assertNull("$s ${eller.yap(s)}", eller.yap(s)); assertTrue(t.olan.isEmpty()) }
     }
 
     @Test fun oyunlar() {
@@ -427,7 +427,7 @@ class EllerTest {
 
     @Test fun komuta_benzeyen_sohbet_zihne_kalir() {
         for (x in listOf("en sevdiğim öğretmen bana kızdı", "en sevdiğim arkadaşım taşındı", "en sevdiğim ders hangisi olmalı", "bir haftada 200 lira biriktirirsem ayda kaç lira olur", "sınavdan 45 aldım çok üzgünüm", "fizikten 3 soru sorar mısın", "annem bana 50 lira verdi ne yapsam", "tamam da bunu nasıl yapacağım",
-            "peki neden gökyüzü mavi", "1/2 pizza yedim", "teneffüste top oynadık", "ilk dersim çok sıkıcıydı", "sıfat tamlaması ile isim tamlaması farkı ne", "günde kaç bardak su içmeliyim", "yalnız hissediyorum", "zıplamak kalori yakar mı", "küçük prens ne anlatıyor", "bin yıl önce ne vardı")) assertNull(x, eller.yap(x))
+            "1/2 pizza yedim", "teneffüste top oynadık", "ilk dersim çok sıkıcıydı", "sıfat tamlaması ile isim tamlaması farkı ne", "günde kaç bardak su içmeliyim", "yalnız hissediyorum", "zıplamak kalori yakar mı", "küçük prens ne anlatıyor", "bin yıl önce ne vardı")) assertNull(x, eller.yap(x))
         der("alfabede kaç harf var", "29"); der("sesli harfler neler", "ı, i"); der("mavi ile sarı karışınca ne olur", "yeşil"); olur("bandırmadan izmire kaç km", "adres:https://www.google.com/maps/dir/?api=1&origin=Band%C4%B1rma&destination=%C4%B0zmir")
     }
 
@@ -446,5 +446,16 @@ class EllerTest {
         liste.l = listOf("süt", "ekmek"); der("listede kaç şey var", "2 şey var"); der("sütü aldım", "Kalanlar: ekmek"); assertEquals(listOf("ekmek"), liste.l)
         olur("wikipedia'da osmanlı ara", "adres:https://tr.wikipedia.org/w/index.php?search=osmanl%C4%B1")
         for (x in listOf("susadım", "bir karar aldım", "derin bir nefes aldım", "5 dakika sonra yatıyorum")) assertNull(x, eller.yap(x))
+    }
+
+    @Test fun ansiklopedi() {
+        assertEquals(81, Ansiklopedi.bolgeler().values.sumOf { it.size }); assertEquals(Bilgiler.ILLER.toSet(), Ansiklopedi.bolgeler().values.flatten().toSet())
+        der("Atatürk'ün doğum yeri neresi", "Selanik"); der("Mitoz nedir", "aynı iki hücre"); der("mayoz ile mitoz farkı ne", "dört farklı"); der("dairenin alanı nasıl bulunur", "π"); der("kuvvet formülü nedir", "m × a")
+        der("Telefonu kim icat etti", "Bell"); der("Suç ve Ceza kimin eseri", "Dostoyevski"); der("Çalıkuşu'nun yazarı kim", "Reşat Nuri"); der("İstanbul hangi bölgede", "Marmara"); der("Ege bölgesinin illeri", "8 il")
+        der("go fiilinin 3. hali", "went, gone"); der("simple past ne zaman kullanılır", "did"); der("almanyada hangi dil konuşulur", "Almanca"); der("japonyanın para birimi", "Yen"); der("burnum kanıyor", "ÖNE"); der("elimi yaktım ne yapmalıyım", "20 dakika")
+        der("x²-5x+6=0 kökleri", "x = 2 ya da x = 3"); der("%20'si 50 olan sayı kaç", "250")
+        der("edebiyattan soru sor", "kimin eseri?"); der("yeter", ""); der("fiil sorusu sor", "ikinci hâli"); der("yeter", ""); der("coğrafyadan soru sorar mısın", "hangi bölgede?"); der("yeter", "")
+        for (i in 0 until 81) Ansiklopedi.bolgeSorusu { i }.let { assertTrue(it.metin, it.kabul.isNotEmpty()) }
+        for (x in listOf("Evrim kim", "elimdeki kitap çok güzel", "ayağım ağrıyor", "enerjim yok", "kimin kitabı bu", "bu roman çok uzun", "bu şiirin yazarı kim", "arım balım peteğim", "dilimi ısırdım")) assertNull(x, eller.yap(x))
     }
 }

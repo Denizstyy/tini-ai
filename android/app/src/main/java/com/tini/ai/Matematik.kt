@@ -127,7 +127,7 @@ internal object Matematik {
     /** "3x + 5 = 20", "x² - 5x + 6 = 0": birinci ve ikinci derece. */
     private fun denklem(soz: String): String? {
         if ('=' !in soz && !Regex("eşittir", RegexOption.IGNORE_CASE).containsMatchIn(soz) || soz.length > 80) return null
-        val s = soz.lowercase(TR).replace("eşittir", "=").replace(Regex("(?<!\\p{L})artı(?!\\p{L})"), "+").replace(Regex("(?<!\\p{L})eksi(?!\\p{L})"), "-").replace(Regex("(?<!\\p{L})çarpı(?!\\p{L})"), "*").replace(Regex("(?<!\\p{L})bölü(?!\\p{L})"), "/").replace(Regex("x['’]?\\s*(?:in\\s+)?kare(?:si)?(?!\\p{L})"), "x^2").replace(Regex("(?<!\\p{L})x\\s+(?:kaç|kac|nedir|ne)\\p{L}*|(?<!\\p{L})(?:ise|denklem\\p{L}*|çöz\\p{L}*|coz\\p{L}*|misin|bul|tini)(?!\\p{L})|[?!:]"), " ")
+        val s = soz.lowercase(TR).replace("eşittir", "=").replace(Regex("(?<!\\p{L})artı(?!\\p{L})"), "+").replace(Regex("(?<!\\p{L})eksi(?!\\p{L})"), "-").replace(Regex("(?<!\\p{L})çarpı(?!\\p{L})"), "*").replace(Regex("(?<!\\p{L})bölü(?!\\p{L})"), "/").replace(Regex("x['’]?\\s*(?:in\\s+)?kare(?:si)?(?!\\p{L})"), "x^2").replace(Regex("(?<!\\p{L})x\\s+(?:kaç|kac|nedir|ne)\\p{L}*|(?<!\\p{L})(?:ise|kök\\p{L}*|kok\\p{L}*|denklem\\p{L}*|çöz\\p{L}*|coz\\p{L}*|misin|bul|tini)(?!\\p{L})|[?!:]"), " ")
             .replace("²", "^2").replace('−', '-').replace('×', '*').replace('·', '*').replace('÷', '/').replace(',', '.').replace(Regex("\\s+"), "").trimEnd('.')
         if (!Regex("[\\dx+\\-*/().^]+=[\\dx+\\-*/().^]+").matches(s) || 'x' !in s) return null
         val acik = s.replace("x^2", "(x*x)").replace(Regex("(?<=[\\d)x])(?=[x(])|(?<=\\))(?=\\d)"), "*")
@@ -191,7 +191,7 @@ internal object Matematik {
             }
         }
         // "Yüzde 20'si 50 olan sayı".
-        if (n.size == 2 && Regex("yuzde (?:si|i|u) olan sayi$SORU").matches(soz.replace(Regex("\\s+"), " "))) {
+        if (n.size == 2 && Regex("(?:yuzde|%) ?(?:si|i|u) olan sayi$SORU").matches(soz.replace(Regex("\\s+"), " "))) {
             val (o, a) = n.map { it.replace(',', '.').toDouble() }
             if (o > 0) return "O sayı ${yaz(a * 100 / o)}."
         }
