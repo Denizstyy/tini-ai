@@ -430,7 +430,7 @@ class EllerTest {
 
     @Test fun komuta_benzeyen_sohbet_zihne_kalir() {
         for (x in listOf("en sevdiğim öğretmen bana kızdı", "en sevdiğim arkadaşım taşındı", "en sevdiğim ders hangisi olmalı", "bir haftada 200 lira biriktirirsem ayda kaç lira olur", "sınavdan 45 aldım çok üzgünüm", "fizikten 3 soru sorar mısın", "annem bana 50 lira verdi ne yapsam", "tamam da bunu nasıl yapacağım",
-            "1/2 pizza yedim", "teneffüste top oynadık", "ilk dersim çok sıkıcıydı", "sıfat tamlaması ile isim tamlaması farkı ne", "günde kaç bardak su içmeliyim", "yalnız hissediyorum", "zıplamak kalori yakar mı", "küçük prens ne anlatıyor", "bin yıl önce ne vardı")) assertNull(x, eller.yap(x))
+            "1/2 pizza yedim", "teneffüste top oynadık", "ilk dersim çok sıkıcıydı", "sıfat tamlaması ile isim tamlaması farkı ne", "yalnız hissediyorum", "zıplamak kalori yakar mı", "küçük prens ne anlatıyor", "bin yıl önce ne vardı")) assertNull(x, eller.yap(x))
         der("alfabede kaç harf var", "29"); der("sesli harfler neler", "ı, i"); der("mavi ile sarı karışınca ne olur", "yeşil"); olur("bandırmadan izmire kaç km", "adres:https://www.google.com/maps/dir/?api=1&origin=Band%C4%B1rma&destination=%C4%B0zmir")
     }
 
@@ -500,5 +500,18 @@ class EllerTest {
         assertFalse("kim yazdı sorusu marşı okutmaz", "Korkma" in ((eller.yap("istiklal marşını kim yazdı") as? ElSonucu.Cevap)?.metin ?: ""))
         der("10 un plakası hangi şehir", "Balıkesir"); der("3 tane 15 liralık simit kaç lira", "45 lira"); der("yüzde 20si 150nin", "30"); der("kaç saat uyudum 23 ten 7 ye", "8 saat"); der("5 kilo 32 liradan elma ne eder", "160 lira")
         for (x in listOf("okula gitmek istemiyorum", "yarın okula gitmesem mi", "takdir ettim onu", "devamsızlıktan kaldım çok üzgünüm")) assertNull(x, eller.yap(x))
+    }
+
+    @Test fun deyim_ve_atasozleri() {
+        der("etekleri zil çalmak ne demek", "Çok sevinmek"); der("damlaya damlaya göl olur atasözünün anlamı nedir", "birikimler"); der("gözden düşmek deyiminin anlamı", "ilgiyi yitirmek"); der("ağzı açık kaldı ne demek", "Çok şaşırmak"); der("Sakla samanı ne demek", "lazım olabilir")
+        der("göz ile ilgili deyimler", "Göz atmak"); der("içinde kulak geçen deyimler söyle", "kulağına".replaceFirstChar { 'K' }); der("bana bir deyim söyle", ": "); der("atasözü söyle", ": ")
+        der("deyim sorusu sor", "C) "); val c = (eller.yap("a") as ElSonucu.Cevap).metin; assertTrue(c, "Doğru" in c); der("yeter", "eline sağlık")
+        for (i in 0..300) { val z = Random(i); val s = Deyimler.soru { z.nextInt(it) }; assertEquals(4, s.metin.lines().size); assertEquals("şıklar farklı olur", 3, s.metin.lines().drop(1).map { it.drop(3) }.distinct().size) }
+    }
+
+    @Test fun olmayan_uygulama_ve_eksik_sozler() {
+        der("brawl stars aç", "Play Store'da arayayım mı"); olur("evet", "adres:https://play.google.com/store/search?q=brawl+stars&c=apps"); der("roblox aç", "adında bir uygulama yok"); der("hayır", "")
+        der("bana iltifat et", "."); der("günün sözü", "."); der("bugünün sözü", "."); der("chatgpt misin", "Ben Tini'yim"); der("kaç saat uyumalıyım", "8-10"); der("yarına kadar 3 sayfa ödevim var", "Yazdım: 3 sayfa ödevi, yarın")
+        for (x in listOf("arka kapıyı aç", "konuyu biraz aç", "deyim yerindeyse çok güzel", "gözlerim ağrıyor ne demek istiyor")) assertNull(x, eller.yap(x))
     }
 }
