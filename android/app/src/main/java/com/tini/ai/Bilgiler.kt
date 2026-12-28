@@ -83,6 +83,7 @@ internal object Bilgiler {
         if (!Regex("\\bplaka").containsMatchIn(t)) return null
         val no = Regex("(?:turkiye(?:nin|de)? )?(?:plaka(?:si|sinin|li|nin)?(?: kodu| numarasi)? )?(\\d{1,2})(?: (?:plaka(?:si|li|nin)?(?: kodu)?|olan))*$NE").matchEntire(t)?.groupValues?.get(1)?.toInt()
         if (no != null) return if (no in 1..81) "%02d ${ILLER[no - 1]}.".format(no) else "$no diye bir il plakası yok; plakalar 81'e kadar."
+        Regex("(\\d{1,2})(?: ?(?:un|in|nin|nun))? plaka(?:si)?(?: kodu)?(?: (?:hangi|nere\\w*)(?: (?:il\\w*|sehir\\w*))?)(?:dir)?").matchEntire(t)?.groupValues?.get(1)?.toInt()?.takeIf { it in 1..81 }?.let { return "%02d ${ILLER[it - 1]}.".format(it) }
         val ad = Regex("(.+?) (?:il )?(?:plaka(?:si|sinin|nin)?)(?: kodu| numarasi)?$NE").matchEntire(t)?.groupValues?.get(1) ?: return null
         return iyeliksiz(ad).firstNotNullOfOrNull(::il)?.let { "${ILLER[it - 1]} plakası %02d.".format(it) }
     }

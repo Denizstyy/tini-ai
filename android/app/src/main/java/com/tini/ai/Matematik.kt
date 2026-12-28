@@ -38,7 +38,7 @@ internal object Matematik {
         return null
     }
 
-    fun coz(soz: String, t: String): String? = denklem(soz) ?: kesir(soz, t) ?: ozel(t) ?: sayilar(t) ?: sekil(t)
+    fun coz(soz: String, t: String): String? = alisveris(Sayilar.rakamla(t)) ?: denklem(soz) ?: kesir(soz, t) ?: ozel(t) ?: sayilar(t) ?: sekil(t)
 
     private fun kesirYaz(pay: Long, payda: Long): String {
         val b = obeb(abs(pay), abs(payda)).let { if (payda < 0) -it else it }
@@ -164,6 +164,17 @@ internal object Matematik {
         while (p * p <= k) if (k % p == 0L) { l += p; k /= p } else p++
         if (k > 1) l += k
         return l
+    }
+
+    /** "3 tane 15 liralık simit kaç lira", "tanesi 15 liradan 3 simit ne eder", "yüzde 20'si 150'nin". */
+    private fun alisveris(t: String): String? {
+        val s = "(\\d{1,6}(?:[.,]\\d{1,2})?)"
+        val son = "(?: (?:toplam )?(?:kac lira|kac para|ne kadar|ne eder|kac tl|kac eder|kaca gelir)(?: (?:eder|tutar|yapar|olur|tuttu))?)"
+        val m = Regex("$s (?:tane|adet|kilo|paket|kisi|litre|metre) (?:tanesi |kilosu |adedi )?$s ?(?:lira|tl)(?:lik|dan|den)?(?: \\w+){0,2}$son").matchEntire(t)
+            ?: Regex("(?:tanesi|kilosu|adedi|litresi) $s ?(?:lira|tl)(?:dan|den|ysa|ise)? (?:olan )?$s (?:tane |adet |kilo |litre )?(?:\\w+ ?){0,2}$son").matchEntire(t)
+        if (m != null) return "${yaz(m.groupValues[1].replace(',', '.').toDouble() * m.groupValues[2].replace(',', '.').toDouble())} lira."
+        Regex("(?:yuzde )$s ?(?:si|i|u|su)? (\\d{1,9}) ?(?:nin|in|un|nun)(?: (?:kac|ne kadar|kactir|kac eder))?").matchEntire(t)?.let { return "Sonuç ${yaz(it.groupValues[1].replace(',', '.').toDouble() * it.groupValues[2].toDouble() / 100)}." }
+        return null
     }
 
     private fun sayilar(t: String): String? {

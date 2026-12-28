@@ -1,6 +1,7 @@
 package com.tini.ai
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -489,5 +490,15 @@ class EllerTest {
         der("1 ile 3 arası sayı tut", "1 ile 3 arasında"); val c = (1..3).firstNotNullOf { (eller.yap("$it") as? ElSonucu.Cevap)?.metin?.takeIf { m -> "Bildin" in m } }; assertTrue(c, "Bildin" in c)
         // 2026'nın öbür dolunayları (USNO): 1 Haziran'a bağlanan 31 Mayıs, 28 Ağustos, 26 Ekim.
         for (g in listOf("2026-05-31", "2026-08-28", "2026-10-26")) assertEquals(g, 14.77, Bilgiler.ayYasi(java.time.LocalDate.parse(g)), 1.3)
+    }
+
+    @Test fun devamsizlik_belge_ve_ezber_metinler() {
+        der("kaç gün devamsızlığım var", "yok"); der("bugün okula gitmedim", "1 gün özürsüz"); der("bugün okula gitmedim", "zaten yazmıştım"); der("dün raporluydum", "1 gün özürlü"); der("yarım gün devamsızlık yaptım", "1,5 gün özürsüz")
+        der("devamsızlığım kaç gün", "1,5 gün özürsüz, 1 gün özürlü"); der("devamsızlık hakkım kaç gün kaldı", "özürsüz 10"); der("devamsızlıklarımı sil", "sildim"); der("kaç gün okula gitmedim", "yok")
+        der("takdir almak için kaç lazım", "85"); der("matematikten 90 aldım", "Yazdım"); der("fizikten 84 aldım", "Yazdım"); der("takdir alır mıyım", "ortalaman 87: takdir tutuyor"); der("İstiklal Marşı'nın ilk iki kıtasını oku", "Çatma, kurban olayım"); der("istiklal marşını oku", "Korkma, sönmez"); der("istiklal marşının tamamını oku", "yarından da yakın")
+        der("istiklal marşı 5. kıta", "Arkadaş! Yurduma"); der("istiklal marşının son kıtası", "Dalgalan sen de"); der("istiklal marşı kaç kıta", "on kıta"); der("gençliğe hitabeyi oku", "Birinci vazifen"); der("Atatürk'ün Gençliğe Hitabesi", "asil kanda")
+        assertFalse("kim yazdı sorusu marşı okutmaz", "Korkma" in ((eller.yap("istiklal marşını kim yazdı") as? ElSonucu.Cevap)?.metin ?: ""))
+        der("10 un plakası hangi şehir", "Balıkesir"); der("3 tane 15 liralık simit kaç lira", "45 lira"); der("yüzde 20si 150nin", "30"); der("kaç saat uyudum 23 ten 7 ye", "8 saat"); der("5 kilo 32 liradan elma ne eder", "160 lira")
+        for (x in listOf("okula gitmek istemiyorum", "yarın okula gitmesem mi", "takdir ettim onu", "devamsızlıktan kaldım çok üzgünüm")) assertNull(x, eller.yap(x))
     }
 }
