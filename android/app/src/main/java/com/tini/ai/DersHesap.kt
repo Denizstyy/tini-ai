@@ -17,7 +17,7 @@ internal object DersHesap {
 
     private const val SON = "(?: (?:kac|kactir|nedir|ne|bul|hesapla|kac eder|ne kadar|ne kadardir|kactir bul))?"
 
-    private val SORU = kotlin.text.Regex("\\s*(?:kaçtır|kaç eder|kaç|eder|nedir|sonucu|hesapla|çöz(?:er misin)?|çözümü|=|\\?)+\\s*$")
+    private val SORU = Regex("\\s*(?:kaçtır|kaç eder|kaç|eder|nedir|sonucu|hesapla|çöz(?:er misin)?|çözümü|=|\\?)+\\s*$")
 
     private fun yalin(soz: String): String = binlik(soz).lowercase(TR).trim().trimEnd('.', '?', ' ').replace(SORU, "").replace('−', '-').replace('–', '-').replace('×', '*').replace('·', '*').replace('÷', '/')
 
@@ -28,10 +28,10 @@ internal object DersHesap {
     private fun isaretli(soz: String): String? {
         if (soz.length > 70 || soz.none { it.isDigit() }) return null
         val s = binlik(soz).lowercase(TR).trim().trimEnd('?', ' ').replace('−', '-').replace('–', '-')
-        fun k(x: String) = kotlin.text.Regex(x).matchEntire(s)
+        fun k(x: String) = Regex(x).matchEntire(s)
         k("([\\d.,+\\-*/x×÷() ]+)=\\s*$DEGER(?:\\s*(?:mi|mı|mu|mü|doğru mu|eder mi))?")?.let { m ->
-            val sol = m.groupValues[1].replace(',', '.').replace(kotlin.text.Regex("(?<=[\\d)])\\s*[x×]\\s*(?=[\\d(])"), "*").replace('÷', '/')
-            if ('x' in sol || !kotlin.text.Regex("\\d[ )]*[-+*/]").containsMatchIn(sol)) return null
+            val sol = m.groupValues[1].replace(',', '.').replace(Regex("(?<=[\\d)])\\s*[x×]\\s*(?=[\\d(])"), "*").replace('÷', '/')
+            if ('x' in sol || !Regex("\\d[ )]*[-+*/]").containsMatchIn(sol)) return null
             val x = try { Hesap(sol).coz() } catch (e: IllegalArgumentException) { return null }
             return if (!x.isFinite()) "Sıfıra bölünmez ki." else if (abs(x - d(m.groupValues[2])) < 1e-6) "Evet, doğru." else "Hayır, sonucu ${ondalik(x)}."
         }
@@ -76,16 +76,16 @@ internal object DersHesap {
     /** Üs, kök ve parantezli işlem: "5² + 3", "(3+5)x2-4", "√144", "2^5". */
     private fun islem(soz: String): String? {
         if (soz.length > 80 || soz.none { it in "²³√^(" }) return null
-        var s = yalin(soz).replace(',', '.').replace(kotlin.text.Regex("(?<=[\\d)²³])\\s*x\\s*(?=[\\d(√])"), "*").replace(" ", "")
-        if (!kotlin.text.Regex("[\\d.+\\-*/()²³√^]+").matches(s) || !kotlin.text.Regex("[²³√^]|\\d[)]*[-+*/(]").containsMatchIn(s)) return null
+        var s = yalin(soz).replace(',', '.').replace(Regex("(?<=[\\d)²³])\\s*x\\s*(?=[\\d(√])"), "*").replace(" ", "")
+        if (!Regex("[\\d.+\\-*/()²³√^]+").matches(s) || !Regex("[²³√^]|\\d[)]*[-+*/(]").containsMatchIn(s)) return null
         s = s.replace("²", "^2").replace("³", "^3")
         return try {
             var tur = 0
             // En içteki üs ve kök önce sayıya çevrilir; geriye Hesap'ın bildiği dört işlem kalır.
             while ('^' in s || '√' in s) {
                 if (tur++ > 12) return null
-                val kok = kotlin.text.Regex("√(?:(\\d+(?:\\.\\d+)?)(?!\\^)|\\(([^()√^]+)\\))").find(s)
-                val us = kotlin.text.Regex("(?:(\\d+(?:\\.\\d+)?)|\\(([^()√^]+)\\))\\^(?:(\\d{1,3})|\\((-?\\d{1,3})\\))").find(s)
+                val kok = Regex("√(?:(\\d+(?:\\.\\d+)?)(?!\\^)|\\(([^()√^]+)\\))").find(s)
+                val us = Regex("(?:(\\d+(?:\\.\\d+)?)|\\(([^()√^]+)\\))\\^(?:(\\d{1,3})|\\((-?\\d{1,3})\\))").find(s)
                 val (yer, deger) = if (kok != null) {
                     val ic = Hesap(kok.groupValues[1] + kok.groupValues[2]).coz()
                     if (ic < 0) return "Negatif sayının karekökü gerçek sayı değil."
@@ -98,7 +98,7 @@ internal object DersHesap {
                 val yazi = java.math.BigDecimal(deger).setScale(10, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
                 s = s.replaceRange(yer, if (yazi.startsWith("-")) "($yazi)" else yazi)
             }
-            val sonuc = Hesap(s.replace(kotlin.text.Regex("(?<=[\\d)])(?=\\()|(?<=\\))(?=\\d)"), "*")).coz()
+            val sonuc = Hesap(s.replace(Regex("(?<=[\\d)])(?=\\()|(?<=\\))(?=\\d)"), "*")).coz()
             if (!sonuc.isFinite()) "Sıfıra bölünmez ki." else if (abs(sonuc) > 1e15) null else "Sonuç ${ondalik(sonuc)}."
         } catch (e: IllegalArgumentException) {
             null
@@ -108,15 +108,15 @@ internal object DersHesap {
     private fun ondalik(x: Double) = java.math.BigDecimal(x).setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
 
     private fun cebir(soz: String): String = yalin(soz).replace("eşittir", "=")
-        .replace(kotlin.text.Regex("(?<!\\p{L})artı(?!\\p{L})"), "+").replace(kotlin.text.Regex("(?<!\\p{L})eksi(?!\\p{L})"), "-")
+        .replace(Regex("(?<!\\p{L})artı(?!\\p{L})"), "+").replace(Regex("(?<!\\p{L})eksi(?!\\p{L})"), "-")
 
     /** "3x > 12", "5 - 2x ≤ 9", "3/4 > 2/3 mü". */
     private fun esitsizlik(soz: String): String? {
         if (soz.length > 60 || soz.none { it in "<>≤≥" }) return null
-        val s = cebir(soz).replace(kotlin.text.Regex("\\s(?:mı|mi|mu|mü|doğru mu)$"), "").replace(',', '.').replace("≤", "<=").replace("≥", ">=").replace(" ", "")
-        val m = kotlin.text.Regex("([\\dx+\\-*/().]+)(<=|>=|<|>)([\\dx+\\-*/().]+)").matchEntire(s) ?: return null
+        val s = cebir(soz).replace(Regex("\\s(?:mı|mi|mu|mü|doğru mu)$"), "").replace(',', '.').replace("≤", "<=").replace("≥", ">=").replace(" ", "")
+        val m = Regex("([\\dx+\\-*/().]+)(<=|>=|<|>)([\\dx+\\-*/().]+)").matchEntire(s) ?: return null
         val (sol, isaret, sag) = m.destructured
-        fun deger(ifade: String, x: Int) = Hesap(ifade.replace(kotlin.text.Regex("(?<=[\\d)x])(?=[x(])|(?<=[)x])(?=\\d)"), "*").replace("x", "($x)")).coz()
+        fun deger(ifade: String, x: Int) = Hesap(ifade.replace(Regex("(?<=[\\d)x])(?=[x(])|(?<=[)x])(?=\\d)"), "*").replace("x", "($x)")).coz()
         val f = try { DoubleArray(3) { deger(sol, it) - deger(sag, it) } } catch (e: IllegalArgumentException) { return null }
         if (f.any { !it.isFinite() }) return null
         val a = f[1] - f[0]
@@ -131,10 +131,10 @@ internal object DersHesap {
     /** "x + y = 10, x - y = 2". */
     private fun ikiBilinmeyen(soz: String): String? {
         if (soz.length > 80 || 'y' !in soz.lowercase(TR)) return null
-        val s = cebir(soz).replace(kotlin.text.Regex("\\s*([-+=])\\s*"), "$1").replace(kotlin.text.Regex("(\\d)\\s*([xy])"), "$1$2")
-        val kalip = kotlin.text.Regex("([-+]?\\d*)x([-+]\\d*)y=(-?\\d+)")
+        val s = cebir(soz).replace(Regex("\\s*([-+=])\\s*"), "$1").replace(Regex("(\\d)\\s*([xy])"), "$1$2")
+        val kalip = Regex("([-+]?\\d*)x([-+]\\d*)y=(-?\\d+)")
         val iki = kalip.findAll(s).toList()
-        if (iki.size != 2 || !kotlin.text.Regex("[\\s,;]*(?:ve)?[\\s,;]*").matches(s.replace(kalip, ""))) return null
+        if (iki.size != 2 || !Regex("[\\s,;]*(?:ve)?[\\s,;]*").matches(s.replace(kalip, ""))) return null
         fun kat(k: String) = when (k) { "", "+" -> 1.0; "-" -> -1.0; else -> k.toDouble() }
         val (a, b, c) = iki[0].destructured.toList().let { Triple(kat(it[0]), kat(it[1]), it[2].toDouble()) }
         val (p, q, n) = iki[1].destructured.toList().let { Triple(kat(it[0]), kat(it[1]), it[2].toDouble()) }
@@ -145,7 +145,7 @@ internal object DersHesap {
 
     /** "(1,2) ve (3,6) noktalarından geçen doğrunun eğimi". */
     private fun noktalar(soz: String, t: String): String? {
-        val n = kotlin.text.Regex("\\(\\s*(-?\\d{1,4})\\s*[,;]\\s*(-?\\d{1,4})\\s*\\)").findAll(soz.replace('−', '-')).map { it.groupValues[1].toDouble() to it.groupValues[2].toDouble() }.toList()
+        val n = Regex("\\(\\s*(-?\\d{1,4})\\s*[,;]\\s*(-?\\d{1,4})\\s*\\)").findAll(soz.replace('−', '-')).map { it.groupValues[1].toDouble() to it.groupValues[2].toDouble() }.toList()
         if (n.size != 2) return null
         val (x1, y1) = n[0]
         val (x2, y2) = n[1]
@@ -165,11 +165,11 @@ internal object DersHesap {
         val k = soz.lowercase(TR)
         val integral = "integral" in k
         if (k.length > 70 || !integral && "türev" !in k || 'x' !in k) return null
-        val s = cebir(soz).replace("²", "^2").replace("³", "^3").replace(kotlin.text.Regex("\\s*(?:küpün|küpünün|küpü|küp)(?!\\p{L})"), "^3").replace(kotlin.text.Regex("\\s*(?:karenin|karesinin|karesi|kare)(?!\\p{L})"), "^2")
-            .replace(kotlin.text.Regex("\\s+(?:üssü|üzeri)\\s+(\\d)"), "^$1")
-            .replace(kotlin.text.Regex("(?:türev|integral)\\p{L}*|(?<!\\p{L})(?:al|alır mısın|fonksiyonunun|f\\(x\\)\\s*=|dx|kaç|nedir|bul|in|ın|ün|un|nin|nın|'?in|'?ın)(?!\\p{L})|['’]"), " ").replace(kotlin.text.Regex("\\s+"), "")
-        if (!kotlin.text.Regex("[-+]?(?:\\d{0,4}x(?:\\^\\d)?|\\d{1,4})(?:[-+](?:\\d{0,4}x(?:\\^\\d)?|\\d{1,4}))*").matches(s)) return null
-        val terimler = kotlin.text.Regex("([-+]?)(?:(\\d*)x(?:\\^(\\d))?|(\\d+))").findAll(s).map { m ->
+        val s = cebir(soz).replace("²", "^2").replace("³", "^3").replace(Regex("\\s*(?:küpün|küpünün|küpü|küp)(?!\\p{L})"), "^3").replace(Regex("\\s*(?:karenin|karesinin|karesi|kare)(?!\\p{L})"), "^2")
+            .replace(Regex("\\s+(?:üssü|üzeri)\\s+(\\d)"), "^$1")
+            .replace(Regex("(?:türev|integral)\\p{L}*|(?<!\\p{L})(?:al|alır mısın|fonksiyonunun|f\\(x\\)\\s*=|dx|kaç|nedir|bul|in|ın|ün|un|nin|nın|'?in|'?ın)(?!\\p{L})|['’]"), " ").replace(Regex("\\s+"), "")
+        if (!Regex("[-+]?(?:\\d{0,4}x(?:\\^\\d)?|\\d{1,4})(?:[-+](?:\\d{0,4}x(?:\\^\\d)?|\\d{1,4}))*").matches(s)) return null
+        val terimler = Regex("([-+]?)(?:(\\d*)x(?:\\^(\\d))?|(\\d+))").findAll(s).map { m ->
             val (i, kat, us, sabit) = m.destructured
             val c = if (sabit.isNotEmpty()) sabit.toLong() else if (kat.isEmpty()) 1L else kat.toLong()
             (if (i == "-") -c else c) to if (sabit.isNotEmpty()) 0 else if (us.isEmpty()) 1 else us.toInt()
@@ -225,9 +225,9 @@ internal object DersHesap {
     /** Sözde adı ya da formülü geçen bileşik. Küçük harfle yazılan formül yalnız listedekilerden tanınır. */
     private fun bilesik(soz: String, r: String): String? {
         val ham = soz.map { if (it in '₀'..'₉') '0' + (it - '₀') else it }.joinToString("")
-        for (w in ham.split(kotlin.text.Regex("[\\s'’?,.]+"))) {
+        for (w in ham.split(Regex("[\\s'’?,.]+"))) {
             BILESIK.keys.firstOrNull { it.equals(w, ignoreCase = true) && (w.length > 2 || it == w) }?.let { return it }
-            if (kotlin.text.Regex("(?:[A-Z][a-z]?\\d{0,3}|\\(|\\)\\d{0,2}){2,}").matches(w) && w.any { it.isDigit() || it.isLowerCase() } && molKutle(w) != null) return w
+            if (Regex("(?:[A-Z][a-z]?\\d{0,3}|\\(|\\)\\d{0,2}){2,}").matches(w) && w.any { it.isDigit() || it.isLowerCase() } && molKutle(w) != null) return w
         }
         return AD_FORMUL.entries.filter { (ad, _) -> Regex("\\b$ad(?:in|un|nin|nun|yun|i|u|yu)?\\b").containsMatchIn(r) }.maxByOrNull { it.key.length }?.value
     }

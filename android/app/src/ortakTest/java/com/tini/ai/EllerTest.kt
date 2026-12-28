@@ -825,7 +825,7 @@ class EllerTest {
         fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
         der("hücre zarının görevi nedir", "geçirgen"); der("kalbin görevi", "karıncık"); der("böbreklerin görevi nedir", "nefron"); der("bana dna ile rna farkını anlat", "deoksiriboz"); der("rna ve dna arasındaki farklar", "deoksiriboz")
         der("periyodik tabloda kaç element var", "118"); der("diskriminant nedir", "b² - 4ac"); der("ebob ekok nasıl bulunur", "asal çarpan"); der("eşkenar üçgenin alanı", "√3"); der("talas savaşı önemi", "751"); der("göçün nedenleri", "işsizlik")
-        der("ilk türk romanı", "1872"); der("kafiye türleri", "Cinaslı"); der("if clauses type 2", "If I had"); der("some any farkı", "olumsuzda"); der("seri ve paralel bağlama farkı", "prizler")
+        der("ilk türk romanı", "1872"); der("iki kare farkı", "(a - b)(a + b)"); der("öteleme nedir", "kaydır"); der("mutasyon ile modifikasyon farkı", "kalıtsal"); der("öz ısı nedir", "4,18"); der("ısı nedir", "joule"); der("kafiye türleri", "Cinaslı"); der("if clauses type 2", "If I had"); der("some any farkı", "olumsuzda"); der("seri ve paralel bağlama farkı", "prizler")
         for (s in listOf("limit", "kalbim kırık", "psikolojim bozuk", "vitamin almalı mıyım", "felsefe okumak istiyorum", "kalp emojisi at")) assertNull(s, eller.yap(s))
         for ((k, v) in LiseNotu.NOTLAR) { assertEquals(k, sade(k)); assertTrue("$k: ${v.length}", v.length in 40..420 && v.last() in ".!?'") }
     }
