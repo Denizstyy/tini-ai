@@ -1718,7 +1718,7 @@ class Eller(
         Regex("^(?:tini[, ]+)?(\\p{L}+['’]?\\s?[yn]?[ea])\\s+(whatsapp|sms)['’]?\\s?(?:t[ae]n|d[ae]n|\\s+ile|l[ea])\\s+(?:at|gönder|yaz|yolla)[\\s:,]+(.+)$", RegexOption.IGNORE_CASE).find(soz.trim())?.let { m -> return mesaj("${m.groupValues[1]} ${m.groupValues[2]} mesaj yaz ${m.groupValues[3]}") }
         // "WhatsApp'tan anneme naber yaz".
         Regex("^(?:tini[, ]+)?(whatsapp|sms)['’]?\\s?(?:t[ae]n|d[ae]n)\\s+(\\p{L}+['’]?[ea])\\s+(.+?)\\s+(?:diye\\s+)?(?:mesaj\\s+)?(?:at|gönder|yaz|yolla)[.!]*$", RegexOption.IGNORE_CASE).find(soz.trim())?.let { m -> return mesaj("${m.groupValues[2]} ${m.groupValues[1]} mesaj yaz ${m.groupValues[3]}") }
-        val m = Regex("^(?:tini[, ]+)?(?:lütfen\\s+)?(.+?)['’]?(?:\\s?[yn]?[ea])\\s+(?:(whatsapp|sms)\\S*\\s+)?(?:bir\\s+)?(?:mesaj|sms)\\s+(?:at|gönder|yaz|yolla)\\p{L}*(?:\\s+m[ıi]s[ıi]n)?[\\s:,.?!]*(.*)$", RegexOption.IGNORE_CASE)
+        val m = Regex("^(?:tini[, ]+)?(?:lütfen\\s+)?(.+?)['’]?(?:\\s?[yn]?[ea])\\s+(?:(whatsapp|sms)\\S*\\s+)?(?:bir\\s+)?(?:mesaj|sms)\\s+(?:at|gönder|yaz|yolla)(?!m[ae]|[dt][ıi]|m[ıi]yor|[ıi]yor|m[ıi][şs])\\p{L}*(?:\\s+m[ıi]s[ıi]n)?[\\s:,.?!]*(.*)$", RegexOption.IGNORE_CASE)
             .find(soz.trim()) ?: return null
         val (kim, yol, metin) = m.destructured
         // "Ona mesaj atsam mı" fikir sormaktır; kim olduğu da belli değildir.
