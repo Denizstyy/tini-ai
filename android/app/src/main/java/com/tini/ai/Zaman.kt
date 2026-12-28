@@ -80,10 +80,12 @@ object Zaman {
         if (Regex("\\bay(?:in)? son(?:u|unda| gunu\\w*)\\b").containsMatchIn(t)) return bugun.with(TemporalAdjusters.lastDayOfMonth())
         ayinGunu(t)?.let { n -> return (0L..12L).map { bugun.withDayOfMonth(1).plusMonths(it) }.first { it.lengthOfMonth() >= n && it.withDayOfMonth(n) >= bugun }.withDayOfMonth(n) }
         // "15 ocağa", "3 aralığa": sondaki k yumuşar.
-        Regex("\\b(\\d{1,2}) (${AYLAR.joinToString("|")})\\w*").find(t.replace("ocag", "ocak").replace("aralig", "aralik"))?.let { m ->
+        Regex("\\b(\\d{1,2}) (${AYLAR.joinToString("|")})\\w*(?: (20\\d{2})\\b)?").find(t.replace("ocag", "ocak").replace("aralig", "aralik"))?.let { m ->
             val ay = AYLAR.indexOf(m.groupValues[2]) + 1
             return try {
                 val gun = m.groupValues[1].toInt()
+                // Yılı söylenmiş ileri bir tarih, bu yılın aynı günü sanılmasın.
+                m.groupValues[3].toIntOrNull()?.let { y -> LocalDate.of(y, ay, gun).takeIf { it >= bugun }?.let { return it } }
                 if (ay == 2 && gun == 29) (bugun.year..bugun.year + 8).filter { java.time.Year.isLeap(it.toLong()) }.map { LocalDate.of(it, 2, 29) }.first { it >= bugun }
                 else LocalDate.of(bugun.year, ay, gun).let { if (it < bugun) it.plusYears(1) else it }
             } catch (e: java.time.DateTimeException) {
