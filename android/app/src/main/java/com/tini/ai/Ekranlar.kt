@@ -179,10 +179,10 @@ private fun halYazisi(d: Durum): String = when (d.hal) {
 internal val YAPABILDIKLERIM = listOf(
     "Okul" to listOf("Pazartesi derslerim: matematik, tarih, İngilizce", "Yarın matematik sınavım var", "Matematikten 85 aldım", "Kart ekle: Malazgirt = 1071", "Kartlarımdan sor", "3x + 5 = 20 çöz", "Büyük kelimesinin zıt anlamlısı ne?", "Türkçe sorusu sor", "25 dakika ders çalışacağım"),
     "Bilgi" to listOf("Mitoz nedir?", "Dairenin alanı nasıl bulunur?", "Suç ve Ceza kimin eseri?", "Ege bölgesinin illeri", "Go fiilinin 3. hâli", "Edebiyattan soru sor", "Burnum kanıyor, ne yapmalıyım?"),
-    "Günlük işler" to listOf("Yarın yedide uyandır", "Her gün dokuzda ilacımı hatırlat", "Listeye süt ve ekmek ekle", "Not al: kitabı geri ver", "Markete 50 lira harcadım", "Yarın ne var?", "Dolar kaç lira?"),
+    "Günlük işler" to listOf("Yarın yedide uyandır", "Her gün dokuzda ilacımı hatırlat", "Listeye süt ve ekmek ekle", "Not al: kitabı geri ver", "Markete 50 lira harcadım", "Ali'ye 50 lira borç verdim", "Anahtarı çekmeceye koydum", "İlacımı içtim", "Yarın ne var?", "Dolar kaç lira?"),
     "Oyun ve eğlence" to listOf("Oyun oynayalım", "Adam asmaca oynayalım", "Bilmece sor", "Bana soru sor", "İlginç bir bilgi söyle", "Zıpla"),
     "Telefon" to listOf("YouTube'da belgesel aç", "Sesi yüzde 30 yap", "Feneri aç", "Pilim kaç?", "En yakın eczane"),
-    "Tini" to listOf("En sevdiğim renk mavi", "Daha yavaş konuş", "Ekrana gel", "Gizlen", "Konuştuklarımız gizli mi?"),
+    "Tini" to listOf("En sevdiğim renk mavi", "Kısa cevap ver", "Daha yavaş konuş", "Ekrana gel", "Gizlen", "Konuştuklarımız gizli mi?"),
 )
 private val ONERILER = listOf("Hava nasıl?", "10 dakika sonra çayı hatırlat", "İngilizce kelime sor", "Bir fıkra anlat", "Uzayda bir kedi çiz")
 
@@ -368,11 +368,20 @@ private fun EskiSohbetler() {
         )
     }
     Text("Eski sohbetler", Modifier.padding(top = 28.dp, bottom = 4.dp).semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-    for (e in if (hepsi) eskiler else eskiler.take(3)) {
+    var aranan by rememberSaveable { mutableStateOf("") }
+    val araniyor = hepsi && aranan.trim().length >= 2
+    val bulunan by androidx.compose.runtime.produceState<Map<Long, String>?>(null, aranan, araniyor, eskiler) { value = if (araniyor) withContext(Dispatchers.IO) { app.arsiv.ara(aranan) } else null }
+    if (hepsi && eskiler.size > 3) OutlinedTextField(
+        aranan, { aranan = it.take(60) }, Modifier.fillMaxWidth().padding(vertical = 8.dp), label = { Text("Sohbetlerde ara") }, singleLine = true,
+        trailingIcon = if (aranan.isEmpty()) null else ({ TextButton({ aranan = "" }) { Text("Temizle") } }),
+    )
+    if (araniyor && bulunan?.isEmpty() == true) Text("Bunu içeren eski sohbet yok.", Modifier.padding(vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, fontSize = 16.sp)
+    for (e in if (!hepsi) eskiler.take(3) else if (araniyor) eskiler.filter { it.no in bulunan.orEmpty() } else eskiler) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clickable(onClickLabel = "Bu sohbeti aç", role = Role.Button) { app.sohbet.eskiyiAc(e.no) }.padding(vertical = 10.dp)) {
                 Text(e.baslik, fontSize = 17.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(e.neZaman(), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (araniyor) bulunan?.get(e.no)?.let { Text(it, fontSize = 15.sp, lineHeight = 21.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             }
             TextButton({ silinecek = e }, Modifier.semantics { contentDescription = "Sil: ${e.baslik}" }) { Text("Sil") }
         }

@@ -162,7 +162,7 @@ class TiniApp : Application() {
             val z = modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç.")
             motor.ensureRunning(z, if (goz) modeller.gozYolu() else null, isActive = aktif)
         }
-        val zihin = Zihin(adres, { hafiza.oku() }, { resimler.oku(it) }, { resimler.kucukOku(it) }, okulu = okul::zihne, bitti = { motor.done() }, baskaIs = motor::baskaIs)
+        val zihin = Zihin(adres, { hafiza.oku().filter(Hatira::zihneLazim) }, { resimler.oku(it) }, { resimler.kucukOku(it) }, okulu = okul::zihne, bitti = { motor.done() }, baskaIs = motor::baskaIs)
         val ressam = TelefonRessami(zihin, firca, resimler, modeller::fircaYolu, { ModelDeposu.bosBellek(this) }, motor::stop, cacheDir)
         arsiv = SohbetArsivi(File(filesDir, "sohbetler"), resimDustu = ::resimleriSil)
         sohbet = Sohbet(

@@ -23,6 +23,7 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
             "para" -> Triple(t, "Cüzdan", "${l.size} kayıt, kalan ${para(l.toplam())}")
             "borc" -> Triple(t, "Borçlar", borcYaz().ifEmpty { "kapandı" })
             "sayfa" -> Triple(t, "Okuma", "${yaz(l.toplam())} sayfa")
+            "ilac" -> Triple(t, "İlaç", "${l.size} kez, son ${l.last().let { gunAdi(it.gun) + " " + it.ne }}")
             else -> Triple(t, "Su", "${yaz(l.toplam())} bardak")
         }
     }
@@ -44,7 +45,26 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
         }
     }
 
-    fun yap(soz: String, t: String): String? = if (t.split(' ').size > 9) null else borc(soz, Sayilar.rakamla(t)) ?: cuzdan(soz, Sayilar.rakamla(t)) ?: okuma(Sayilar.rakamla(t)) ?: su(Sayilar.rakamla(t))
+    fun yap(soz: String, t: String): String? = if (t.split(' ').size > 9) null else borc(soz, Sayilar.rakamla(t)) ?: cuzdan(soz, Sayilar.rakamla(t)) ?: okuma(Sayilar.rakamla(t)) ?: su(Sayilar.rakamla(t)) ?: ilac(t)
+
+    private fun gunAdi(g: LocalDate) = when (g) { simdi().toLocalDate() -> "bugün"; simdi().toLocalDate().minusDays(1) -> "dün"; else -> "${g.dayOfMonth}.%02d".format(g.monthValue) }
+
+    /** "İlacımı içtim", "ilacımı içtim mi". Yalnız saati tutar; hangi ilaç, ne kadar, karışmaz. */
+    private fun ilac(t: String): String? {
+        val ad = "(?:(?:bugun|bu sabah|bu aksam|sabah|aksam|simdi|az once|ben) )*(?:ilac(?:imi|i|larimi)|vitamin(?:imi|i)?|hap(?:imi|i))"
+        val vitamin = "vitamin" in t
+        fun ayni(k: Kayit) = k.ne.startsWith("vitamin") == vitamin
+        if (Regex("$ad (?:ictim|aldim|yuttum)").matches(t)) {
+            val saat = simdi().let { "%d.%02d".format(it.hour, it.minute) }
+            val once = hepsi().filter { it.tur == "ilac" && it.gun == simdi().toLocalDate() && ayni(it) }
+            ekle("ilac", BigDecimal.ONE, if (vitamin) "vitamin $saat" else saat)
+            return "Yazdım, saat $saat." + if (once.isEmpty()) "" else " Bugün daha önce de yazmıştın: ${once.joinToString { it.ne.removePrefix("vitamin ") }}."
+        }
+        if (!Regex("$ad (?:ictim mi|icmis miyim|icmis miydim|aldim mi|almis miyim|en son ne zaman (?:ictim|aldim)|ne zaman (?:ictim|aldim)|kacta (?:ictim|aldim))(?: bugun)?").matches(t)) return null
+        val l = hepsi().filter { it.tur == "ilac" && ayni(it) }
+        val bugun = l.filter { it.gun == simdi().toLocalDate() }
+        return if (bugun.isNotEmpty()) "Evet, bugün yazmışsın: ${bugun.joinToString { it.ne.removePrefix("vitamin ") }}." else "Bugün yazdığın yok" + (l.lastOrNull()?.let { "; son yazdığın ${gunAdi(it.gun)} ${it.ne}" } ?: "") + ". Bana söylemeyi unutmuş olabilirsin, kutusuna da bak."
+    }
 
     /** "Ali'ye", "Ayşe'den", "anneme" → "Ali", "Ayşe", "annem". */
     private fun kisi(soz: String, sade: String): String {
@@ -167,7 +187,7 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
     companion object {
         private val AILE = setOf("annem", "babam", "abim", "ablam", "kardesim", "dedem", "ninem", "anneannem", "babaannem", "halam", "teyzem", "dayim", "amcam", "arkadasim", "kuzenim")
         private const val EN_COK = 1000
-        val SATIR = Regex("(\\d{4}-\\d{2}-\\d{2}) (para|sayfa|su|borc) (-?\\d{1,9}(?:\\.\\d{1,2})?)( .{1,40})?")
+        val SATIR = Regex("(\\d{4}-\\d{2}-\\d{2}) (para|sayfa|su|borc|ilac) (-?\\d{1,9}(?:\\.\\d{1,2})?)( .{1,40})?")
         private const val PARA = "(\\d{1,7}(?:[.,]\\d{1,2})?) ?(?:tl|lira\\w*)(?: (?:yi|i|ya|a))?"
         private val BILINEN = "market yemek kantin otobüs dolmuş taksi yol kitap kırtasiye oyun kahve çay sinema kıyafet ayakkabı simit tost döner berber eczane hediye telefon internet fatura benzin okul defter kalem tatlı çikolata dondurma su meyve ekmek".split(' ')
     }

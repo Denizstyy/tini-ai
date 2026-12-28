@@ -137,6 +137,19 @@ class EkranTest : EkranDenemesi() {
         app.sohbet.eskiyiAc(l[0].no); assertEquals("açık sohbetin üstüne yazmaz", 2, app.sohbet.mesajlar.value.size); assertEquals(1, app.arsiv.liste.value.size)
     }
 
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun eski_sohbetlerde_aranir() {
+        app.ayarlar.degistir { it.copy(kurulduMu = true, isim = "Deniz") }; app.arsiv.hepsiniSil()
+        listOf("Fotosentez nedir?" to "Bitkilerin güneş ışığıyla kendi besinini yapmasıdır.", "Şiir yazar mısın" to "Deniz mavi, gök mavi.", "Merhaba" to "Selam!", "Kaç kıta var" to "Yedi.").forEachIndexed { i, (a, b) -> app.arsiv.koy(listOf(Mesaj(true, a), Mesaj(false, b)), 1000L + i) }
+        assertEquals(setOf(1000L), app.arsiv.ara("GÜNEŞ ışığı").keys); assertEquals(setOf(1001L), app.arsiv.ara("siir").keys); assertEquals(0, app.arsiv.ara("volkan").size); assertEquals(0, app.arsiv.ara(" . ").size)
+        assertTrue(app.arsiv.ara("besini").values.single(), app.arsiv.ara("besini").values.single().startsWith("…ışığıyla kendi") || "besinini" in app.arsiv.ara("besini").values.single())
+        modeller()
+        ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java)).use { x ->
+            bekle(); x.onActivity { dokun(it.window.decorView, "Hepsini göster (4)") }; bekle(5)
+            x.onActivity { val v = it.window.decorView; assertTrue(yazilar(v), "Sohbetlerde ara" in yazilar(v)); cek(v, "12b-sohbette-ara", 1080, 3000) }
+        }
+        app.arsiv.hepsiniSil()
+    }
+
     @Test @Config(sdk = [35]) fun eski_sohbet_silinince_resmi_de_gider() {
         val dusen = ArrayList<Set<String>>()
         val d = SohbetArsivi(File(app.cacheDir, "arsiv"), 2) { dusen += it }

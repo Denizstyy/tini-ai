@@ -468,4 +468,26 @@ class EllerTest {
         der("alarm saat kaçta", "göremiyorum"); t.alarm = LocalDateTime.of(2026, 12, 25, 7, 0); der("alarmım kaçta", "yarın saat 7.00"); der("yarın erken kalkmam lazım", "Kaçta"); olur("6 buçukta", "alarm:6:30"); der("hey tini", "Efendim")
         for (x in listOf("borç nedir", "borç vermek iyi mi", "alarm çalınca uyanamıyorum", "hızlı konuşan insanları anlamıyorum", "trafikte kaldım")) assertNull(x, eller.yap(x))
     }
+
+    @Test fun soylenen_yer_yas_sayfa_ve_ilac_hatirlanir() {
+        der("arabam nerede", "söylememiştin"); der("Anahtarı çekmeceye koydum", "Aklımda"); der("arabayı B2 katına park ettim", "Aklımda"); der("gözlüğümü masanın üstüne bıraktım", "Aklımda")
+        der("anahtarım nerede", "çekmeceye"); der("arabam nerede", "B2 katına"); der("gözlüğüm nerede", "masanın üstüne"); der("anahtarımı nereye koymuştum", "çekmeceye")
+        der("anahtarımı cebime koydum", "Aklımda"); der("anahtarım nerede", "cebime"); assertEquals("yenisi eskisinin yerine geçer", 3, hafiza.l.size)
+        der("wifi şifresi Kedi2026!", "aklıma yazdım"); der("wifi şifresi ne", "Kedi2026!"); assertTrue("yer ve şifre zihne gitmez", hafiza.l.none(Hatira::zihneLazim))
+        der("kardeşim 12 yaşında", "Aklımda"); der("kardeşim kaç yaşında", "Kardeşim 12 yaşında."); assertEquals(1, hafiza.l.count(Hatira::zihneLazim))
+        der("45. sayfada kaldım", "45."); der("60. sayfadayım", "60."); der("kaçıncı sayfadayım", "60. sayfadasın")
+        der("ilacımı içtim mi", "yazdığın yok"); der("ilacımı içtim", "saat 15.05"); der("ilacımı içtim mi", "Evet, bugün"); der("vitaminimi aldım mı", "yazdığın yok")
+        val once = hafiza.l.size
+        der("kısa cevap ver", "kısa keserim"); der("daha uzun cevap ver", "ayrıntılı"); assertEquals(once + 1, hafiza.l.size); der("normal cevap ver", "her zamanki"); assertEquals(once, hafiza.l.size)
+        for (x in listOf("wifi şifresini değiştir", "wifi şifremi unuttum", "sigarayı bıraktım", "kardeşimi okula bıraktım", "emeğimi ortaya koydum", "ali nerede", "ankara nerede", "kısa bir hikaye yaz")) assertNull(x, eller.yap(x))
+        assertEquals(once, hafiza.l.size)
+    }
+
+    @Test fun ay_mevsim_ve_sayi_tutma() {
+        der("ay hangi evrede", "dolunay"); der("dolunay ne zaman", "24 Aralık"); der("hangi mevsimdeyiz", "Kış"); der("üçgenin iç açıları toplamı", "180"); der("atatürk kaç yaşında öldü", "57")
+        der("annemin telefonunu ara", "Annem için"); olur("el feneri", "fener:true")
+        der("1 ile 3 arası sayı tut", "1 ile 3 arasında"); val c = (1..3).firstNotNullOf { (eller.yap("$it") as? ElSonucu.Cevap)?.metin?.takeIf { m -> "Bildin" in m } }; assertTrue(c, "Bildin" in c)
+        // 2026'nın öbür dolunayları (USNO): 1 Haziran'a bağlanan 31 Mayıs, 28 Ağustos, 26 Ekim.
+        for (g in listOf("2026-05-31", "2026-08-28", "2026-10-26")) assertEquals(g, 14.77, Bilgiler.ayYasi(java.time.LocalDate.parse(g)), 1.3)
+    }
 }

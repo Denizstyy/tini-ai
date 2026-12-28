@@ -58,6 +58,21 @@ class SohbetArsivi(private val yer: File, private val enCok: Int = 30, private v
         return yeni.size
     }
 
+    /** İçinde [ne] geçen sohbetler ve geçtiği yerden kısa bir parça. Şapkasız ve küçük harfle de bulunur. */
+    fun ara(ne: String): Map<Long, String> {
+        val aranan = sade(ne)
+        if (aranan.length < 2) return emptyMap()
+        return nolar().mapNotNull { no -> oku(no).firstOrNull { aranan in sade(it.metin) }?.let { no to parca(it.metin, aranan) } }.toMap()
+    }
+
+    private fun parca(metin: String, aranan: String): String {
+        val sozler = metin.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val ilk = aranan.substringBefore(' ')
+        val yer = sozler.indexOfFirst { ilk in sade(it) }.coerceAtLeast(0)
+        val bas = maxOf(0, yer - 4)
+        return (if (bas > 0) "…" else "") + sozler.subList(bas, minOf(sozler.size, yer + 8)).joinToString(" ").take(120) + if (yer + 8 < sozler.size) "…" else ""
+    }
+
     fun oku(no: Long): List<Mesaj> = SohbetDosyasi(dosya(no)).oku()
 
     /** Sohbet yeniden açıldı: kaydı buradan çıkar, resimleri onunla gider. */

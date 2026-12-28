@@ -308,6 +308,10 @@ internal object Ansiklopedi {
 
     private class Olgu(soz: String, val cevap: String) { val soz = Regex(soz) }
     private val OLGULAR = listOf(
+        Olgu("ataturk (?:kac yasinda|kacinda) (?:oldu|vefat etti|hayatini kaybetti)", "Atatürk 1881'de doğdu, 10 Kasım 1938'de 57 yaşında hayatını kaybetti."),
+        Olgu("ucgen(?:in|de)? ic acilar(?:i|inin)?(?: toplami)?(?: (?:kac|ne|kac derece|nedir))?", "Üçgenin iç açılarının toplamı 180 derecedir; dış açılarınınki 360."),
+        Olgu("(?:dortgen|kare|dikdortgen)(?:in|nin|de)? ic acilar(?:i|inin)?(?: toplami)?(?: (?:kac|ne|kac derece|nedir))?", "Dörtgenin iç açılarının toplamı 360 derecedir."),
+        Olgu("(?:ilk )?asal sayilar(?:i)? (?:say|sirala|yaz|soyle|neler|hangileri|nelerdir)", "50'ye kadar asal sayılar: 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47."),
         Olgu("ataturk(?:un|)? (?:dogum yeri|nerede dog(?:du|mus\\w*)|nereli|nerelidir|hangi sehirde dog\\w*)$NE?(?: neresi\\w*)?", "Atatürk 1881'de Selanik'te doğdu."),
         Olgu("ataturk(?:un)? (?:annesi\\w*)(?: adi\\w*)?$KIM", "Atatürk'ün annesi Zübeyde Hanım."), Olgu("ataturk(?:un)? babasi\\w*(?: adi\\w*)?$KIM", "Atatürk'ün babası Ali Rıza Efendi."),
         Olgu("ataturk(?:un)? (?:kardesi|kiz kardesi)\\w*(?: adi\\w*)?$KIM", "Atatürk'ün kız kardeşi Makbule Atadan."),
