@@ -153,7 +153,7 @@ class TiniApp : Application() {
         dersler = NotDosyasi(File(filesDir, "dersler.json")) { BugunPenceresi.yenile(this) }
         takvim = NotDosyasi(File(filesDir, "takvim.json")) { BugunPenceresi.yenile(this) }
         puanlar = NotDosyasi(File(filesDir, "karne.json"))
-        gunlukler = NotDosyasi(File(filesDir, "gunluk.json"))
+        gunlukler = NotDosyasi(File(filesDir, "gunluk.json")) { BugunPenceresi.yenile(this) }
         kartlar = NotDosyasi(File(filesDir, "kartlar.json"))
         resimler = Resimler(this)
         okul = Okul(dersler, takvim, hatirlaticilar)
@@ -314,11 +314,17 @@ class NotDosyasi(private val f: File, private val degisti: () -> Unit = {}) : No
 
 class SohbetDosyasi(private val f: File) : Defter {
     override fun oku(): List<Mesaj> = okuDosya(f) { m ->
-        Json.parseToJsonElement(m).jsonArray.map { it.jsonObject }.map { o ->
-            Mesaj(
-                o["ben"]!!.jsonPrimitive.booleanOrNull == true, o["metin"]!!.jsonPrimitive.content,
-                resim = o["resim"]?.jsonPrimitive?.contentOrNull, tarif = o["tarif"]?.jsonPrimitive?.contentOrNull,
-            )
+        // Bozuk bir mesaj ötekileri götürmez.
+        Json.parseToJsonElement(m).jsonArray.mapNotNull { e ->
+            try {
+                val o = e.jsonObject
+                Mesaj(
+                    o["ben"]!!.jsonPrimitive.booleanOrNull == true, o["metin"]!!.jsonPrimitive.content,
+                    resim = o["resim"]?.jsonPrimitive?.contentOrNull, tarif = o["tarif"]?.jsonPrimitive?.contentOrNull,
+                )
+            } catch (x: RuntimeException) {
+                null
+            }
         }
     }.orEmpty()
 

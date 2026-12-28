@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.random.Random
 
@@ -631,5 +632,16 @@ class EllerTest {
         assertNull(eller.yap("iki zar atılınca toplamın 7 olma olasılığı")); assertNull(eller.yap("bir para üç kez atılırsa tura gelme olasılığı"))
         der("Newton'un ikinci yasası", "F = m × a"); der("fotosentez denklemi", "C₆H₁₂O₆"); der("Atatürk'ün ilkeleri", "Laiklik"); der("kafiye nedir", "zengin"); der("fotosentez", "karbondioksit")
         der("TDK'ya göre şarj mı şarz mı", "\"şarj\""); der("Sabahattin Ali'nin eserleri", "Kürk Mantolu Madonna"); der("Yaban kimin", "Yakup Kadri"); der("bisiklet ingilizcesi", "bicycle"); der("ayı ne demek ingilizce", "bear")
+    }
+
+    @Test fun gunluk_dolunca_onemli_kayitlar_kalir() {
+        val kalan = listOf("2026-01-01 hedef 100 soru", "2026-01-01 borc 50 Ali", "2026-01-01 para 500", "2026-01-01 yok 1 özürsüz", "2026-01-01 kitap 1 Nutuk", "2026-01-01 gunce 1 bugün maç yaptık", "2026-01-01 gunce 1 bugün maç yaptık")
+        val gun = LocalDate.of(2026, 1, 2)
+        val su = (0 until 1200).map { "${gun.plusDays(it / 8L)} su 1" }
+        val l = Gunluk.buda(kalan + su)
+        assertEquals(kalan, l.take(7)); assertEquals(7 + 150, l.size); assertEquals("2026-01-02 su 8", l[7]); assertTrue(l.all { Gunluk.SATIR.matches(it) })
+        val cok = Gunluk.buda(kalan + (0 until 1200).map { "${gun.plusDays(it.toLong())} su 1" })
+        assertEquals(Gunluk.EN_COK, cok.size); assertEquals(kalan, cok.take(7)); assertEquals("en yenisi kalır", "${gun.plusDays(1199)} su 1", cok.last())
+        assertEquals(kalan, Gunluk.buda(kalan))
     }
 }

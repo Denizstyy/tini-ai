@@ -127,6 +127,8 @@ class EkranTest : EkranDenemesi() {
         app.dersler.yaz(java.time.DayOfWeek.entries.flatMap { listOf("${it.value} matematik", "${it.value} fizik") }); app.takvim.yaz(listOf("$gun tarih sınavı")); bekle(10)
         assertTrue(yazi(), yazi().startsWith("2 ders: matematik, fizik\nTarih sınavı"))
         cek(w.getViewFor(no), "11-pencere", 700, 400)
+        app.gunluk.yap("Günlük hedefim 100 soru", "gunluk hedefim 100 soru"); app.gunluk.yap("40 soru çözdüm", "40 soru cozdum"); bekle(10)
+        assertTrue(yazi(), yazi().endsWith("Bugünkü hedef, soru: 40 / 100")); cek(w.getViewFor(no), "11-pencere-hedef", 700, 400)
         cal()
         val b = y.allNotifications.single()
         assertTrue(b.extras.getString("android.title")!!, b.extras.getString("android.title") in setOf("Bugün", "Yarın"))
