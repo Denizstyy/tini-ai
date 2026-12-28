@@ -765,6 +765,29 @@ class EllerTest {
         assertNull(eller.yap("asal sayıları sevmiyorum"))
     }
 
+    @Test fun bozuk_sozler_hata_vermez() {
+        // Rastgele bozulmuş sözler: ne anlaşılırsa anlaşılsın, kurallardan hata çıkmaz.
+        val r = kotlin.random.Random(3)
+        val sozler = listOf("yarın saat 7'de alarm kur", "matematikten 80 aldım", "5 ocakta fizik sınavım var", "125 in yüzde 40 ı kaç", "20 dakika sonra fırına bak de", "3 elma 15 lira 7 elma kaç lira",
+            "bir sayının 3 katının 5 fazlası 20", "Ali 12 yaşında 4 yıl sonra", "bugün 40 soru çözdüm", "Ali'ye 50 lira borç verdim", "salı ilk ders 8.30", "31 aralıktan 45 gün sonra", "2 saat 15 dakika ders çalıştım", "boyum 175 kilom 60")
+        val ek = listOf("99999999999999999999", "0", "-5", "25:99", "1/0", "31 şubat", "2147483648", "%", "24.00", "her", "sil", "kaç", "ortalama", "yüzde", "üzeri", "kök")
+        repeat(1500) {
+            val w = sozler[r.nextInt(sozler.size)].split(' ').toMutableList()
+            repeat(r.nextInt(1, 4)) { if (r.nextInt(3) == 0 && w.size > 1) w.removeAt(r.nextInt(w.size)) else w.add(r.nextInt(w.size + 1), ek[r.nextInt(ek.size)]) }
+            val soz = w.joinToString(" ")
+            try { eller.yap(soz) } catch (e: Exception) { throw AssertionError(soz, e) }
+        }
+    }
+
+    @Test fun yakinlarin_adi_ve_gunluk_istekler() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("kardeşimin adı ne", "bilmiyorum"); der("kardeşimin adı ela", "kardeşinin adı Ela"); der("kardeşimin ismi neydi", "Kardeşinin adı Ela"); der("kedimin adı Boncuk", "kedinin"); der("kardeşimin adı Mira", "Mira"); der("kardeşimin adı ne", "Mira")
+        der("matematik öğretmenimin adı Ali", "öğretmeninin adı Ali"); der("matematik öğretmenimin adı ne", "Ali"); assertNull(eller.yap("kardeşimin adını ne koyalım"))
+        der("beni sabah 6 buçukta kaldır", "6.30"); der("beni yarın 7'de kaldırır mısın", "7.00"); der("20 dakika sonra fırına bak de", "fırına bak"); der("bana 2 saat sonra ilacını iç de", "ilacını iç")
+        der("bana 5 rastgele sayı ver", ","); der("ne yapsam sıkıldım", "Oynayalım"); der("bana bir hedef koy", "40 soru"); eller.yap("vazgeç")
+        der("adımı değiştir", "ne diyeyim"); der("Mert", "Memnun oldum Mert")
+    }
+
     @Test fun iki_not_ve_ikinci_yazili() {
         fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
         der("türkçeden 70 fizikten 80 aldım", "türkçe 70, fizik 80"); der("fizik notum kaç", "80"); der("türkçeden 70 ve matematikten 145 aldım", "100'den büyük")

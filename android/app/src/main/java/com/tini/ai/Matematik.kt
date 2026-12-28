@@ -376,7 +376,7 @@ internal object Matematik {
 
     private fun problem(t: String): String? {
         (ikiSayi(t) ?: oranti(t))?.let { return it }
-        val n = Regex("\\d+").findAll(t).map { it.value.toLong() }.toList()
+        val n = Regex("\\d+").findAll(t).mapNotNull { it.value.toLongOrNull() }.toList()
         if (n.size == 3 && Regex("\\d+ (?:\\w+ )*?\\w+ \\d+ yasinda.*\\bkac (?:yil|sene) sonra .*\\byasi.* \\d+ kati.*").containsMatchIn(t)) {
             val (a, b, k) = n
             if (a <= b || k < 2) return null
