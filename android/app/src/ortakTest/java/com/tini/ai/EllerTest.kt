@@ -948,4 +948,13 @@ class EllerTest {
         der("pazartesi 1. ders matematik 2. ders fizik 3. ders tarih", "Pazartesi: matematik, fizik, tarih"); der("programımı göster", "matematik, fizik, tarih"); assertNull(eller.yap("salı 1. ders matematik mi 2. ders fizik mi"))
         der("markete 50 lira harcadım", "50"); der("en çok neye harcadım", "market"); der("harcamalarımı göster", "market")
     }
+
+    @Test fun borc_adlari_ve_not_duzeltme() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("Ayşe bana 100 lira borçlu", "Ayşe sana 100"); der("Ayşe bana ne kadar borçlu", "Ayşe sana 100"); der("Ayşe 40 lira ödedi", "60 lira daha"); der("Emre'nin bana 10 lira borcu var", "Emre sana 10"); der("Emre borcunu ödedi", "Emre ile ödeştiniz")
+        der("kimden alacağım var", "Ayşe sana 60"); der("Ali'ye 50 lira borcum var", "50"); der("Ali'ye 20 lira ödedim", "30 lira borcun kaldı"); der("Ali'ye 30 lira verdim", "ödeştiniz"); der("Ali'ye 20 lira verdim", "harcadın")
+        der("fizikten 65 aldım", "65"); der("kimyadan 90 aldım", "90"); der("en düşük notum ne", "65: fizik"); der("fizik notumu 95 yap", "65 yerine 95"); der("fizik notum kaç", "Fizik: 95."); der("en iyi dersim hangisi", "fizik"); der("fizik notumu 120 yap", "100'den büyük")
+        der("2 bardak su içtim", "2 bardak"); der("bir bardak daha içtim", "3 bardak")
+        der("süt ekmek yumurta al listeye ekle", "süt, ekmek, yumurta."); der("sütü aldım", "Kalanlar: ekmek, yumurta")
+    }
 }

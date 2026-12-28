@@ -19,7 +19,7 @@ class Karne(internal val dosya: Notlar, private val simdi: () -> LocalDateTime =
     private fun buyuk(s: String) = s.replaceFirstChar { it.titlecase(TR) }
 
     /** Söz notlarla ilgili değilse null. */
-    fun yap(t: String): String? = birkac(t) ?: ikinci(t) ?: ekle(t) ?: sil(t) ?: gerekli(t) ?: belge(t) ?: sor(t)
+    fun yap(t: String): String? = birkac(t) ?: ikinci(t) ?: ekle(t) ?: duzelt(t) ?: sil(t) ?: uc(t) ?: gerekli(t) ?: belge(t) ?: sor(t)
 
     /** "Türkçeden 70 fizikten 80 aldım". */
     private fun birkac(t: String): String? {
@@ -56,6 +56,34 @@ class Karne(internal val dosya: Notlar, private val simdi: () -> LocalDateTime =
         val l = hepsi().filter { it.ders == ders }
         val soz = if (puan >= 85) "Harika, tebrikler!" else if (puan >= 70) "Güzel, eline sağlık!" else if (puan >= 50) "Fena değil, bir dahakine daha iyi olur." else "Canın sıkılmasın, bir dahakine birlikte çalışırız."
         return "Yazdım: $ders $puan. ${if (l.size > 1) "Ortalaman ${ort(l)}. " else ""}$soz"
+    }
+
+    /** "Fizik notumu 75 yap": son yazılan not değişir, yenisi eklenmez. */
+    private fun duzelt(t: String): String? {
+        val m = Regex("(?:son )?$DERS notumu (\\d{1,3})(?: ?(?:e|a|ye|ya|i|u|olarak))? (?:yap|duzelt|degistir|cevir|guncelle)\\w*(?: misin)?").matchEntire(t) ?: return null
+        val ders = ADLAR.getValue(m.groupValues[1])
+        val puan = m.groupValues[2].toInt()
+        if (puan > 100) return "Not 100'den büyük olmaz. Doğrusunu söyler misin?"
+        val l = hepsi()
+        val i = l.indexOfLast { it.ders == ders }
+        if (i < 0) return ekle("${m.groupValues[1]} $puan aldim")
+        yaz(l.mapIndexed { j, p -> if (j == i) p.copy(puan = puan) else p })
+        return "Düzelttim: $ders ${l[i].puan} yerine $puan."
+    }
+
+    /** "En düşük notum ne", "en iyi dersim hangisi". */
+    private fun uc(t: String): String? {
+        val m = Regex("en (dusuk|kotu|zayif|yuksek|iyi) (notum|dersim|ortalamam)(?: (?:ne|kac|hangisi|hangi ders|hangi derste|hangi dersten|nedir))?|en (dusuk|yuksek) notu(?:mu)? (?:hangi dersten|nereden) aldim").matchEntire(t) ?: return null
+        val l = hepsi().groupBy { it.ders }.takeIf { it.isNotEmpty() } ?: return "Sınav notlarını bilmiyorum. \"Matematikten 85 aldım\" gibi söylersen yazarım."
+        val iyi = (m.groupValues[1] + m.groupValues[3]) in setOf("yuksek", "iyi")
+        if (m.groupValues[2] in setOf("dersim", "ortalamam")) {
+            val o = l.mapValues { (_, x) -> x.map { it.puan }.average() }
+            val d = (if (iyi) o.maxByOrNull { it.value } else o.minByOrNull { it.value })!!.key
+            return "Söylediğin notlara göre en ${if (iyi) "iyi" else "zayıf"} dersin $d, ortalaman ${ort(l.getValue(d))}."
+        }
+        val hepsi = l.values.flatten()
+        val p = if (iyi) hepsi.maxOf { it.puan } else hepsi.minOf { it.puan }
+        return "En ${if (iyi) "yüksek" else "düşük"} notun $p: ${hepsi.filter { it.puan == p }.map { it.ders }.distinct().joinToString()}."
     }
 
     private fun sil(t: String): String? {
