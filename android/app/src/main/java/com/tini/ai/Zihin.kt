@@ -60,6 +60,8 @@ class Zihin(
     private val kucukOku: (String) -> ByteArray? = resimOku,
     /** Motor birazdan sohbetten başka bir şey okuyacak. */
     private val baskaIs: () -> Unit = {},
+    /** Sözle ilgili okul bilgisi: sınavlar ve ödevler; ilgisi yoksa null. */
+    private val okulu: (String) -> String? = { null },
     private val bitti: () -> Unit = {},
 ) {
     /** Zihne giden yazışmanın ilk mesajı. Yerinde kaldıkça model eski sözleri ve resmi baştan okumaz. */
@@ -102,7 +104,7 @@ class Zihin(
         val ayrintili = ayrintili(gecmis, soz, resim)
         val govde = { a: MotorAdresi ->
             if (resim != null && !a.goz) throw ZihinHatasi("Resme bakabilmem için gözlerimi indirmen gerekiyor.")
-            istek(isim, gecmis, soz, bilgi, hafiza(), a.model, resim = resim, bastaki = bastaki, basladi = { bastaki = it }) { if (!a.goz) null else if (ayrintili) resimOku(it) else kucukOku(it) }
+            istek(isim, gecmis, soz, bilgi, hafiza(), a.model, resim = resim, bastaki = bastaki, okul = if (bakilan(gecmis, resim) == null) okulu(sade(soz)) else null, basladi = { bastaki = it }) { if (!a.goz) null else if (ayrintili) resimOku(it) else kucukOku(it) }
         }
         val bakilan = bakilan(gecmis, resim)?.takeIf { resimOku(it) != null }
         val okunacak = bakilan != null && bilgi == null && yaziIsi(soz) != null
@@ -267,16 +269,16 @@ class Zihin(
 
         internal fun istek(
             isim: String, gecmis: List<Mesaj>, soz: String, bilgi: String?, hafiza: List<String> = emptyList(), model: String = "", simdi: ZonedDateTime = ZonedDateTime.now(),
-            resim: String? = null, bastaki: Mesaj? = null, basladi: (Mesaj?) -> Unit = {}, resimOku: (String) -> ByteArray? = { null },
+            resim: String? = null, bastaki: Mesaj? = null, okul: String? = null, basladi: (Mesaj?) -> Unit = {}, resimOku: (String) -> ByteArray? = { null },
         ): JsonObject {
             val bakilan = bakilan(gecmis, resim)?.let { ad -> resimOku(ad)?.let { ad to Base64.getEncoder().encodeToString(it) } }
             // Resmi silinmiş ya da gözler açılamamış: zihin bilmezse görmediği resmi anlatıyor.
             val gorunmez = bakilan == null && bakilan(gecmis, resim) != null
             val son = pencere(gecmis.filterNot { it.hata }, soz.length + (bilgi?.length ?: 0) + hafiza.sumOf { it.length }, bakilan?.first, resim != null, bastaki)
             basladi(son.firstOrNull())
-            val ek = if (Regex("\\b(saat|tarih|bugun|yarin|dun|hangi (ay|yil|gun))").containsMatchIn(sade(soz))) {
+            val ek = (if (Regex("\\b(saat|tarih|bugun|yarin|dun|hangi (ay|yil|gun))").containsMatchIn(sade(soz))) {
                 " (Şu an: " + simdi.format(DateTimeFormatter.ofPattern("d MMMM yyyy EEEE, HH.mm", TR)) + ")"
-            } else ""
+            } else "") + if (okul != null && bilgi == null) " (Bilgin olsun: $okul.)" else ""
             // Yapıştırılan uzun yazının çevirisi üç cümleye sığmaz.
             val uzunCeviri = bilgi == null && bakilan == null && soz.length > 200 && Regex("\\b(cevir|tercume)").containsMatchIn(sade(soz.take(60)))
             // Kişilik kısa konuşturur; uzunu istenince söz sözün yanında durur, yoksa üç cümlede bırakıyor.

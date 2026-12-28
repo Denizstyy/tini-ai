@@ -26,9 +26,45 @@ internal object Sozler {
     private val INTERNETSIZ = Regex("internet(?:siz|in olmadan| olmadan) (?:de )?(?:calisiyor|calisir|calisabilir|konusabilir)\\w* (?:musun|misin)")
     private val TAMAM = Regex("(?:tamam|peki|anladim|tamamdir|hmm+|hm|ok|okey|iyi|guzel|super)(?: (?:tamam|peki|anladim|tini|o zaman))?")
 
+    /** Söz bitince Tini'nin açacağı konular. */
+    val KONULAR = listOf(
+        "Bugün seni güldüren bir şey oldu mu?", "Bir günlüğüne görünmez olsan ilk ne yapardın?", "Şu ara en çok hangi şarkıyı dinliyorsun?",
+        "Bir süper gücün olsa hangisini seçerdin: uçmak mı, zamanı durdurmak mı?", "Son izlediğin film ya da dizi nasıldı?", "Yeni bir şey öğrenecek olsan ne öğrenirdin?",
+        "Hayalindeki tatil neresi: deniz mi, dağ mı, büyük bir şehir mi?", "Bu hafta en çok neyi bekliyorsun?",
+    )
+
+    /** "Saat 9'dan 17'ye kaç saat var", "23.30'da yatıp 7.15'te kalkarsam kaç saat uyurum", "17.00'a ne kadar var". */
+    fun saatFarki(t: String, z: LocalDateTime): String? {
+        val saat = "(?:saat |sabah |gece |aksam |ogle(?:n|den sonra)? )*(\\d{1,2})(?:[.:](\\d{2})| (bucu[kg]))?"
+        fun dk(g: List<String>, i: Int): Int? {
+            val s = g[i].toInt()
+            val d = g[i + 1].toIntOrNull() ?: if (g[i + 2].isEmpty()) 0 else 30
+            return if (s > 24 || d > 59) null else s % 24 * 60 + d
+        }
+        val uyku = Regex("$saat ?(?:da|de|ta|te|a|e|ya|ye)? (?:yat|uyu)\\w* (?:ve )?$saat ?(?:da|de|ta|te|a|e|ya|ye)? (?:kalk|uyan)\\w*(?: toplam)? (?:kac saat|ne kadar) (?:uyu\\w*|uyku\\w*)(?: olurum| oluyor| eder)?").matchEntire(t)
+        val ara = uyku ?: Regex("$saat ?[dt][ae]n $saat ?(?:y?[ae])(?: kadar)? (?:kac saat|kac dakika|ne kadar)(?: (?:var|eder|yapar|surer|ediyor|yapiyor))?").matchEntire(t)
+        if (ara != null) {
+            val a = dk(ara.groupValues, 1) ?: return null
+            val b = dk(ara.groupValues, 4) ?: return null
+            var fark = Math.floorMod(b - a, 1440)
+            // "11'de yatıp 7'de kalkarsam": 11 gecedir.
+            if (uyku != null && fark > 720 && a < 720) fark -= 720
+            if (fark == 0) return null
+            return if (uyku != null) "${Zaman.sureYaz(fark * 60)} uyursun." + (if (fark < 7 * 60) " Biraz az, daha erken yatsan iyi olur." else "") else "${Zaman.sureYaz(fark * 60)} var."
+        }
+        val m = Regex("$saat ?(?:y?[ae]) (?:daha )?(?:ne kadar|kac saat|kac dakika) (?:var|kaldi)").matchEntire(t) ?: return null
+        val hedef = dk(m.groupValues, 1) ?: return null
+        val an = z.hour * 60 + z.minute
+        var fark = Math.floorMod(hedef - an, 1440)
+        // "Beşe ne kadar var" öğleden sonra sorulunca 17.00'dir.
+        if (hedef in 1..719 && fark > 720 && !Regex("\\b(?:sabah|gece)\\b").containsMatchIn(t)) fark -= 720
+        return if (fark == 0) "Tam şimdi!" else "${Zaman.sureYaz(fark * 60)} var."
+    }
+
     /** Tek sözlük karşılıklar. [soruVardi]: Tini az önce bir şey sordu; o zaman "tamam" bir cevaptır, zihne kalır. */
     fun kisa(t: String, soruVardi: Boolean): String? = when {
         GIZLI.matches(t) -> "Yalnız mikrofona dokununca dinlerim. Konuştuklarımız telefonunda kalır; internet açıkken hava, döviz ve arama gibi sorularda yalnız sorduğun şey ilgili siteye gider."
+        Regex("(?:tamam |hadi )?(?:sus(?: be| ya|un|ar misin|sana|abilir misin)?|kapa ceneni|sessiz ol\\w*|yeter(?: sus| artik)?|cok konustun|cok konusuyorsun)(?: artik| tini)?").matches(t) -> "Tamam, sustum. Lazım olursam buradayım."
         INTERNETSIZ.matches(t) -> "Evet! Zihnim, kulağım ve sesim telefonunun içinde. İnternet yalnız hava, döviz ve arama için gerekir."
         Regex("(?:cok )?(?:ozur dilerim|pardon|kusura bakma)(?: tini)?").matches(t) -> "Hiç önemli değil!"
         Regex("saka(?:ydi| yaptim| yapiyorum)(?: ya)?").matches(t) -> "Hah, az kalsın inanıyordum!"

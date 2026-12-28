@@ -147,6 +147,33 @@ class OkulTest {
         takvim.l = listOf("2027-01-05 matematik sınavı"); der("matematik sınavını sil", "Sildim")
     }
 
+    @Test fun ertelenen_sinav_tasinir() {
+        takvim.l = listOf("2027-01-05 matematik sınavı"); der("matematik sınavım 8 ocağa ertelendi", "8 Ocak 2027"); assertEquals(listOf("2027-01-08 matematik sınavı"), takvim.l)
+        takvim.l = listOf("2027-01-05 matematik sınavı", "2027-01-06 fizik sınavı"); der("sınavım cumaya ertelendi", "Hangisi?")
+        takvim.l = listOf("2027-01-05 matematik sınavı"); der("matematik sınavım ertelendi", "Hangi güne")
+    }
+
+    @Test fun canta_ve_gecen_dersler() {
+        dersler.l = listOf("0 40 08:30 09:20 11:00", "4 matematik", "4 tarih", "4 fizik", "5 beden", "5 resim")
+        takvim.l = listOf("2026-12-25 fizik ödevi")
+        der("çantama ne koyayım", "Yarın derslerin: beden, resim", "eşofmanını, resim malzemelerini", "Unutma: fizik ödevi")
+        der("bugün hangi dersler vardı", "3 dersin vardı: matematik, tarih, fizik"); der("dün hangi dersler vardı", "Dün dersin yoktu")
+        der("öğle arası ne zaman", "10.00 ile 11.00"); der("okulun bitmesine ne kadar kaldı", "bitti")
+    }
+
+    @Test fun calisma_sirasi() {
+        der("bugün ne çalışsam", "bilmiyorum")
+        dersler.l = listOf("5 fizik"); takvim.l = listOf("2027-01-05 matematik sınavı", "2026-12-25 tarih ödevi", "2026-12-25 kimya sınavı", "2026-12-26T14:00 dişçi")
+        der("çalışma programı yap", "1) tarih ödevi (yarın)", "2) kimya sınavı için genel tekrar", "3) matematik sınavı için 25 dakika, 12 gün var", "4) yarınki derslere kısa bir göz atma: fizik")
+        assertNull(eller.yap("neden çalışmalıyım"))
+    }
+
+    @Test fun zihne_okul_bilgisi_gider() {
+        dersler.l = listOf("5 matematik", "5 fizik"); takvim.l = listOf("2027-01-05 matematik sınavı", "0000-01-02 annemin doğum günü")
+        assertEquals("matematik sınavı, 5 Ocak 2027", okul.zihne("yarinki sinavima nasil calisayim"))
+        for (s in listOf("televizyon calismiyor", "nasilsin", "calisan bir motor")) assertEquals(null, okul.zihne(s))
+    }
+
     @Test fun en_yakin_sinav_ve_kalan_ders() {
         takvim.l = listOf("2027-01-05 matematik sınavı", "2026-12-30 tarih sınavı"); der("en yakın sınavım ne", "tarih sınavı", "6 gün")
         is_("matematik ödevi ekle yarına", "2026-12-25 matematik ödevi")
