@@ -138,7 +138,7 @@ class Eller(
     private class Bekleyen(val an: LocalDateTime, val serbest: Boolean, val hayirDa: Boolean, val cevap: (soz: String, t: String) -> ElSonucu?)
     private var bekleyen: Bekleyen? = null
 
-    private fun hazirla(soz: String) = Sayilar.rakamla(sade(soz)).replace(ES_FIIL, "goster").replace(ES_HATIRLATMA, "hatirlaticilar$1").replace(Regex("^(?:(?:hey|tini|lutfen|hadi|acaba|simdi|bana|bi|peki|tamam) )+(?=\\S)"), "")
+    private fun hazirla(soz: String) = Sayilar.rakamla(sade(islemYazisi(binlik(soz)))).replace(ES_FIIL, "goster").replace(ES_HATIRLATMA, "hatirlaticilar$1").replace(Regex("^(?:(?:hey|tini|lutfen|hadi|acaba|simdi|bana|bi|peki|tamam) )+(?=\\S)"), "")
         .replace(Regex(" (?:lutfen|tini|hadi)$"), "")
 
     /** [resme]: Tini az önce gösterilen bir resme bakıyor; "soldaki kim?", "süt kaç lira?" o resme sorulmuştur. */
@@ -1881,7 +1881,7 @@ class Eller(
         private val YAKIN = "(?:kardes|abi|abla|agabey|anne|baba|dede|nine|babaanne|anneanne|teyze|hala|amca|dayi|kuzen|sevgili|ogretmen|okul|kedi|kopek|kus|balik|hamster|tavsan)"
         private val HER_KAC = Regex("(?<!\\p{L})her\\s+(\\d{1,2}|iki|üç|dört|beş|altı|sekiz|on)\\s+(saatte|günde|haftada)(?!\\p{L})(?:\\s+bir(?!\\p{L}))?", RegexOption.IGNORE_CASE)
         private val SAYI = Regex("\\d+(?:[.,]\\d+)?")
-        private val ORTALAMA_SOZU = setOf("", "ortalama", "ortalamasi", "ortalamam", "ortalamasini", "ortalamami", "kac", "ve", "in", "un", "nin", "nun", "ile", "notlarim", "notlar", "notlarimin", "puanlarim", "sinavlarim", "nedir", "hesapla", "aldim", "ne", "eder", "olur", "benim", "su", "sinavim", "sinavlarimin", "sinavimin", "yazilim", "yazili", "sinav", "sozlum", "sozlu", "performansim", "performans", "projem", "proje", "yazililarim", "yazililarimin", "matematik", "fizik", "kimya", "biyoloji", "tarih", "cografya", "edebiyat", "turkce", "ingilizce", "almanca", "fen", "felsefe", "ders", "dersi", "dersinin")
+        private val ORTALAMA_SOZU = setOf("", "sayilar", "sayilarin", "sayilarinin", "ortalama", "ortalamasi", "ortalamam", "ortalamasini", "ortalamami", "kac", "ve", "in", "un", "nin", "nun", "ile", "notlarim", "notlar", "notlarimin", "puanlarim", "sinavlarim", "nedir", "hesapla", "aldim", "ne", "eder", "olur", "benim", "su", "sinavim", "sinavlarimin", "sinavimin", "yazilim", "yazili", "sinav", "sozlum", "sozlu", "performansim", "performans", "projem", "proje", "yazililarim", "yazililarimin", "matematik", "fizik", "kimya", "biyoloji", "tarih", "cografya", "edebiyat", "turkce", "ingilizce", "almanca", "fen", "felsefe", "ders", "dersi", "dersinin")
         private val TATILLER = listOf(
             Tatil("\\bramazan bayrami|(?<!cumhuriyet |zafer |cocuk |spor |ramazan |kurban )\\bbayram(?:a|i)?\\b", "Ramazan Bayramı'nın ilk günü", "2027-03-09"),
             Tatil("\\bkurban bayrami|(?<!cumhuriyet |zafer |cocuk |spor |ramazan |kurban )\\bbayram(?:a|i)?\\b", "Kurban Bayramı'nın ilk günü", "2027-05-16"),

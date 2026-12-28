@@ -10,6 +10,18 @@ import java.util.Locale
 
 val TR: Locale = Locale.forLanguageTag("tr")
 
+private val BINLIK = kotlin.text.Regex("(?<![\\d.,/:])([1-9]\\d{0,2})((?:\\.\\d{3})+)(?![\\d/:]|[.]\\d)")
+
+/** "1.250.000" → "1250000": noktayla ayrılan binlikler ondalık sanılmasın. */
+fun binlik(s: String): String = if ('.' !in s) s else BINLIK.replace(s) { it.value.replace(".", "") }
+
+private val YALNIZ_ISLEM = kotlin.text.Regex("\\s*\\(*-?\\d[\\d.,+\\-−–*/xX×÷:()\\s]*(?:\\s*(?:kaç|kaçtır|kaç eder|eder|nedir|sonucu|hesapla|=|\\?))*\\s*")
+
+/** "15 - 3": boşluk arasındaki çizgi, yalnız işlem yazılmışsa eksidir; [sade] onu noktalama sanıp atardı. "12 : 4" de bölmedir. */
+fun islemYazisi(s: String): String =
+    if (s.length > 80 || s.none { it in "-−–:" } || !YALNIZ_ISLEM.matches(s)) s
+    else s.replace(kotlin.text.Regex("\\s*[-−–]\\s*"), "-").replace(kotlin.text.Regex("(?<=[\\d)])\\s+:\\s+(?=[\\d(])"), "/")
+
 /** Türkçe harfleri ve noktalamayı sadeleştirir: "Kamerayı AÇ!" -> "kamerayi ac". Sayı işaretleri kalır. */
 fun sade(s: String): String {
     val b = StringBuilder(s.length)

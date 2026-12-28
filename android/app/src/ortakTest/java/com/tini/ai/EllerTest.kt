@@ -850,6 +850,19 @@ class EllerTest {
         for (s in listOf("bana isim öner", "kediye isim bulduk", "baban ne demek", "şiir yaz")) assertNull(s, eller.yap(s))
     }
 
+    @Test fun rastgele_hesaplar_dogru() {
+        // Beklenen sonuç burada ayrıca hesaplanır. Boşluklu eksi, binlik noktası ve "x" harfi eskiden yanlış sonuç veriyordu.
+        val r = kotlin.random.Random(5)
+        fun der(soz: String, sonuc: Long) = assertEquals(soz, "$sonuc", Regex("-?\\d+(?:,\\d+)?").find((eller.yap(soz) as? ElSonucu.Cevap)?.metin.orEmpty())?.value)
+        repeat(if (System.getProperty("java.vm.name") == "Dalvik") 5 else 60) {
+            val (a, b, c) = List(3) { r.nextLong(2, 900) }
+            val d = r.nextLong(2, 10)
+            der("$a - $b - $c", a - b - c); der("$a x $d - $b", a * d - b); der("$a – $b + $c kaç", a - b + c); der("($a - $b) x $d", (a - b) * d); der("$a.000 + $b", a * 1000 + b); der("$a.500 - $b", a * 1000 + 500 - b); der("${a * d} : $d =", a)
+            der("$a + $b x $c", a + b * c); der("$a ile $b nin farkı", kotlin.math.abs(a - b)); der("$a $b daha kaç eder", a + b); der("${a * 100} ün %$d i", a * d); der("$a mod $d", a % d); der("$a lira $b lira daha kaç lira", a + b); der("$d kişiye ${a * d} elma kaçar düşer", a)
+        }
+        assertEquals("1250000 ve 3.5, 192.168.1.100, 8.30", binlik("1.250.000 ve 3.5, 192.168.1.100, 8.30")); assertEquals("okul 8.30 - 15.10", islemYazisi("okul 8.30 - 15.10"))
+    }
+
     @Test fun bozuk_sozler_hata_vermez() {
         // Rastgele bozulmuş sözler: ne anlaşılırsa anlaşılsın, kurallardan hata çıkmaz.
         val r = kotlin.random.Random(3)
