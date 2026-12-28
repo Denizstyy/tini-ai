@@ -368,8 +368,8 @@ class Okul(
             val l = bilinen.filter { it.gun == g }
             return if (l.isEmpty()) "Bana söylediğin doğum günlerinden ${if (x.groupValues[1] == "yarin") "yarına" else "bugüne"} denk gelen yok." else l.joinToString(" ve ") { it.ad }.replaceFirstChar { it.titlecase(TR) } + "!"
         }
-        if (Regex("(?:(?:daha )?kac gun(?: (?:var|kaldi))?|ne zaman(?:di|ydi)?|hangi gun|ayin kaci|neler|kimin)").matches(sonra) || "gunleri" in t && sonra.isEmpty()) {
-            val kim = once.split(' ').filter { it.isNotEmpty() && it !in SORU_SOZU && it !in setOf("dogum", "yaklasan") }
+        if (Regex("(?:(?:daha )?kac gun(?: (?:var|kaldi))?|ne zaman(?:di|ydi)?|hangi gun|ayin kaci|neler|kimin)").matches(sonra) || "gunleri" in t && sonra.isEmpty() || Regex("(?:kimlerin|kimin) dogum gunu (?:var|yakin\\w*|yaklasiyor)").matches(t)) {
+            val kim = once.split(' ').filter { it.isNotEmpty() && it !in SORU_SOZU && it !in setOf("dogum", "yaklasan", "kimin", "kimlerin") }
             val uyan = bilinen.filter { i -> val a = sade(i.ad).split(' '); if (kim.isEmpty() && "gunum" in t) i.ad.startsWith("senin ") else kim.all { k -> a.any { it == k || it.length >= 4 && k.length >= 4 && it.take(4) == k.take(4) } } }
             if (uyan.isNotEmpty()) return uyan.take(5).joinToString("; ", postfix = ".") { i -> "${i.ad} ${Zaman.gunAdi(i.gun, simdi().toLocalDate())}, " + ChronoUnit.DAYS.between(simdi().toLocalDate(), i.gun).let { if (it == 0L) "bugün" else "$it gün var" } }.replaceFirstChar { it.titlecase(TR) }
             return if ("gunleri" in t || "gunum" in t || Regex("\\b(?:annem|babam|abim|ablam|kardesim|dedem|ninem|anneannem|babaannem|halam|teyzem|dayim|amcam|\\w+(?:im|um)in)\\w*").containsMatchIn(once) || kim.isNotEmpty() && kim.size <= 2 && Regex("\\w+ (?:nin|nun|in|un)").matches(once.trim())) "Bilmiyorum. \"Annemin doğum günü 5 Mart\" gibi söylersen aklımda tutar, o gün hatırlatırım." else null

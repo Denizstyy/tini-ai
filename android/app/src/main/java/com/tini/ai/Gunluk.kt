@@ -156,7 +156,7 @@ class Gunluk(internal val dosya: Notlar, private val simdi: () -> LocalDateTime 
             ekle("borc", x.negate(), k)
             return "Tamam, $k ile ödeştiniz."
         }
-        Regex("(\\w{2,20})(?: (?:nin|nun|in|un|ye|ya|e|a))? (?:bana (?:ne kadar|kac lira) borclu|bana borcu (?:ne kadar|kac lira|var mi)|borcu (?:ne kadar|kac lira)|(?:ne kadar |kac lira )?borcum (?:ne kadar|kac lira|var mi))").matchEntire(t)?.takeIf { it.groupValues[1] !in setOf("kime", "benim", "kac", "toplam", "bana") }?.let { m ->
+        Regex("(\\w{2,20})(?: (?:nin|nun|in|un|ye|ya|e|a))? (?:(?:bana )?(?:ne kadar|kac lira) borclu|bana borcu (?:ne kadar|kac lira|var mi)|borcu (?:ne kadar|kac lira)|(?:ne kadar |kac lira )?borcum (?:ne kadar|kac lira|var mi)|(?:ne kadar|kac lira) borcum (?:var|kaldi))").matchEntire(t)?.takeIf { it.groupValues[1] !in setOf("kime", "benim", "kac", "toplam", "bana") }?.let { m ->
             val (k, x) = bul(soz, m.groupValues[1]) ?: return "Aranızda yazdığım bir borç yok."
             return if (x.signum() > 0) "$k sana ${para(x)} borçlu." else "$k adlı kişiye ${para(x.negate())} borcun var."
         }
@@ -183,7 +183,7 @@ class Gunluk(internal val dosya: Notlar, private val simdi: () -> LocalDateTime 
             val harcanan = hepsi().filter { it.tur == "para" && it.miktar.signum() < 0 && it.gun in aralik }.toplam().negate()
             return "Yazdım: ${para(miktar)}${if (ne.isEmpty()) "" else ", $ne"}. $ad2 ${para(harcanan)} harcadın.${kalan()}"
         }
-        (Regex("(?:bu (?:hafta|ay)(?:ki)? )?(?:harcligim|param|cebimde|cuzdanimda) $PARA(?: (?:var|oldu))?").matchEntire(t) ?: Regex("$PARA (?:harclik|para) (?:aldim|geldi|verdiler|verdi)").matchEntire(t) ?: Regex("(?:harclik )(?:olarak )?$PARA aldim").matchEntire(t))?.let { m ->
+        (Regex("(?:bu (?:hafta|ay)(?:ki)? )?(?:harcligim|param|cebimde|cuzdanimda) $PARA(?: (?:var|oldu))?").matchEntire(t) ?: Regex("$PARA (?:harclik|para) (?:aldim|geldi|verdiler|verdi)").matchEntire(t) ?: Regex("(?:harclik )(?:olarak )?$PARA aldim").matchEntire(t) ?: Regex("(?:(?:bugun|dun) )?(?:annem|babam|dedem|ninem|babaannem|anneannem|amcam|dayim|halam|teyzem|abim|ablam) (?:bana )?$PARA (?:harclik |para )?(?:verdi|gonderdi)").matchEntire(t))?.let { m ->
             val miktar = BigDecimal(m.groupValues[1].replace(',', '.'))
             if (Regex("(?:param|cebimde|cuzdanimda).*").matches(t)) {
                 // Elindeki parayı söylüyor: kalan o olsun.
@@ -194,7 +194,7 @@ class Gunluk(internal val dosya: Notlar, private val simdi: () -> LocalDateTime 
             return "Yazdım: ${para(miktar)} harçlık.${kalan()}"
         }
         val l = hepsi().filter { it.tur == "para" }
-        if (Regex("(?:ne kadar|kac) (?:param|lira(?:m)?) (?:kaldi|var)|(?:kalan )?param (?:ne kadar|kac)(?: kaldi)?|cuzdanim(?:da)?(?: (?:ne kadar|kac lira))?(?: (?:var|kaldi))?").matches(t)) {
+        if (Regex("(?:ne kadar|kac) (?:param|lira(?:m)?) (?:kaldi|var)|(?:kalan )?param (?:ne kadar|kac)(?: kaldi)?|(?:harcligim|param)dan (?:ne|ne kadar|kac lira) kaldi|harcligim (?:ne kadar|kac lira)(?: kaldi)?|cuzdanim(?:da)?(?: (?:ne kadar|kac lira))?(?: (?:var|kaldi))?").matches(t)) {
             return if (l.isEmpty()) "Paranı bilmiyorum. \"Harçlığım 500 lira\" dersen harcadıkça düşerim." else "Kalan ${para(l.toplam())}."
         }
         if (Regex("(?:bugun |dun |bu hafta |bu ay |gecen ay |toplam(?:da)? )?(?:(?:toplam )?(?:ne kadar|kac lira|kac para) (?:para )?harcadim|harcamalarim(?:i)?(?: (?:ne|neler|ne kadar|goster|soyle|listele))?|(?:en cok )?(?:nereye|neye|nelere) (?:en cok )?harcadim)(?: (?:bugun|bu ay|bu hafta))?").matches(t)) {

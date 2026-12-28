@@ -957,4 +957,13 @@ class EllerTest {
         der("2 bardak su içtim", "2 bardak"); der("bir bardak daha içtim", "3 bardak")
         der("süt ekmek yumurta al listeye ekle", "süt, ekmek, yumurta."); der("sütü aldım", "Kalanlar: ekmek, yumurta")
     }
+
+    @Test fun spor_harclik_ve_borc_sorulari() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("bu hafta ne kadar spor yaptım", "spor yok"); der("30 dakika koştum", "30 dakika koşu"); der("20 mekik çektim", "20 mekik"); der("bu hafta ne kadar spor yaptım", "30 dakika koşu", "20 mekik")
+        der("cüzdanımda 300 lira var", "300"); der("annem 100 lira verdi", "100", "400"); der("harçlığımdan ne kaldı", "400")
+        der("Efe'ye 30 lira borç verdim", "30"); der("Efe ne kadar borçlu", "Efe sana 30"); der("Tuğçe'den 40 lira borç aldım", "40"); der("Tuğçe'ye ne kadar borcum var", "Tuğçe adlı kişiye 40")
+        der("Zeynep'in doğum günü 5 mart", "Zeynep"); der("kimlerin doğum günü var", "Zeynep"); der("bir üçgenin iç açıları toplamı", "180"); der("dikdörtgenin alanı 5 e 8", "40")
+        der("annem benden 20 lira borç aldı", "borçlu"); der("annem 20 lira verdi", "ödeştiniz")
+    }
 }

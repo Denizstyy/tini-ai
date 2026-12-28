@@ -150,6 +150,14 @@ internal class Takip(private val kayit: Gunluk, private val simdi: () -> LocalDa
             kayit.ekle("spor", BigDecimal(n), ad, g)
             return "Helal olsun, yazdım! ${if (g == bugun()) "Bugün" else "Dün"} ${toplam("spor", g..g) { it.ne == ad }} $ad oldu."
         }
+        Regex("(?:(?:bugun|dun|ben) )*(\\d{1,3}) dakika (kostum|yurudum|yuzdum)").matchEntire(t)?.let { m ->
+            return spor("${if ("dun" in t) "dun " else ""}${m.groupValues[1]} dakika ${when (m.groupValues[2]) { "kostum" -> "kosu"; "yurudum" -> "yuruyus"; else -> "yuzme" }} yaptim")
+        }
+        if (Regex("$ARA(?:ne kadar|kac dakika|hangi) (?:spor|sporlari|antrenman|egzersiz) yaptim(?: $ZAMAN)?").matches(t)) {
+            val (zaman, aralik) = kayit.ara(t, "bugun")
+            val l = kayit.hepsi().filter { it.tur == "spor" && it.gun in aralik }.groupBy { it.ne }
+            return if (l.isEmpty()) "$zaman yazdığım spor yok. \"30 dakika koştum\" dersen yazarım." else "$zaman ${l.entries.joinToString { (ne, x) -> "${x.sumOf { it.miktar.toInt() }} $ne" }} yazmışım."
+        }
         Regex("(?:(?:bugun|dun|ben) )*(\\d{1,5}) (?:tane )?(sinav|mekik|barfiks|squat|adim|dakika kosu|dakika yuruyus|kilometre|km)(?: (?:cektim|yaptim|attim|yurudum|kostum))").matchEntire(t)?.let { m ->
             val (n, ne) = m.destructured
             // "3 sınav yaptım" okuldaki sınav olabilir; şınav "çekilir".
