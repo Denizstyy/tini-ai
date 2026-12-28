@@ -583,7 +583,7 @@ class Eller(
         return yapildi(telefon.sayacKur(sn, "Tini"), if ("haber ver" in t) "Tamam, ${Zaman.sureYaz(sn)} sonra haber veririm." else "${Zaman.sureYaz(sn)} için sayacı başlattım.", ALARM_YOK)
     }
 
-    private fun dersSorusu(soz: String, t: String): ElSonucu? = (Matematik.coz(soz, t) ?: Matematik.sayiYazisi(soz, t) ?: DilBilgisi.bil(soz, t) ?: Bilgiler.bil(t) ?: Bilgiler.aylar(t, simdi().toLocalDate()) ?: Bilgiler.takvim(t, simdi().toLocalDate()) ?: Sozler.yaziOyunu(soz.trim()))?.let(::cevap)
+    private fun dersSorusu(soz: String, t: String): ElSonucu? = (Matematik.coz(soz, t) ?: Matematik.sayiYazisi(soz, t) ?: DilBilgisi.bil(soz, t) ?: Bilgiler.bil(t) ?: Ansiklopedi.bil(t) ?: Bilgiler.aylar(t, simdi().toLocalDate()) ?: Bilgiler.takvim(t, simdi().toLocalDate()) ?: Sozler.yaziOyunu(soz.trim()))?.let(::cevap)
 
     /** "Listeyi paylaş", "notlarımı gönder". */
     private fun paylas(t: String): ElSonucu? {
@@ -738,24 +738,32 @@ class Eller(
     }
 
     /** Birkaç söz süren oyunlar. Oyuna uymayan söz oyunu bitirir ve olağan yoldan cevaplanır. */
-    private fun oyun(t: String): ElSonucu? = when {
+    private fun oyun(soz: String): ElSonucu? = oyunSec(soz.replace(DERSTEN, "$1 "))
+
+    private fun oyunSec(t: String): ElSonucu? = when {
         Regex("(?:hadi |gel |bir )*tas kagit makas(?: (?:oyna\\w*|yap\\w*|var misin))?(?: misin| mi)?").matches(t) -> tasKagit("Taş, kâğıt, makas! Sen ne seçtin?")
         Regex("(?:hadi |gel |bir )*(?:sayi )?tahmin\\w*(?: (?:oyunu|oyna\\w*))*(?: misin| mi)?|aklindan (?:bir )?sayi tut\\w*(?: misin)?").matches(t) -> tahmin("1 ile 100 arasında bir sayı tuttum. Tahmin et!", eglence.sec(100), 1)
         Regex("(?:hadi |bana |bir |bi |biraz )*(?:carpim tablosu(?:ndan)?|carpma|matematik)(?: (?:sorusu|sorulari|calis\\w*|oyna\\w*|oyunu|sor\\w*))+(?: misin| mi)?").matches(t) -> carpim("", 0)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:ingilizce )?(?:kelime|ingilizce)(?: (?:sorusu|sorulari|soru|kelime|calis\\w*|oyna\\w*|oyunu|sinavi|sinav|sor\\w*|yap\\w*))+(?: misin| mi)?").matches(t) -> sinav("", 0, Ogretmen::kelimeSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*baskent(?:ler|leri)?(?: (?:sorusu|sorulari|soru|calis\\w*|oyna\\w*|oyunu|sinavi|sinav|sor\\w*|yap\\w*))+(?: misin| mi)?").matches(t) -> sinav("", 0, Ogretmen::baskentSorusu)
+        Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:edebiyat|yazar\\w*|kitap|eser)(?: (?:dersi|sorusu|sorulari|soru|sor\\w*|sinavi|calis\\w*|oyna\\w*|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, Ansiklopedi::eserSorusu)
+        Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:ingilizce )?(?:duzensiz )?fiil(?:ler)?(?: (?:dersi|sorusu|sorulari|soru|sor\\w*|sinavi|calis\\w*|oyna\\w*|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, Ansiklopedi::fiilSorusu)
+        Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:bolge(?:ler)?|cografya|iller)(?: (?:dersi|sorusu|sorulari|soru|sor\\w*|sinavi|calis\\w*|oyna\\w*|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, Ansiklopedi::bolgeSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*plaka(?: (?:sorusu|sorulari|soru|oyna\\w*|oyunu|calis\\w*|sor\\w*|yap\\w*))+(?: misin| mi)?").matches(t) -> sinav("", 0, Bilgiler::plakaSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:element|kimya)(?: (?:sorusu|sorulari|soru|oyna\\w*|oyunu|calis\\w*|sor\\w*|yap\\w*))+(?: misin| mi)?").matches(t) -> sinav("", 0, Bilgiler::elementSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:tarih|inkilap)(?: (?:dersi|sorusu|sorulari|soru|calis\\w*|sor\\w*|sinavi|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, Bilgiler::tarihSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:turkce|yazim|(?:zit|es) anlam\\w*|dil bilgisi)(?: (?:dersi|sorusu|sorulari|soru|sor\\w*|sinavi|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, DilBilgisi::turkceSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:(?:genel kultur|bilgi)(?: (?:yarismasi|sorusu|sorulari|soru|oyna\\w*|oyunu|sor\\w*|yap\\w*))+|(?:bir )?soru(?:lar)? sor\\w*)(?: misin| mi)?").matches(t) -> sinav("", 0, Bilgiler::genelSoru)
-        Regex("(?:hadi |gel |bir |bi )*oyun (?:oyna\\w*|ac\\w*|oynat\\w*)(?: misin| mi)?|hangi oyunlar\\w*(?: .*)?|(?:canim )?(?:cok )?sikil(?:dim|iyorum|iyor)|canim (?:cok )?sikiliyor").matches(t) -> sor("Oynayalım mı? Taş kâğıt makas, sayı tahmin, çarpım tablosu, adam asmaca, genel kültür, başkent, plaka, element, İngilizce kelime ya da bilmece: hangisi?", serbest = true) { _, c ->
+        Regex("(?:hadi |gel |bir |bi )*oyun (?:oyna\\w*|ac\\w*|oynat\\w*)(?: misin| mi)?|hangi oyunlar\\w*(?: .*)?|(?:canim )?(?:cok )?sikil(?:dim|iyorum|iyor)|canim (?:cok )?sikiliyor").matches(t) -> sor("Oynayalım mı? Taş kâğıt makas, sayı tahmin, çarpım tablosu, adam asmaca, genel kültür, edebiyat, coğrafya, başkent, plaka, element, İngilizce kelime ya da bilmece: hangisi?", serbest = true) { _, c ->
             when {
                 Regex("\\btas\\b|\\bkagit\\b|\\bmakas\\b").containsMatchIn(c) -> oyun("tas kagit makas")
                 "tahmin" in c || Regex("\\bsayi\\b").containsMatchIn(c) -> oyun("sayi tahmin")
                 "carpim" in c || "matematik" in c -> oyun("carpim tablosu sor")
                 "asmaca" in c -> eglen("adam asmaca")
                 "kultur" in c -> oyun("genel kultur sorusu sor")
+                "edebiyat" in c || "yazar" in c -> oyun("edebiyat sorusu sor")
+                "fiil" in c -> oyun("fiil sorusu sor")
+                "cografya" in c || "bolge" in c -> oyun("cografya sorusu sor")
                 "turkce" in c -> oyun("turkce sorusu sor")
                 "tarih" in c -> oyun("tarih sorusu sor")
                 "baskent" in c -> oyun("baskent sor")
@@ -1391,6 +1399,8 @@ class Eller(
     }
 
     companion object {
+        /** "Tarihten soru sor" ile "tarih sorusu sor" birdir. */
+        private val DERSTEN = Regex("\\b(edebiyat|tarih|cografya|matematik|kimya|turkce|ingilizce)[dt][ae]n (?:\\d+ )?(?=.*\\bsor)")
         private val ES_FIIL = Regex("\\blistele\\w*(?: misin)?$")
         private val ES_HATIRLATMA = Regex("\\bhatirlatmalar(im|imi|i)?\\b")
         private val UNUTTURMA = Regex("(?<=\\s)unutturma(?:\\s+bana)?(?=\\s*[.!]*$)", RegexOption.IGNORE_CASE)
