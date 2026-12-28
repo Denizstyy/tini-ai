@@ -155,8 +155,15 @@ class Eller(
         }
         // Paylaşılan ya da yapıştırılan uzun yazı komut değildir; içinde geçen "not al", "dolar kaç" iş yaptırmasın.
         if (soz.length > UZUN) return if (YAZI.containsMatchIn(soz)) yazdir(soz) else null
-        return isVeYazi(soz, resme, anlat) ?: yaziVeCizim(soz) ?: yapVeCiz(soz, resme, anlat) ?: ikisiBirden(soz, t, resme, anlat) ?: tek(soz, t, resme, anlat)
+        if (!YAZI.containsMatchIn(soz) && !Regex("\\b(?:mesaj|sms|whatsapp|not)\\b").containsMatchIn(t)) {
+            val duz = Yazim.duzelt(soz)
+            if (duz != soz) return isler(duz, hazirla(duz), resme, anlat)
+        }
+        return isler(soz, t, resme, anlat)
     }
+
+    private fun isler(soz: String, t: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? =
+        isVeYazi(soz, resme, anlat) ?: yaziVeCizim(soz) ?: yapVeCiz(soz, resme, anlat) ?: ikisiBirden(soz, t, resme, anlat) ?: tek(soz, t, resme, anlat)
 
     /** Not alır, aklında tutar ya da mesaj hazırlar: "çiz" ya da "kapat" geçse de söz bütünüyle yazılacak metindir. */
     private fun yazdir(soz: String): ElSonucu? = hazirla(soz).let { t -> not(soz, t) ?: unutma(soz, t) ?: mesaj(soz) }
@@ -559,6 +566,15 @@ class Eller(
         Regex("(?:(?:karekok|kok) ($SAYI)|($SAYI)(?: \\w{1,3})? karekoku)(?: (?:kac|nedir|ne).*)?").matchEntire(t)?.let { return cevap("Karekökü ${yaz(Math.sqrt(sayilar[0]))}.") }
         Regex("($SAYI)(?: \\w{1,3})? (karesi|kupu)(?: (?:kac|nedir|ne).*)?").matchEntire(t)?.let { m -> return cevap("${if (m.groupValues[2] == "kupu") "Küpü" else "Karesi"} ${yaz(Math.pow(sayilar[0], if (m.groupValues[2] == "kupu") 3.0 else 2.0))}.") }
         Regex("(\\d{1,4}) (?:uzeri|ussu) (\\d{1,2})(?: (?:kac|nedir|ne).*)?").matchEntire(t)?.let { m -> return cevap("Sonuç ${m.groupValues[1].toBigInteger().pow(m.groupValues[2].toInt())}.") }
+        // "144'ü 12'ye böl", "12 ile 13'ü çarp", "50'den 18 çıkar", "45'in 3 katı".
+        val ek = "(?: ?(?:i|u|yi|yu|e|a|ye|ya|den|dan|ten|tan|in|un|nin|nun))?"
+        val kac = "(?: (?:kac\\w*|ne|nedir|eder|yapar|kalir))*"
+        for ((soz, islem) in listOf(
+            "($SAYI)$ek ($SAYI)$ek bol\\w*" to "/", "($SAYI)$ek (?:(?:ile|ve) )?($SAYI)$ek(?: ile)? carp\\w*" to "*", "($SAYI)$ek (?:(?:ile|ve) )?($SAYI)$ek topla\\w*" to "+",
+            "($SAYI) ?(?:den|dan|ten|tan) ($SAYI)$ek (?:cikar\\w*|cikinca|eksilt\\w*)" to "-", "($SAYI) ?(?:e|a|ye|ya) ($SAYI) (?:ekle\\w*|ilave et\\w*)" to "+", "($SAYI) ?(?:in|un|nin|nun) ($SAYI) kati" to "*",
+        )) Regex("$soz$kac(?: misin)?").matchEntire(t)?.let { m ->
+            return hesap("${m.groupValues[1]} $islem ${m.groupValues[2]}".replace(',', '.'))
+        }
         var s = t.replace(Regex("\\b(kac eder|kac yapar|kac|eder|ne eder|esittir|hesapla|nedir|sonucu|ne)\\b"), " ")
         s = s.replace(Regex("(\\d) (?:in|un|nin|nun) yuzde (?:si |i |u )?(\\d+)(?: ?(?:si|i|u|sini|ini))?(?= |$)"), "$1 * $2 / 100")
             .replace(Regex("(\\d) in yuzde"), "$1 yuzde")
@@ -584,6 +600,12 @@ class Eller(
         if (Regex("(?:yarin |sabah )*(?:erken|erkenden) (?:kalk|uyan)(?:mam|malıyım|maliyim|acagim)(?: (?:lazim|gerek|gerekiyor))?").matches(t)) return sor("Kaçta uyandırayım?") { _, c -> Zaman.saatBul(c)?.let { alarm("sabah ${"%d.%02d".format(it.saat, it.dakika)} uyandir") } }
         if (Regex("\\balarm\\w*\\b.*\\b(kapat\\w*|iptal|sil\\w*|goster\\w*|listele\\w*|neler|var mi|kaldir\\w*)\\b").containsMatchIn(t)) {
             return acildi(telefon.alarmlar(), "Alarmlarını açtım. Kapatmayı oradan yapabilirsin, Android bana bırakmıyor.", ALARM_YOK)
+        }
+        // "Alarm 7 30", "7 ye alarm", "alarm 6.45": kur demese de belli.
+        Regex("(?:(?:yarin|sabah|aksam|bugun) )*(?:alarm (?:(?:yarin|sabah|aksam|saat) )*(\\d{1,2})(?:[ .:](\\d{2}))?|(?:saat )?(\\d{1,2})(?:[.:](\\d{2}))? ?(?:ye|ya|e|a|icin)? (?:bir )?alarm)").matchEntire(t)?.let { m ->
+            val s = (m.groupValues[1] + m.groupValues[3]).toInt()
+            val d = (m.groupValues[2] + m.groupValues[4]).ifEmpty { "0" }.toInt()
+            if (s < 24 && d < 60) alarmSaati(t.replace(Regex("\\d{1,2}(?:[ .:]\\d{2})?.*"), "%d.%02d".format(s, d)))?.let { return it }
         }
         val acik = Regex("\\b(alarm\\w*|uyandir\\w*)\\b").containsMatchIn(t) && Regex("\\b(kur\\w*|ayarla\\w*|uyandir\\w*|koy|ekle)\\b").containsMatchIn(t)
         // Kulak "alarm" sözünü bazen "alan", "ağlarım" duyuyor; saat söylenip "kur" denmişse yine alarmdır.
@@ -670,7 +692,7 @@ class Eller(
         DersNotu.ilgili(t, Ansiklopedi.TERIM)
     }
 
-    private fun dersSorusu(soz: String, t: String): ElSonucu? = (Matematik.coz(soz, t) ?: Matematik.sayiYazisi(soz, t) ?: DilBilgisi.bil(soz, t) ?: Bilgiler.bil(t) ?: Ansiklopedi.bil(t) ?: Bilgiler.aylar(t, simdi().toLocalDate()) ?: Bilgiler.takvim(t, simdi().toLocalDate()) ?: Sozler.yaziOyunu(soz.trim()))?.let(::cevap)
+    private fun dersSorusu(soz: String, t: String): ElSonucu? = (Matematik.net(t) ?: Matematik.coz(soz, t) ?: Matematik.sayiYazisi(soz, t) ?: DilBilgisi.bil(soz, t) ?: Bilgiler.bil(t) ?: Ansiklopedi.bil(t) ?: Bilgiler.aylar(t, simdi().toLocalDate()) ?: Bilgiler.takvim(t, simdi().toLocalDate()) ?: Sozler.yaziOyunu(soz.trim()))?.let(::cevap)
 
     /** "Listeyi paylaş", "notlarımı gönder". */
     private fun paylas(t: String): ElSonucu? {
@@ -1194,6 +1216,11 @@ class Eller(
             return cevap(if (eldeki.isEmpty()) "Alışveriş listen boş." else "Alışveriş listende: ${eldeki.joinToString()}.")
         }
         if (Regex("(?:alisveris )?liste(?:mde|de|sinde) kac (?:sey|tane|urun)(?: (?:var|kaldi))?").matches(t)) return cevap(if (eldeki.isEmpty()) "Alışveriş listen boş." else "${eldeki.size} şey var: ${eldeki.joinToString()}.")
+        // "Süt ekmek yumurta al listeye", "listeye yaz süt ekmek".
+        Regex("(?:(?:(?:alisveris )?listesine|listeye) (?:yaz|ekle|al) (.+)|(.+) (?:al|yaz|ekle|koy) listeye)").matchEntire(t)?.takeIf { it.groupValues.drop(1).joinToString("").split(' ').size <= 6 }?.let {
+            val ne = Regex("(?i)\\b(?:alışveriş\\s+)?liste(?:ye|sine)\\s+(?:yaz|ekle|al)\\s+|\\s+(?:al|yaz|ekle|koy)\\s+listeye").replace(soz.trim().trimEnd('.', '!'), "").trim()
+            if (ne.isNotEmpty() && ne != soz.trim()) return alisveris("Listeye $ne ekle", hazirla("Listeye $ne ekle"))
+        }
         // "Sütü aldım": listedeyse düşer, değilse sohbettir.
         Regex("(?:marketten |ben )?(\\w+(?: \\w+)?) aldim").matchEntire(t)?.let { m ->
             val alinan = sec(eldeki, m.groupValues[1]) { it }.takeIf { it.size == 1 } ?: return@let
@@ -1295,7 +1322,7 @@ class Eller(
             Regex("\\byari(ya|sina)\\b").containsMatchIn(t) -> 50
             Regex("\\b(kis|azalt|dusur|alcalt|indir)\\w*\\b").containsMatchIn(t) -> telefon.ses - 20
             Regex("\\b(ac|artir|yukselt|cikar)\\w*\\b").containsMatchIn(t) -> telefon.ses + 20
-            Regex("\\b(kapat|sustur)\\w*\\b").containsMatchIn(t) -> 0
+            Regex("\\b(kapat|kapa|sustur)\\w*\\b").containsMatchIn(t) -> 0
             else -> return null
         }.coerceIn(0, 100)
         telefon.ses = yeni
