@@ -81,6 +81,12 @@ class ParcaTest {
         assertEquals("yarıda kalan masal sürer", null, e("Sincap ormana girmiş…")); assertTrue(t.olan.isEmpty()); e("Tamam."); assertEquals(listOf("medya:OYNAT"), t.olan)
     }
 
+    @Test fun yazdirilan_metin_dogrudan_istenir() {
+        for (x in listOf("Dostluk hakkında giriş paragrafı yaz", "Öğretmenime özür mesajı hazırla", "Deniz hakkında şiir yazar mısın", "gezi için dilekçe yaz")) assertTrue(x, Zihin.metinIstendi(x))
+        for (x in listOf("Bu şiiri kim yazdı", "Mesajı okudum", "Yazıyı beğendin mi", "Sonuç ne oldu")) assertTrue(x, !Zihin.metinIstendi(x))
+        assertTrue("Fikir verme" in Zihin.istek("", emptyList(), "Dostluk hakkında bir paragraf yaz", null).toString())
+    }
+
     @Test fun yildizlar_bicime_doner() {
         val b = bicimli("### Nedenler\n* **Savaş**: uzun\n- iki * üç = 6\n2 ** 3")
         assertEquals("Nedenler\n• Savaş: uzun\n• iki * üç = 6\n2 ** 3", b.text)

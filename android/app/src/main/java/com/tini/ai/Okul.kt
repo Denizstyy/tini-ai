@@ -326,14 +326,14 @@ class Okul(
             val kim = once.split(' ').filter { it.isNotEmpty() && it !in SORU_SOZU && it !in setOf("dogum", "yaklasan") }
             val uyan = bilinen.filter { i -> val a = sade(i.ad).split(' '); if (kim.isEmpty() && "gunum" in t) i.ad.startsWith("senin ") else kim.all { k -> a.any { it == k || it.length >= 4 && k.length >= 4 && it.take(4) == k.take(4) } } }
             if (uyan.isNotEmpty()) return uyan.take(5).joinToString("; ", postfix = ".") { i -> "${i.ad} ${Zaman.gunAdi(i.gun, simdi().toLocalDate())}, " + ChronoUnit.DAYS.between(simdi().toLocalDate(), i.gun).let { if (it == 0L) "bugün" else "$it gün var" } }.replaceFirstChar { it.titlecase(TR) }
-            return if ("gunleri" in t || "gunum" in t || Regex("\\b(?:annem|babam|abim|ablam|kardesim|dedem|ninem|anneannem|babaannem|halam|teyzem|dayim|amcam|\\w+(?:im|um)in)\\w*").containsMatchIn(once)) "Bilmiyorum. \"Annemin doğum günü 5 Mart\" gibi söylersen aklımda tutar, o gün hatırlatırım." else null
+            return if ("gunleri" in t || "gunum" in t || Regex("\\b(?:annem|babam|abim|ablam|kardesim|dedem|ninem|anneannem|babaannem|halam|teyzem|dayim|amcam|\\w+(?:im|um)in)\\w*").containsMatchIn(once) || kim.isNotEmpty() && kim.size <= 2 && Regex("\\w+ (?:nin|nun|in|un)").matches(once.trim())) "Bilmiyorum. \"Annemin doğum günü 5 Mart\" gibi söylersen aklımda tutar, o gün hatırlatırım." else null
         }
         // "Annemin doğum günü 5 mart", "5 martta annemin doğum günü var", "doğum günüm 12 mayıs".
-        if (Regex("\\b(?:mi|ne|neden|kac|kutla\\w*|icin|hediye\\w*|yaz|ciz\\w*|19\\d\\d|20\\d\\d)\\b").containsMatchIn(t) || !Regex("(?:.* )?(?:$TARIH)\\w*(?: .*)?").matches(t)) return null
+        if (Regex("\\b(?:mi|ne|neden|kac|kutla\\w*|icin|hediye\\w*|yaz|ciz\\w*|19\\d\\d|20\\d\\d)\\b").containsMatchIn(t) || !Regex("(?:.* )?(?:$TARIH|yarin)\\w*(?: .*)?").matches(t)) return null
         val sozler = soz.trim().trimEnd('.', '!').split(Regex("\\s+"))
         val yer = sozler.indexOfFirst { sade(it) == "dogum" }
-        if (!Regex("(?:$TARIH)?\\w*(?: ?(?:da|de|ta|te))?(?: var)?").matches(sonra)) return null
-        val kim = sozler.take(yer).filterNot { s -> sade(s).let { it.any(Char::isDigit) || Regex("(?:$AY)\\w*|tini|benim|bugun|").matches(it.substringBefore(' ')) } }.joinToString(" ").trim(' ', ',')
+        if (!Regex("(?:$TARIH|yarin)?\\w*(?: ?(?:da|de|ta|te))?(?: var)?").matches(sonra)) return null
+        val kim = sozler.take(yer).filterNot { s -> sade(s).let { it.any(Char::isDigit) || Regex("(?:$AY)\\w*|tini|benim|bugun|yarin|").matches(it.substringBefore(' ')) } }.joinToString(" ").trim(' ', ',')
         if (kim.split(' ').size > 3) return null
         val gun = Zaman.gunBul(t, simdi().toLocalDate()) ?: return null
         val yeni = OkulIsi(gun, (if (kim.isEmpty()) "senin doğum günün" else "$kim doğum günü").take(80), yillik = true)

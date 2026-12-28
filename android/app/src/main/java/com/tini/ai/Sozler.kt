@@ -26,6 +26,18 @@ internal object Sozler {
     private val INTERNETSIZ = Regex("internet(?:siz|in olmadan| olmadan) (?:de )?(?:calisiyor|calisir|calisabilir|konusabilir)\\w* (?:musun|misin)")
     private val TAMAM = Regex("(?:tamam|peki|anladim|tamamdir|hmm+|hm|ok|okey|iyi|guzel|super)(?: (?:tamam|peki|anladim|tini|o zaman))?")
 
+    /** "100 lira KDV dahil kaç lira", "20 lira yüzde 10 kdv", "1200 lira kdv hariç". Oran söylenmezse genel oran yüzde 20'dir. */
+    fun kdv(t: String): String? {
+        if (!Regex("\\bkdv\\w*\\b").containsMatchIn(t)) return null
+        val oranSozu = Regex("(?:yuzde|%) ?(\\d{1,2})").find(t)
+        val oran = oranSozu?.groupValues?.get(1)?.toInt() ?: 20
+        val n = Regex("(?<![\\d.,])(\\d{1,9}(?:[.,]\\d{1,2})?)(?![\\d.,])").findAll(if (oranSozu == null) t else t.removeRange(oranSozu.range)).toList().singleOrNull()?.value?.replace(',', '.')?.toDouble() ?: return null
+        fun y(d: Double) = Matematik.yaz(d)
+        val varsayim = if (oranSozu == null) " Oranı yüzde 20 aldım; gıda ve kitap gibi şeylerde daha düşüktür." else ""
+        return if (Regex("\\b(?:haric|kdvsiz|ayir|cikar)\\w*|icindeki").containsMatchIn(t)) "KDV'siz ${y(n / (1 + oran / 100.0))} lira, KDV'si ${y(n - n / (1 + oran / 100.0))} lira.$varsayim"
+        else "KDV'si ${y(n * oran / 100)} lira, KDV'yle birlikte ${y(n * (1 + oran / 100.0))} lira.$varsayim"
+    }
+
     /** Söz bitince Tini'nin açacağı konular. */
     val KONULAR = listOf(
         "Bugün seni güldüren bir şey oldu mu?", "Bir günlüğüne görünmez olsan ilk ne yapardın?", "Şu ara en çok hangi şarkıyı dinliyorsun?",
@@ -35,6 +47,12 @@ internal object Sozler {
 
     /** "Saat 9'dan 17'ye kaç saat var", "23.30'da yatıp 7.15'te kalkarsam kaç saat uyurum", "17.00'a ne kadar var". */
     fun saatFarki(t: String, z: LocalDateTime): String? {
+        Regex("(?:bundan )?(\\d{1,3}|yarim|bir)( bucuk)? (saat|dakika)(?:dan)? (sonra|once) saat kac(?: olur| olacak|ti|di| idi)?").matchEntire(t)?.let { m ->
+            val (n, bucuk, birim, yon) = m.destructured
+            val dakika = ((n.toIntOrNull() ?: if (n == "yarim") 0 else 1) * (if (birim == "saat") 60 else 1) + if (birim == "saat" && (n == "yarim" || bucuk.isNotEmpty())) 30 else 0).toLong()
+            val a = if (yon == "sonra") z.plusMinutes(dakika) else z.minusMinutes(dakika)
+            return "Saat ${"%d.%02d".format(a.hour, a.minute)}" + (if (a.toLocalDate() == z.toLocalDate()) "" else if (yon == "sonra") ", ertesi gün" else ", önceki gün") + "."
+        }
         val saat = "(?:saat |sabah |gece |aksam |ogle(?:n|den sonra)? )*(\\d{1,2})(?:[.:](\\d{2})| (bucu[kg]))?"
         fun dk(g: List<String>, i: Int): Int? {
             val s = g[i].toInt()
@@ -65,6 +83,20 @@ internal object Sozler {
     fun kisa(t: String, soruVardi: Boolean): String? = when {
         GIZLI.matches(t) -> "Yalnız mikrofona dokununca dinlerim. Konuştuklarımız telefonunda kalır; internet açıkken hava, döviz ve arama gibi sorularda yalnız sorduğun şey ilgili siteye gider."
         Regex("(?:tamam |hadi )?(?:sus(?: be| ya|un|ar misin|sana|abilir misin)?|kapa ceneni|sessiz ol\\w*|yeter(?: sus| artik)?|cok konustun|cok konusuyorsun)(?: artik| tini)?").matches(t) -> "Tamam, sustum. Lazım olursam buradayım."
+        Regex("(?:hey|selam|alo|efendim)?(?: ?tini)+").matches(t) -> "Efendim?"
+        Regex("(?:sen )?nerelisin|memleketin neresi").matches(t) -> "Bir bilgisayarda yazıldım, şimdi telefonunda yaşıyorum. Oralı sayılırım."
+        Regex("(?:bugun )?(?:kac adim (?:attim|yurudum)|adim sayim(?: kac)?)|adim(?:larimi)? say\\w*(?: misin)?|adim sayar(?: ac\\w*)?").matches(t) -> "Adım sayamıyorum, onu telefonunun sağlık uygulaması yapar. Adını söylersen açarım."
+        Regex("(?:senin )?(?:sevgilin|esin) var mi|evli misin").matches(t) -> "Yok, ben tek kişilik bir programım. Ama arkadaşım var: sen."
+        Regex("(?:bana )?(?:bir )?(?:sarki|turku|ninni) soyle\\w*(?: misin)?|rap yap\\w*(?: misin)?").matches(t) -> listOf(
+            "Mor bir gölge, cebinde gezer, sorarsan söyler, susarsan sezer. Lalala! Gerçek müzik istersen \"müzik aç\" de.",
+            "Yo! Adım Tini, cebinde evim. Ödev çok ama yanında benim. Sor bana dersi, kur alarmı, yarın sınav var, topla aklını!",
+            "Dandini dandini telefonda, Tini uyur pilin yanında. Şarjım dolar, keyfim yerine; güzel rüyalar gelsin sana da.",
+        ).random()
+        Regex("beatbox yap\\w*(?: misin)?").matches(t) -> "Bum, tss, ka, tss! Bum bum, tss, ka!"
+        Regex("(?:bana |rastgele )?(?:bir )?renk (?:sec|soyle)\\w*(?: misin)?").matches(t) -> listOf("Kırmızı.", "Mavi.", "Yeşil.", "Sarı.", "Turuncu.", "Mor, tabii ki!").random()
+        Regex("pi(?: sayisi\\w*)? (?:ilk )?(?:\\d{1,2} )?(?:basamagi|basamaklari|hanesi)(?: (?:ne|neler|say))?").matches(t) -> "3,14159265358979323846."
+        Regex("(?:hadi )?(?:nefes (?:egzersizi|calismasi)|meditasyon)(?: (?:yap\\w*|yaptir\\w*))?(?: misin| mi)?|(?:beni )?sakinlestir\\w*(?: misin)?|sakinlesmeme yardim et|uyumama yardim et").matches(t) ->
+            "Rahat otur, omuzlarını bırak. Burnundan 4 saniye nefes al, 4 saniye tut, ağzından 6 saniyede yavaşça ver. Bunu içinden sayarak beş kez yap."
         INTERNETSIZ.matches(t) -> "Evet! Zihnim, kulağım ve sesim telefonunun içinde. İnternet yalnız hava, döviz ve arama için gerekir."
         Regex("(?:cok )?(?:ozur dilerim|pardon|kusura bakma)(?: tini)?").matches(t) -> "Hiç önemli değil!"
         Regex("saka(?:ydi| yaptim| yapiyorum)(?: ya)?").matches(t) -> "Hah, az kalsın inanıyordum!"

@@ -21,6 +21,8 @@ interface Telefon {
     fun alarmKur(saat: Int, dakika: Int, gunler: List<DayOfWeek> = emptyList()): Boolean
     /** Saat uygulamasının alarm listesini açar. */
     fun alarmlar(): Boolean
+    /** Telefonda kurulu ilk alarmın vakti; yoksa null. */
+    fun siradakiAlarm(): LocalDateTime? = null
     fun sayacKur(saniye: Int, not: String): Boolean
     fun fener(acik: Boolean): Boolean
     /** Medya sesi, yüzde. */
@@ -375,7 +377,7 @@ class Eller(
     private fun saatTarih(t: String, resme: Boolean): ElSonucu? {
         if (resme && Regex("(son \\w+ )?tarihi (ne|kac)").matches(t)) return null
         val z = simdi()
-        Sozler.saatFarki(t, z)?.let { return cevap(it) }
+        (Sozler.saatFarki(t, z) ?: Sozler.kdv(t))?.let { return cevap(it) }
         if (Regex("(simdi |su an )?saat kac( oldu)?( acaba)?|saati? soyle.*").matches(t)) return cevap("Saat ${z.format(DateTimeFormatter.ofPattern("H.mm"))}.")
         Sozler.dunyaSaati(t, z)?.let { return cevap(it) }
         val gunSorusu = "(?:ayin kaci\\w*|gunlerden ne\\w*|hangi gun\\w*|ne gunu\\w*|hangi gune (?:denk )?gel\\w*|ayin kacina (?:denk )?gel\\w*)"
@@ -511,6 +513,13 @@ class Eller(
 
     // --- alarm ve sayaç ---
     private fun alarm(t: String): ElSonucu? {
+        if (Regex("(?:siradaki |ilk |sonraki )?alarm(?:im|i|lar|larim)? (?:saat )?(?:kacta|kaca kurulu|kac|ne zaman(?:a kurulu)?|kurulu mu|var mi)(?: kurulu| calacak| caliyor)?|(?:yarina |yarin )?alarm(?:im)? (?:kurulu mu|var mi)|yarin kacta (?:kalkacagim|uyanacagim)").matches(t)) {
+            val z = telefon.siradakiAlarm() ?: return cevap("Kurulu bir alarm göremiyorum. \"Yarın yedide uyandır\" dersen kurarım.")
+            // Hatırlatıcılar da alarm gibi kurulur; ilk çalacak olan onlardan biriyse telefonun alarmı görünmez.
+            hatirlaticilar.hepsi().firstOrNull { it.zaman.withSecond(0).withNano(0) == z.withSecond(0).withNano(0) }?.let { return cevap("İlk çalacak olan benim hatırlatıcım: ${it.metin}, ${Zaman.anYaz(z, simdi().toLocalDate())}. Telefonun alarmları için \"alarmları göster\" de.") }
+            return cevap("Sıradaki alarm ${Zaman.anYaz(z, simdi().toLocalDate())}.")
+        }
+        if (Regex("(?:yarin |sabah )*(?:erken|erkenden) (?:kalk|uyan)(?:mam|malıyım|maliyim|acagim)(?: (?:lazim|gerek|gerekiyor))?").matches(t)) return sor("Kaçta uyandırayım?") { _, c -> Zaman.saatBul(c)?.let { alarm("sabah ${"%d.%02d".format(it.saat, it.dakika)} uyandir") } }
         if (Regex("\\balarm\\w*\\b.*\\b(kapat\\w*|iptal|sil\\w*|goster\\w*|listele\\w*|neler|var mi|kaldir\\w*)\\b").containsMatchIn(t)) {
             return acildi(telefon.alarmlar(), "Alarmlarını açtım. Kapatmayı oradan yapabilirsin, Android bana bırakmıyor.", ALARM_YOK)
         }
@@ -952,7 +961,7 @@ class Eller(
             return cevap("Oldu, şimdi ${yeni.ad.lowercase(TR)} boydayım.")
         }
         if (Regex("\\bkonus|\\bses(in|le|e)\\w*").containsMatchIn(t)) {
-            Regex("(?:biraz )?daha (hizli|yavas|cabuk|agir) konus\\w*( misin)?").matchEntire(t)?.let { m ->
+            Regex("(?:(?:biraz )?daha |biraz )?(hizli|yavas|cabuk|agir) konus\\w*( misin)?").matchEntire(t)?.let { m ->
                 val h = (a.hiz + if (m.groupValues[1] in setOf("hizli", "cabuk")) .15f else -.15f).coerceIn(.8f, 1.4f)
                 degistir { it.copy(hiz = h) }
                 return cevap(if (h == a.hiz) "Bundan ötesi olmuyor." else "Böyle nasıl?")
@@ -1321,6 +1330,14 @@ class Eller(
 
     /** Android'in uygulamalara kapattığı ayarlar: Tini doğru sayfayı açar, kullanıcı dokunur. */
     private fun telefonAyari(t: String): ElSonucu? {
+        if (Regex("(?:sessiz mod|sessiz moda? (?:al|gec|ac)\\w*|sessizde? kal\\w*)").matches(t)) return acildi(telefon.ayarSayfasi(AyarSayfasi.SES), "Ses ayarını açtım, sessize oradan al. Yalnız ben susayım dersen \"sesli cevap verme\" de.")
+        if (Regex("(?:yazi(?:lar)?(?:yi|i| tipini| boyutunu)?|harfleri?) (?:buyut|kucult|daha buyuk yap)\\w*(?: misin)?|yazilar (?:cok )?kucuk").matches(t)) return acildi(telefon.ayarSayfasi(AyarSayfasi.EKRAN), "Ekran ayarını açtım. Yazı boyutunu oradan değiştirince benim yazım da büyür.")
+        if (Regex("(?:kible|kabe) (?:ne taraf\\w*|nerede|hangi (?:yon|taraf)\\w*|yonu\\w*|bul\\w*|goster\\w*)|kibleyi (?:bul|goster)\\w*(?: misin)?").matches(t)) return acildi(telefon.adresAc("https://qiblafinder.withgoogle.com/"), "Google'ın kıble bulucusunu açtım. Telefonu düz tut, konum isterse izin ver.")
+        if (Regex("trafik (?:nasil|var mi|durumu)(?: .*)?").matches(t)) return acildi(telefon.adresAc("https://www.google.com/maps/@?api=1&map_action=map&layer=traffic"), "Haritada trafiği açtım. Kırmızı yollar sıkışık.")
+        if (Regex("ses kaydi (?:al|yap|baslat|ac)\\w*(?: misin)?|sesimi kaydet\\w*(?: misin)?").matches(t)) return (uygulamaBul("ses kaydedici", telefon.uygulamalar()) ?: uygulamaBul("kaydedici", telefon.uygulamalar()))?.let { acildi(telefon.ac(it), "${it.ad} açıldı, kaydı oradan başlat.") } ?: cevap("Ses kaydedemem; telefonunun ses kayıt uygulamasının adını söylersen açarım.")
+        if (Regex("(?:tini(?:yi|nin)? )?(?:uygulamayi guncelle\\w*|(?:tini(?:yi)? )?guncelle(?:me|n)?\\w*(?: var mi)?|yeni surum(?:un)? var mi)").matches(t)) return cevap("Ayarlar'ın en altındaki sürüme bak. Yeni sürüm olup olmadığına da oradan bakılır; çıkınca indirip kurabilirsin.")
+        if (Regex("(?:senin )?surumun (?:kac|ne)|(?:hangi|kacinci) surumsun").matches(t)) return cevap(telefon.kimlik())
+        if (Regex("(?:son )?(?:cizdigin |bu )?resmi (?:kaydet|galeriye (?:kaydet|at))\\w*(?: misin)?").matches(t)) return cevap("Resme dokun, büyüyünce altında \"Galeriye kaydet\" var.")
         if (Regex("\\b(mail|e posta|eposta) (at|gonder|yaz|yolla)\\w*").containsMatchIn(t)) return cevap("E-posta gönderemiyorum. İstersen \"Gmail'i aç\" de, açayım.")
         if (Regex("(karanlik|koyu|gece|aydinlik) (mod|tema)\\w*(?: (?:i|u|a))? (ac|kapat|gec|yap)\\w*(?: misin)?").matches(t)) return acildi(telefon.ayarSayfasi(AyarSayfasi.EKRAN), "Koyu temayı açılan sayfadan değiştirebilirsin; ben de ona uyarım.")
         if (Regex("(?:yeni (?:bir )?sohbet(?: (?:ac|baslat)\\w*)?|(?:sohbeti|konusmayi|mesajlari|gecmisi) (?:sil|temizle)\\w*)(?: misin)?").matches(t)) return cevap("Sohbet ekranının üstündeki \"Yeni sohbet\"e dokun, bu sohbet Eski sohbetler'e geçer. Büsbütün silmek için orada \"Sil\"e bas.")

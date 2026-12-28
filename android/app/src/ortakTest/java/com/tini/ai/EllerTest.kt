@@ -17,6 +17,8 @@ class SahteTelefon : Telefon {
     override fun ac(uygulama: Uygulama): Boolean = olan.add("ac:${uygulama.ad}")
     override fun adresAc(adres: String): Boolean = olan.add("adres:$adres")
     override fun alarmKur(saat: Int, dakika: Int, gunler: List<DayOfWeek>): Boolean = olan.add("alarm:$saat:$dakika" + if (gunler.isEmpty()) "" else ":" + gunler.joinToString("") { "${it.value}" })
+    var alarm: LocalDateTime? = null
+    override fun siradakiAlarm() = alarm
     override fun alarmlar(): Boolean = olan.add("alarmlar")
     override fun mesajYaz(numara: String, metin: String, whatsapp: Boolean): Boolean = olan.add("${if (whatsapp) "whatsapp" else "sms"}:$numara:$metin")
     override fun ayarSayfasi(sayfa: AyarSayfasi): Boolean = olan.add("ayar:$sayfa")
@@ -457,5 +459,13 @@ class EllerTest {
         der("edebiyattan soru sor", "kimin eseri?"); der("yeter", ""); der("fiil sorusu sor", "ikinci hâli"); der("yeter", ""); der("coğrafyadan soru sorar mısın", "hangi bölgede?"); der("yeter", "")
         for (i in 0 until 81) Ansiklopedi.bolgeSorusu { i }.let { assertTrue(it.metin, it.kabul.isNotEmpty()) }
         for (x in listOf("Evrim kim", "elimdeki kitap çok güzel", "ayağım ağrıyor", "enerjim yok", "kimin kitabı bu", "bu roman çok uzun", "bu şiirin yazarı kim", "arım balım peteğim", "dilimi ısırdım")) assertNull(x, eller.yap(x))
+    }
+
+    @Test fun borc_kdv_ve_alarm() {
+        der("Ali'ye 50 lira borç verdim", "Ali sana 50 lira borçlu"); der("Ayşe'den 20 lira borç aldım", "Ayşe adlı kişiye 20 lira"); der("anneme 100 lira borcum var", "annem adlı")
+        der("kim bana borçlu", "Ali sana 50 lira borçlu."); der("kime borcum var", "Ayşe adlı kişiye 20 lira borcun var; annem"); der("ali borcunu ödedi", "ödeştiniz"); der("kim bana borçlu", "Yazdığım bir borç yok")
+        der("ne kadar harcadım", "harcama yok"); der("100 lira kdv dahil kaç lira", "120 lira"); der("yüzde 10 kdv 200 lira", "220 lira"); der("120 lira kdv hariç", "KDV'siz 100 lira"); der("2 saat sonra saat kaç olur", "Saat ")
+        der("alarm saat kaçta", "göremiyorum"); t.alarm = LocalDateTime.of(2026, 12, 25, 7, 0); der("alarmım kaçta", "yarın saat 7.00"); der("yarın erken kalkmam lazım", "Kaçta"); olur("6 buçukta", "alarm:6:30"); der("hey tini", "Efendim")
+        for (x in listOf("borç nedir", "borç vermek iyi mi", "alarm çalınca uyanamıyorum", "hızlı konuşan insanları anlamıyorum", "trafikte kaldım")) assertNull(x, eller.yap(x))
     }
 }
