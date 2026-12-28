@@ -242,10 +242,39 @@ internal object Matematik {
         return null
     }
 
+    /** "300 sayfayı 10 günde bitirmek için günde kaç sayfa", "günde 20 sayfa okursam 300 sayfa kaç günde biter". */
+    private fun gunluk(t: String): String? {
+        val ne = "(sayfa|soru|kelime|test|konu)"
+        Regex("$ne?\\b ?(\\d{1,5}) $ne\\w*(?: \\w+){0,2} (\\d{1,3}) (gunde|haftada)(?: \\w+){0,2} (?:gunde |her gun )(?:kac|ne kadar)(?: \\w+){0,3}").matchEntire(t)?.let { m ->
+            val n = m.groupValues[2].toInt(); val g = m.groupValues[4].toInt() * if (m.groupValues[5] == "haftada") 7 else 1
+            if (g == 0 || n == 0) return null
+            val b = (n + g - 1) / g
+            return "Günde $b ${m.groupValues[3]}." + if (n % g != 0) " Son gün biraz daha az kalır." else ""
+        }
+        Regex("(?:gunde|her gun) (\\d{1,4}) $ne\\w*(?: \\w+)? (\\d{1,5}) $ne\\w*(?: \\w+)? kac gun(?:de)?(?: \\w+){0,2}").matchEntire(t)?.let { m ->
+            val b = m.groupValues[1].toInt(); val n = m.groupValues[3].toInt()
+            if (b == 0 || m.groupValues[2] != m.groupValues[4]) return null
+            return "${(n + b - 1) / b} günde biter."
+        }
+        return null
+    }
+
     /** İşçi, havuz, doğru orantı, kâr, "bir sayının 3 katının 5 fazlası" problemleri. Kısa çözümüyle söylenir. */
     private fun oranti(t: String): String? {
         val s = "(\\d{1,7}(?:[.,]\\d{1,2})?)"
         fun d(x: String) = x.replace(',', '.').toDouble()
+        gunluk(t)?.let { return it }
+        val lira = "(?:lira|tl)"
+        Regex("$s $lira(?:m|miz|si)?(?:dan|den|nin|n)?(?: (?:var|vardi|paramiz|param))? $s $lira(?:si|sini|yi|lik)? (?:\\w+ )?(?:harcadim|harcarsam|verdim|verirsem|gitti|cikarsa|cikar)(?: (?:geriye|elimde|ne|kac|kac lira|kac para|ne kadar|para|lira|kaldi|kalir|kaldim))+").matchEntire(t)?.let { m ->
+            return (d(m.groupValues[1]) - d(m.groupValues[2])).let { if (it < 0) "Yetmez, ${yaz(-it)} lira eksik." else "${yaz(it)} lira kalır." }
+        }
+        // "3 arkadaş 450 lirayı nasıl böleriz", "7 kişi 910 lira kişi başı", "450 lirayı 3'e böl".
+        (Regex("(\\d{1,3}) (?:kisi|arkadas|kardes)\\w* $s $lira\\w*(?: (?:hesabi|hesap))? (?:nasil |esit )*(?:bol\\w*|paylas\\w*|kisi basi\\w*|adam basi\\w*)(?: (?:ne kadar|kac lira|kac para|ne|kac|duser|eder))*").matchEntire(t)?.let { it.groupValues[2] to it.groupValues[1] }
+            ?: Regex("$s $lira\\w* (\\d{1,3}) ?(?:e|a|ye|ya|kisiye|arkadasa|kisi|kisi arasinda)(?: (?:esit|nasil))* (?:bol\\w*|paylas\\w*)(?: .{0,20})?").matchEntire(t)?.let { it.groupValues[1] to it.groupValues[2] })?.let { (p, k) ->
+            return if (d(k) == 0.0) null else "Kişi başı ${yaz(d(p) / d(k))} lira."
+        }
+        Regex("haftada (\\d) gun (?:gunde |gunluk )?$s $lira(?: (?:harcarsam|biriktirirsem|alirsam|alirim))?(?: (?:ne|kac|kac lira|ne kadar|haftada|eder|yapar|olur))+").matchEntire(t)?.let { m -> return (d(m.groupValues[1]) * d(m.groupValues[2])).let { "Haftada ${yaz(it)} lira, 4 haftada ${yaz(it * 4)} lira." } }
+        Regex("$s (?:km|kilometre)(?: hizla| hizda|lik hizla)? (?:giden (?:araba|arac|tren|otobus) )?$s saat(?:te|de)? (?:ne kadar|kac km|kac kilometre)(?: (?:yol|gider|alir|yol alir|yol gider))*").matchEntire(t)?.let { m -> return "Yol = hız × zaman: ${m.groupValues[1]} × ${m.groupValues[2]} = ${yaz(d(m.groupValues[1]) * d(m.groupValues[2]))} km." }
         Regex("$s (?:lira|tl|kilo|metre|kisi|soru|gram|litre|ogrenci)(?:nin|n in|in|un|nun) yuzde $s ?(?:si|i|u|su|sini)?(?: (?:kac|ne kadar|nedir|ne)(?: \\w+){0,2})?").matchEntire(t)?.let { m ->
             return "Sonuç ${yaz(d(m.groupValues[1]) * d(m.groupValues[2]) / 100)}. ${m.groupValues[1]} × ${m.groupValues[2]} ÷ 100."
         }

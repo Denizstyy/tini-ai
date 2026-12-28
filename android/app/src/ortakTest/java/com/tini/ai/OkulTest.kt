@@ -1,6 +1,7 @@
 package com.tini.ai
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -195,6 +196,15 @@ class OkulTest {
         der("5 mayıs 2010 hangi gün", "5 Mayıs 2010, Çarşamba."); der("31 şubat 2010 hangi gündü", "Öyle bir gün yok"); der("200ün yüzde 15i", "Sonuç 30."); der("45 derecenin sinüsü", "√2/2")
         der("karne günü", "22 Ocak 2027"); der("kim icat etti telefonu", "Bell"); der("noktalı virgül nerede kullanılır", "sıralı"); der("arkadaşım bana küstü", "Zor bir durum")
         der("bana su içmemi hatırlat her 2 saatte", "2 saatte bir", "su içmemi"); der("çöpü atmayı hatırlat yarın sabah 8de", "yarın saat 8.00", "çöpü atmayı"); assertEquals(2, h.l.size)
+    }
+
+    @Test fun tur39_eksikleri() {
+        der("ayakkabı numaram 42", "ayakkabı numaran 42"); der("ayakkabı numaram kaç", "42"); der("kan grubum a pozitif", "A pozitif"); der("kan grubum ne", "A pozitif"); der("okul numaram kaç", "söylememiştin"); assertNull(eller.yap("kilom fazla mı"))
+        assertFalse(Hatira.zihneLazim("okul numaran: 1234")); assertTrue(Hatira.zihneLazim("en sevdiğim renk mavi"))
+        der("300 sayfa kitabı 10 günde bitirmek için günde kaç sayfa", "Günde 30 sayfa."); der("günde 20 sayfa okursam 300 sayfa kaç günde biter", "15 günde"); der("150 soruyu 7 günde bitirmek için her gün kaç soru çözmeliyim", "Günde 22 soru")
+        der("50 liradan 17 lira harcadım ne kaldı", "33 lira kalır"); der("3 arkadaş 450 lirayı nasıl böleriz", "150 lira"); der("450 lirayı 3e böl", "150 lira"); der("90 km hızla 2 saatte ne kadar gider", "180 km")
+        der("1 gb kaç mb", "1024 MB"); der("2 su bardağı un kaç gram", "240 gram"); der("iftara ne kadar var", "Diyanet"); der("8.30 ile 17.00 arası kaç saat", "8 saat 30 dakika")
+        assertTrue((eller.yap("kura çek: Ali, Veli") as ElSonucu.Cevap).metin in setOf("Ali!", "Veli!"))
     }
 
     @Test fun hali_saha_ve_disci_yazilir() {

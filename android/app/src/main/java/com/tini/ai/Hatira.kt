@@ -7,7 +7,7 @@ import java.time.LocalDateTime
  * kardeşin yaşı, kitapta kalınan sayfa. "Aklımdakiler"de durur; oradan görünür ve silinir.
  */
 class Hatira(private val hafiza: Notlar, private val simdi: () -> LocalDateTime) {
-    fun yap(soz: String, t: String): String? = yer(soz, t) ?: wifi(soz, t) ?: yas(t) ?: sayfa(t) ?: boy(t)
+    fun yap(soz: String, t: String): String? = yer(soz, t) ?: wifi(soz, t) ?: yas(t) ?: sayfa(t) ?: olcu(t) ?: boy(t)
 
     /** [eskisi] olan satırların yerine [yeni] geçer. */
     private fun koy(yeni: String, eskisi: (String) -> Boolean): Boolean {
@@ -79,6 +79,18 @@ class Hatira(private val hafiza: Notlar, private val simdi: () -> LocalDateTime)
         return bul { KALDIGI.matches(it) }?.let { "${Regex("\\d+").find(it)!!.value}. sayfadasın." } ?: "Bana söylememiştin. \"45. sayfada kaldım\" dersen aklımda tutarım."
     }
 
+    /** "Boyum 175", "ayakkabı numaram 42", "okul numaram 1234", "kan grubum A pozitif"; sonra "okul numaram kaç". */
+    private fun olcu(t: String): String? {
+        val m = Regex("(?:benim )?(${OLCULER.keys.joinToString("|")})(?: (?:artik|bu))?(?: (.+))?").matchEntire(t) ?: return null
+        val ad = OLCULER.getValue(m.groupValues[1])
+        val deger = m.groupValues[2]
+        val kok = sade(ad)
+        if (Regex("(?:kac(?:ti|di)?|ne(?:ydi|dir)?|soyle\\w*|hatirliyor musun)").matches(deger)) return bul { it.startsWith("$kok: ") || it.startsWith("$kok ") }?.let { "${ad.replaceFirstChar { c -> c.titlecase(TR) }}: ${it.substringAfter(": ")}." } ?: "Bana söylememiştin. \"${ad.replaceFirstChar { c -> c.titlecase(TR) }.let { x -> if (x == "Kan grubun") "Kan grubum A pozitif" else x.dropLast(1) + "m 42" }}\" gibi söylersen aklımda tutarım.".takeIf { deger.isNotEmpty() }
+        val yazi = if (kok == "kan grubun") Regex("(a|b|ab|0|sifir) ?(?:rh ?)?(pozitif|negatif|arti|eksi)").matchEntire(deger)?.let { x -> x.groupValues[1].uppercase().replace("SIFIR", "0") + if (x.groupValues[2] in setOf("pozitif", "arti")) " pozitif" else " negatif" }
+            else Regex("(\\d{1,3}(?:[.,]\\d{1,2})?|\\d{1,8})(?: (?:cm|santim|kilo|kg|numara))?(?: (?:oldu|kaydet|unutma))?").matchEntire(deger)?.groupValues?.get(1)
+        return if (yazi == null) null else if (koy("$ad: $yazi") { it.startsWith("$kok: ") || it.startsWith("$kok ") }) "Aklımda: $ad $yazi." else DOLU
+    }
+
     /** Cevap boyu: zihin aklındakileri her sözde okuduğundan oraya yazılması yeter. */
     private fun boy(t: String): String? {
         val m = Regex("(?:bana |lutfen |artik |bundan sonra |hep )*(?:daha )?(kisa|uzun|ayrintili|detayli|normal)(?: kisa)? (?:cevap(?:lar)? ver|cevapla|konus|yaz|anlat)(?:ir misin)?(?: artik| hep| bundan sonra)?").matchEntire(t) ?: return null
@@ -100,13 +112,14 @@ class Hatira(private val hafiza: Notlar, private val simdi: () -> LocalDateTime)
             "halam" to "halam", "teyzem" to "teyzem", "dayim" to "dayım", "amcam" to "amcam", "kuzenim" to "kuzenim", "yegenim" to "yeğenim", "kedim" to "kedim", "kopegim" to "köpeğim",
         )
         private val YAKIN = "(${YAKINLAR.keys.joinToString("|")})"
+        private val OLCULER = mapOf("boyum" to "boyun", "kilom" to "kilon", "ayakkabi numaram" to "ayakkabı numaran", "okul numaram" to "okul numaran", "ogrenci numaram" to "öğrenci numaran", "kan grubum" to "kan grubun", "beden numaram" to "beden numaran", "yuzuk olcum" to "yüzük ölçün")
         private val KALDIGI = Regex("kitabimin \\d+ sayfasinda kaldim")
         private const val KISA = "cevapların kısa olmasını isterim, bir iki cümle yeter"
         private const val UZUN = "cevapların ayrıntılı olmasını isterim"
         private val BOYLAR = setOf(KISA, UZUN)
         private const val EN_COK_HAFIZA = Eller.EN_COK_HAFIZA
         /** Yalnız sorulunca lazım olanlar zihne gitmez: her sözde okunup cevabı geciktirirlerdi. */
-        fun zihneLazim(satir: String) = sade(satir).let { !KOYDUM.matches(it) && !KALDIGI.matches(it) && !it.startsWith("wifi sifresi ") }
+        fun zihneLazim(satir: String) = sade(satir).let { !KOYDUM.matches(it) && !KALDIGI.matches(it) && !it.startsWith("wifi sifresi ") && OLCULER.values.none { o -> it.startsWith(sade(o) + " ") } }
         private const val DOLU = "Aklımda yer kalmadı. Ayarlar'da \"Aklımdakiler\"den birini sil, sonra yine söyle."
     }
 }
