@@ -108,6 +108,14 @@ class ParcaTest {
         assertTrue("adım adım hesapla" in Zihin.istek("", emptyList(), "32 kişilik sınıfta 18 kız var, kaç erkek var?", null).toString())
     }
 
+    @Test fun ders_notu_soruyla_gider() {
+        fun not(x: String, vararg g: Mesaj) = Zihin.dersNotu(g.toList(), x)
+        assertTrue("24 Temmuz 1923" in not("Lozan Antlaşması neden önemli")!!); assertTrue("1071" in not("Malazgirt Savaşı'nın önemi ne?")!!); assertTrue("kloro" in not("fotosentez nasıl olur")!!); assertTrue("üç cephe" in not("Kurtuluş Savaşı'nda hangi cepheler vardı")!!)
+        assertTrue("önceki sorudan", "Alparslan" in not("Peki sonucu ne oldu", Mesaj(true, "Malazgirt'i anlat"), Mesaj(false, "..."))!!)
+        for (x in listOf("Bugün ne yapsam", "Nasılsın", "Genelde ne yersin", "Canım sıkıldı ne yapayım", "Annem bana kızdı ne diyeyim", "Hızlı koşmak için ne yapmalıyım")) assertEquals(x, null, not(x))
+        for ((k, v) in DersNotu.NOTLAR) { assertEquals(k, sade(k)); assertTrue(k, v.length in 40..420 && v.last() in ".?\"") }
+    }
+
     @Test fun yildizlar_bicime_doner() {
         val b = bicimli("### Nedenler\n* **Savaş**: uzun\n- iki * üç = 6\n2 ** 3")
         assertEquals("Nedenler\n• Savaş: uzun\n• iki * üç = 6\n2 ** 3", b.text)
