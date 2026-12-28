@@ -155,6 +155,13 @@ class OkulTest {
         dersler.l = emptyList(); der("en boş günüm hangisi", "Ders program")
     }
 
+    @Test fun aya_gore_sinavlar_ve_saatsiz_isler() {
+        takvim.l = listOf("2027-01-05 matematik sınavı", "2027-01-12 fizik sınavı", "2027-03-02 tarih sınavı")
+        der("ocakta hangi sınavlar var", "Matematik sınavı", "fizik"); assertTrue("tarih" !in eller.yap("ocak ayındaki sınavlarım").let { (it as ElSonucu.Cevap).metin }); der("şubatta hangi sınavlar var", "böyle bir sınav yok")
+        der("5 ocakta sınav var mı", "Matematik"); der("6 ocakta sınav var mı", "yok"); der("kaç sınavım var", "3 tane"); der("matematik sınavını 10 ocağa al", "Değiştirdim", "10 Ocak")
+        der("haftaya salı dişçi var", "dişçi"); der("ayın 15inde doğum günü partisi var", "doğum günü partisi", "15 Ocak"); assertEquals(null, eller.yap("annemin yarın toplantısı var"))
+    }
+
     @Test fun ertelenen_sinav_tasinir() {
         takvim.l = listOf("2027-01-05 matematik sınavı"); der("matematik sınavım 8 ocağa ertelendi", "8 Ocak 2027"); assertEquals(listOf("2027-01-08 matematik sınavı"), takvim.l)
         takvim.l = listOf("2027-01-05 matematik sınavı", "2027-01-06 fizik sınavı"); der("sınavım cumaya ertelendi", "Hangisi?")

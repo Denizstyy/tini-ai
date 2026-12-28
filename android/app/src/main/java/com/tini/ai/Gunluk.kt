@@ -67,10 +67,10 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
 
     /** "Bugün okula gitmedim", "yarım gün devamsızlık yaptım", "kaç gün devamsızlığım var". */
     private fun devamsizlik(t: String): String? {
-        if (!Regex("devamsizli|okula git(?:me|mi)|raporluy|yok yaz").containsMatchIn(t)) return null
+        if (!Regex("devamsizli|okula git(?:me|mi)|raporluy|yok yaz|\\bkac gun (?:daha )?hakkim").containsMatchIn(t)) return null
         if (Regex("(?:(?:butun|tum) )?devamsizli\\w+ (?:kayitlarini |kayitlarimi )?(?:sil|sifirla|temizle)\\w*").matches(t)) { sil("yok"); return "Devamsızlık kayıtlarını sildim." }
         val sinir = " Lisede sınır özürsüz 10, toplam 30 gün. Resmî sayı e-Okul'da."
-        if (Regex("(?:benim )?(?:(?:toplam )?(?:kac gun|ne kadar) (?:ozursuz |ozurlu )?(?:devamsizligim (?:var|oldu)|devamsizlik (?:yaptim|hakkim (?:var|kaldi))|okula gitmedim)|(?:ozursuz |ozurlu |toplam )?devamsizli(?:gim|k durumum)(?: (?:kac gun|ne kadar|kac|kac oldu|ne durumda))?|(?:kac gun )?devamsizlik hakkim (?:kac gun )?(?:kaldi|var))").matches(t)) {
+        if (Regex("(?:benim )?(?:(?:toplam )?(?:kac gun|ne kadar) (?:ozursuz |ozurlu )?(?:devamsizligim (?:var|oldu)|devamsizlik (?:yaptim|hakkim (?:var|kaldi))|okula gitmedim)|(?:ozursuz |ozurlu |toplam )?devamsizli(?:gim|k durumum)(?: (?:kac gun|ne kadar|kac|kac oldu|ne durumda))?|(?:kac gun (?:daha )?)?(?:devamsizlik )?hakkim (?:kac gun )?(?:kaldi|var))").matches(t)) {
             return if (hepsi().none { it.tur == "yok" }) "Yazdığım bir devamsızlık yok. \"Bugün okula gitmedim\" dersen sayarım.$sinir" else "Benim yazdığım: ${yokYaz()}.$sinir"
         }
         val m = Regex("(?:ben )?(?:(bugun|dun) )?(?:ben )?(?:(\\d{1,2}|yarim) gun )?(?:(ozurlu|ozursuz|raporlu) )?(?:devamsizlik (?:yaptim|yazildi)|devamsizligim (?:oldu|var)|okula gitmedim|okula gidemedim|raporluydum|yok yazildim)").matchEntire(t) ?: return null

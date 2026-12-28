@@ -765,6 +765,18 @@ class EllerTest {
         assertNull(eller.yap("asal sayıları sevmiyorum"))
     }
 
+    @Test fun iki_not_ve_ikinci_yazili() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("türkçeden 70 fizikten 80 aldım", "türkçe 70, fizik 80"); der("fizik notum kaç", "80"); der("türkçeden 70 ve matematikten 145 aldım", "100'den büyük")
+        der("birinci yazılı 60 ikinci yazılı kaç olmalı 70 için", "en az 80"); der("ilk yazılım 40 ikinciden kaç almalıyım", "en az 60"); der("1. yazılı 30 90 için ikinci kaç olmalı", "Olmuyor", "65")
+    }
+
+    @Test fun genel_kultur_sorulari() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("kaç gezegen var", "sekiz"); der("ilk cumhurbaşkanı kim", "Atatürk"); der("23 nisan ne bayramı", "1920"); der("10 kasım saat kaçta", "dokuzu beş geçe"); der("futbol kaç kişiyle oynanır", "11'er"); der("galatasaray ne zaman kuruldu", "1905")
+        der("dünya kupasını kim kazandı 2022", "Arjantin"); assertTrue((eller.yap("dünya kupasını kim kazandı") as? ElSonucu.Cevap)?.metin?.contains("Arjantin") != true); assertNull(eller.yap("stresliyim çünkü annem hasta"))
+    }
+
     @Test fun gunluk_dolunca_onemli_kayitlar_kalir() {
         val kalan = listOf("2026-01-01 hedef 100 soru", "2026-01-01 borc 50 Ali", "2026-01-01 para 500", "2026-01-01 yok 1 özürsüz", "2026-01-01 kitap 1 Nutuk", "2026-01-01 gunce 1 bugün maç yaptık", "2026-01-01 gunce 1 bugün maç yaptık")
         val gun = LocalDate.of(2026, 1, 2)
