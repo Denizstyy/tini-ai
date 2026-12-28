@@ -23,6 +23,7 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
             "para" -> Triple(t, "Cüzdan", "${l.size} kayıt, kalan ${para(l.toplam())}")
             "borc" -> Triple(t, "Borçlar", borcYaz().ifEmpty { "kapandı" })
             "sayfa" -> Triple(t, "Okuma", "${yaz(l.toplam())} sayfa")
+            "yok" -> Triple(t, "Devamsızlık", yokYaz())
             "ilac" -> Triple(t, "İlaç", "${l.size} kez, son ${l.last().let { gunAdi(it.gun) + " " + it.ne }}")
             else -> Triple(t, "Su", "${yaz(l.toplam())} bardak")
         }
@@ -45,7 +46,27 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
         }
     }
 
-    fun yap(soz: String, t: String): String? = if (t.split(' ').size > 9) null else borc(soz, Sayilar.rakamla(t)) ?: cuzdan(soz, Sayilar.rakamla(t)) ?: okuma(Sayilar.rakamla(t)) ?: su(Sayilar.rakamla(t)) ?: ilac(t)
+    fun yap(soz: String, t: String): String? = if (t.split(' ').size > 9) null else borc(soz, Sayilar.rakamla(t)) ?: cuzdan(soz, Sayilar.rakamla(t)) ?: okuma(Sayilar.rakamla(t)) ?: su(Sayilar.rakamla(t)) ?: ilac(t) ?: devamsizlik(Sayilar.rakamla(t))
+
+    private fun yokYaz(): String = hepsi().filter { it.tur == "yok" }.partition { it.ne == "özürlü" }.let { (o, z) -> "${yaz(z.toplam())} gün özürsüz" + if (o.isEmpty()) "" else ", ${yaz(o.toplam())} gün özürlü" }
+
+    /** "Bugün okula gitmedim", "yarım gün devamsızlık yaptım", "kaç gün devamsızlığım var". */
+    private fun devamsizlik(t: String): String? {
+        if (!Regex("devamsizli|okula git(?:me|mi)|raporluy|yok yaz").containsMatchIn(t)) return null
+        if (Regex("(?:(?:butun|tum) )?devamsizli\\w+ (?:kayitlarini |kayitlarimi )?(?:sil|sifirla|temizle)\\w*").matches(t)) { sil("yok"); return "Devamsızlık kayıtlarını sildim." }
+        val sinir = " Lisede sınır özürsüz 10, toplam 30 gün. Resmî sayı e-Okul'da."
+        if (Regex("(?:benim )?(?:(?:toplam )?(?:kac gun|ne kadar) (?:ozursuz |ozurlu )?(?:devamsizligim (?:var|oldu)|devamsizlik (?:yaptim|hakkim (?:var|kaldi))|okula gitmedim)|(?:ozursuz |ozurlu |toplam )?devamsizli(?:gim|k durumum)(?: (?:kac gun|ne kadar|kac|kac oldu|ne durumda))?|(?:kac gun )?devamsizlik hakkim (?:kac gun )?(?:kaldi|var))").matches(t)) {
+            return if (hepsi().none { it.tur == "yok" }) "Yazdığım bir devamsızlık yok. \"Bugün okula gitmedim\" dersen sayarım.$sinir" else "Benim yazdığım: ${yokYaz()}.$sinir"
+        }
+        val m = Regex("(?:ben )?(?:(bugun|dun) )?(?:ben )?(?:(\\d{1,2}|yarim) gun )?(?:(ozurlu|ozursuz|raporlu) )?(?:devamsizlik (?:yaptim|yazildi)|devamsizligim (?:oldu|var)|okula gitmedim|okula gidemedim|raporluydum|yok yazildim)").matchEntire(t) ?: return null
+        val (gun, kac, ozur) = m.destructured
+        val miktar = when (kac) { "" -> BigDecimal.ONE; "yarim" -> BigDecimal("0.5"); else -> BigDecimal(kac) }
+        val g = simdi().toLocalDate().let { if (gun == "dun") it.minusDays(1) else it }
+        // Aynı gün ikinci kez söylenirse sayılmasın.
+        if (kac.isEmpty() && hepsi().any { it.tur == "yok" && it.gun == g && it.miktar.signum() > 0 }) return "${gunAdi(g).replaceFirstChar { it.titlecase(TR) }} için zaten yazmıştım. ${yokYaz().replaceFirstChar { it.titlecase(TR) }}."
+        ekle("yok", miktar, if (ozur == "ozurlu" || ozur == "raporlu" || "raporlu" in t) "özürlü" else "", g)
+        return "Yazdım. Şimdiye kadar ${yokYaz()}.$sinir"
+    }
 
     private fun gunAdi(g: LocalDate) = when (g) { simdi().toLocalDate() -> "bugün"; simdi().toLocalDate().minusDays(1) -> "dün"; else -> "${g.dayOfMonth}.%02d".format(g.monthValue) }
 
@@ -187,7 +208,7 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
     companion object {
         private val AILE = setOf("annem", "babam", "abim", "ablam", "kardesim", "dedem", "ninem", "anneannem", "babaannem", "halam", "teyzem", "dayim", "amcam", "arkadasim", "kuzenim")
         private const val EN_COK = 1000
-        val SATIR = Regex("(\\d{4}-\\d{2}-\\d{2}) (para|sayfa|su|borc|ilac) (-?\\d{1,9}(?:\\.\\d{1,2})?)( .{1,40})?")
+        val SATIR = Regex("(\\d{4}-\\d{2}-\\d{2}) (para|sayfa|su|borc|ilac|yok) (-?\\d{1,9}(?:\\.\\d{1,2})?)( .{1,40})?")
         private const val PARA = "(\\d{1,7}(?:[.,]\\d{1,2})?) ?(?:tl|lira\\w*)(?: (?:yi|i|ya|a))?"
         private val BILINEN = "market yemek kantin otobüs dolmuş taksi yol kitap kırtasiye oyun kahve çay sinema kıyafet ayakkabı simit tost döner berber eczane hediye telefon internet fatura benzin okul defter kalem tatlı çikolata dondurma su meyve ekmek".split(' ')
     }

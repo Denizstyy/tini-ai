@@ -19,7 +19,7 @@ class Karne(private val dosya: Notlar, private val simdi: () -> LocalDateTime = 
     private fun buyuk(s: String) = s.replaceFirstChar { it.titlecase(TR) }
 
     /** Söz notlarla ilgili değilse null. */
-    fun yap(t: String): String? = ekle(t) ?: sil(t) ?: gerekli(t) ?: sor(t)
+    fun yap(t: String): String? = ekle(t) ?: sil(t) ?: gerekli(t) ?: belge(t) ?: sor(t)
 
     private fun ekle(t: String): String? {
         val m = Regex("(?:(bugun|dun) )?(?:ben )?$DERS(?:dan|den|tan|ten)?(?: $TUR\\w*)?(?: (bugun|dun))? (\\d{1,3})(?: puan)? (?:aldim|geldi|almisim|aldik)").matchEntire(t)
@@ -61,6 +61,16 @@ class Karne(private val dosya: Notlar, private val simdi: () -> LocalDateTime = 
         else "Ortalaman ${ort(l)}. $hedef için bir sonraki sınavdan en az $gerek almalısın."
     }
 
+    /** "Takdir alır mıyım", "teşekkür için kaç lazım". */
+    private fun belge(t: String): String? {
+        if (!Regex("(?:takdir|tesekkur)\\w*(?: belgesi\\w*)?(?: (?:almak|alabilmek))?(?: icin)? (?:kac (?:lazim|gerek\\w*|almam lazim|almaliyim|ortalama\\w*(?: (?:lazim|gerek\\w*))?|puan(?: (?:lazim|gerek\\w*))?|olmali)|ortalama\\w* kac(?: olmali)?|(?:alir|alabilir|alacak) miyim|(?:kacla|kacta|kac ortalamayla) (?:alinir|aliniyor|veriliyor|verilir)|nasil alinir|geliyor mu|gelir mi)|(?:takdir|tesekkur)\\w* mi (?:tesekkur|takdir)\\w* (?:mu|mi).*").matches(t)) return null
+        val kural = "Teşekkür için ortalama 70 ile 84,99 arası, takdir için 85 ve üstü gerekir; devamsızlık ve davranış da önemlidir."
+        val l = hepsi().groupBy { it.ders }.values.map { x -> x.map { it.puan }.average() }
+        if (l.isEmpty()) return "$kural Notlarını söylersen ortalamana bakarım."
+        val o = l.average()
+        return "Bana söylediğin notlarla ortalaman ${BigDecimal(o).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')}: ${if (o >= 85) "takdir" else if (o >= 70) "teşekkür" else "şimdilik belge"} ${if (o >= 70) "tutuyor" else "tutmuyor"}. $kural"
+    }
+
     private fun sor(t: String): String? {
         val hepsi = hepsi()
         Regex("(?:benim )?$DERS(?: $TUR\\w*)? (?:not(?:um|larim)(?:in ortalamasi)?|puan(?:im|larim)|ortalamam)(?: (?:kac|ne|neler|nedir|nasil|goster\\w*|soyle\\w*))?").matchEntire(t)?.let { m ->
@@ -69,7 +79,7 @@ class Karne(private val dosya: Notlar, private val simdi: () -> LocalDateTime = 
             if (l.isEmpty()) return if ("notlar" in t) null else buyuk("$ders notunu bilmiyorum. \"${buyuk(ders)} notum 85\" gibi söylersen yazarım.")
             return buyuk("$ders: ${l.joinToString { "${it.puan}" }}." + if (l.size > 1) " Ortalaman ${ort(l)}." else "")
         }
-        if (!Regex("(?:benim )?(?:karnem|(?:sinav|ders) notlarim|(?:genel |not |sinav )*ortalamam|(?:butun |tum |sinav |ders )*notlarimin ortalamasi)(?: (?:kac|ne|neler|nedir|nasil|goster\\w*|soyle\\w*))?").matches(t)) return null
+        if (!Regex("(?:benim )?(?:karnem(?:i)?|(?:sinav|ders) notlarim|(?:genel |not |sinav )*ortalamam|(?:butun |tum |sinav |ders )*notlarimin ortalamasi)(?: (?:kac|ne|neler|nedir|nasil|goster\\w*|soyle\\w*))?").matches(t)) return null
         if (hepsi.isEmpty()) return "Sınav notlarını bilmiyorum. \"Matematikten 85 aldım\" gibi söylersen yazar, ortalamanı hesaplarım."
         val dersler = hepsi.groupBy { it.ders }
         // Her dersin ağırlığı bir: ders saatlerini bilmediğinden karnedeki ortalamadan farklı olabilir.

@@ -264,7 +264,7 @@ class Eller(
     }
 
     private fun tek(soz: String, t: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? =
-        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: selam(t) ?: Ogretmen.bil(t)?.let(::cevap) ?: (if (resme) null else dersSorusu(soz, t)) ?: saatTarih(t, resme) ?: ozet(t) ?: karneIsi(t) ?: gunluk?.yap(soz, t)?.let(::cevap) ?: (if (resme) null else Hatira(hafiza, simdi).yap(soz, t))?.let(::cevap) ?: kart(soz, t) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t, soz) ?: ertele(t) ?: hatirla(soz, t) ?: paylas(t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: calisma(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
+        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: selam(t) ?: Metinler.bil(t)?.let(::cevap) ?: Ogretmen.bil(t)?.let(::cevap) ?: (if (resme) null else dersSorusu(soz, t)) ?: saatTarih(t, resme) ?: ozet(t) ?: karneIsi(t) ?: gunluk?.yap(soz, t)?.let(::cevap) ?: (if (resme) null else Hatira(hafiza, simdi).yap(soz, t))?.let(::cevap) ?: kart(soz, t) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t, soz) ?: ertele(t) ?: hatirla(soz, t) ?: paylas(t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: calisma(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
             ?: durum(t) ?: birim(t) ?: gunes(t, anlat) ?: havaSor(soz, t, anlat) ?: doviz(t, anlat) ?: hesap(t) ?: harita(soz, t) ?: youtube(soz, t) ?: arama(soz, t, anlat)
             ?: numara(t) ?: mesaj(soz) ?: kisiAra(soz, t) ?: telefonAyari(t) ?: kamera(t) ?: ac(soz, t) ?: kapat(soz, t) ?: if (resme) null else guncel(soz, t, anlat) ?: bilgi(soz, t, anlat)
 
@@ -1177,6 +1177,8 @@ class Eller(
 
     /** "100 dolar kaç lira": kuru Avrupa Merkez Bankası'ndan alır, hesabı kod yapar. */
     private fun doviz(t: String, anlat: (String) -> Unit): ElSonucu? {
+        // "3 tane 15 liralık simit kaç lira" kur değil, çarpmadır.
+        if (Regex("\\blira(?:lik|ya)\\b").containsMatchIn(t)) return null
         if ("bin " in t && Sayilar.rakamla(t) != t) return doviz(Sayilar.rakamla(t), anlat)
         val m = Regex("(?:(\\d+(?:[.,]\\d+)?) )?(dolar|euro|avro|sterlin|pound)\\w*( kuru)?( su an| bugun)? (kac|ne kadar|kuru|ne)\\b.*").matchEntire(t)
         val ters = Regex("(\\d+(?:[.,]\\d+)?) (?:turk )?(?:lira|tl)\\w* (?:kac|ne kadar) (dolar|euro|avro|sterlin|pound)\\w*.*").matchEntire(t)
