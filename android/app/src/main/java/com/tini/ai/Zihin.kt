@@ -104,7 +104,7 @@ class Zihin(
         val ayrintili = ayrintili(gecmis, soz, resim)
         val govde = { a: MotorAdresi ->
             if (resim != null && !a.goz) throw ZihinHatasi("Resme bakabilmem için gözlerimi indirmen gerekiyor.")
-            istek(isim, gecmis, soz, bilgi, hafiza(), a.model, resim = resim, bastaki = bastaki, okul = if (bakilan(gecmis, resim) == null) okulu(sade(soz)) else null, basladi = { bastaki = it }) { if (!a.goz) null else if (ayrintili) resimOku(it) else kucukOku(it) }
+            istek(isim, gecmis, soz, bilgi, hafiza(), a.model, resim = resim, bastaki = bastaki, okul = if (bakilan(gecmis, resim) == null) listOfNotNull(okulu(sade(soz)), if (bilgi == null) dersNotu(gecmis, soz) else null).joinToString(" ").ifEmpty { null } else null, basladi = { bastaki = it }) { if (!a.goz) null else if (ayrintili) resimOku(it) else kucukOku(it) }
         }
         val bakilan = bakilan(gecmis, resim)?.takeIf { resimOku(it) != null }
         val okunacak = bakilan != null && bilgi == null && yaziIsi(soz) != null
@@ -278,7 +278,7 @@ class Zihin(
             basladi(son.firstOrNull())
             val ek = (if (Regex("\\b(saat|tarih|bugun|yarin|dun|hangi (ay|yil|gun))").containsMatchIn(sade(soz))) {
                 " (Şu an: " + simdi.format(DateTimeFormatter.ofPattern("d MMMM yyyy EEEE, HH.mm", TR)) + ")"
-            } else "") + if (okul != null && bilgi == null) " (Bilgin olsun: $okul.)" else ""
+            } else "") + if (okul != null && bilgi == null) " (Bilgin olsun: ${okul.trimEnd('.')}.)" else ""
             // Yapıştırılan uzun yazının çevirisi üç cümleye sığmaz.
             val uzunCeviri = bilgi == null && bakilan == null && soz.length > 200 && Regex("\\b(cevir|tercume)").containsMatchIn(sade(soz.take(60)))
             // Kişilik kısa konuşturur; uzunu istenince söz sözün yanında durur, yoksa üç cümlede bırakıyor.
@@ -343,6 +343,12 @@ class Zihin(
         /** "Giriş paragrafı yaz", "öğretmenime özür mesajı hazırla": küçük zihin metni yazmak yerine nasıl yazılacağını anlatıyor. */
         internal fun metinIstendi(soz: String): Boolean =
             Regex("\\b(?:paragra[fb]|siir|kita|dortlu[kg]|konusma|mesaj|mektup|mektub|dilekce|metin|metni|yazi|slogan|davetiye|kutlama|giris|sonuc|kompozisyon|makale|e posta|eposta|mail|ilan|tekerleme|sarki sozu|tanitim|cumle|hikaye|masal|oyku|gunluk)\\w*\\b.*\\b(?:yaz|hazirla|olustur)(?:sana|ar misin|ir misin|r misin|abilir misin|iver\\w*)?(?: bana)?\\b|\\byaz bana .*(?:siir|mektup|paragraf|konusma)").containsMatchIn(sade(soz.take(200)).trim())
+
+        /** "Peki önemi ne" gibi kısa sözde konu bir önceki sorudadır. */
+        internal fun dersNotu(gecmis: List<Mesaj>, soz: String): String? {
+            val t = sade(soz.take(300))
+            return DersNotu.ilgili(t, Ansiklopedi.TERIM) ?: if (t.split(' ').size > 6) null else gecmis.lastOrNull { it.ben && !it.hata && sade(it.metin) != t }?.let { DersNotu.ilgili("${sade(it.metin.take(200))} $t", Ansiklopedi.TERIM) }
+        }
 
         private const val PROBLEM_EKI = "\n(Rakamlarla, adım adım hesapla; her işlemi \"48 / 6 = 8\" gibi yaz. En sonda sonucu söyle.)"
         /** İçinde iki sayı olan "kaç" sorusu. Küçük zihin bunlarda sonucu kafadan söyleyip yanılıyor, işlemi yazınca doğru buluyor. */

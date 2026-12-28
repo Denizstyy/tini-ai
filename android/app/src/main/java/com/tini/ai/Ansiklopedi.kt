@@ -11,7 +11,7 @@ internal object Ansiklopedi {
     /** Sözler=açıklama. Sözler virgülle ayrılır ve [sade] biçimindedir. */
     private fun tablo(s: String): Map<String, String> = s.trimIndent().lines().flatMap { l -> val (k, v) = l.split('=', limit = 2); k.split(',').map { it.trim() to v.trim() } }.toMap()
 
-    private val TERIM = tablo("""
+    internal val TERIM = tablo("""
         kara delik=Kara delik, çekimi ışığın bile kaçamayacağı kadar güçlü olan gök cismidir. Çoğu, çok büyük bir yıldızın ömrünün sonunda çökmesiyle oluşur.
         fotosentez=Fotosentez, bitkilerin güneş ışığıyla karbondioksit ve sudan besin yapmasıdır. Bu sırada havaya oksijen verirler. Yapraktaki klorofil ışığı yakalar.
         solunum=Solunum, hücrenin besini parçalayıp enerji elde etmesidir. Oksijenli solunumda besin ve oksijen harcanır; karbondioksit, su ve enerji çıkar.
@@ -373,10 +373,11 @@ internal object Ansiklopedi {
     private fun ara(t: String): String? {
         ILK_YARDIM.firstOrNull { it.soz.matches(t) }?.let { return it.cevap }
         OLGULAR.firstOrNull { it.soz.matches(t) }?.let { return it.cevap }
+        DersNotu.NOTLAR[t]?.takeIf { ' ' in t }?.let { return it }
         return terim(t) ?: fark(t) ?: formul(t) ?: icat(t) ?: eser(t) ?: bolge(t) ?: ulke(t) ?: fiil(t)
     }
 
-    private fun terim(t: String): String? = (Regex("(?:ingilizce(?:de)? )?((?:simple|present|past) \\w+(?: tense)?) (?:ne zaman|nasil|nerede) kullanilir").matchEntire(t) ?: Regex("(?:bana )?(.+?)$NE+").matchEntire(t))?.groupValues?.get(1)?.let { a -> TERIM[a] ?: iyeliksiz(a).firstNotNullOfOrNull { TERIM[it] } }
+    private fun terim(t: String): String? = (Regex("(?:ingilizce(?:de)? )?((?:simple|present|past) \\w+(?: tense)?) (?:ne zaman|nasil|nerede) kullanilir").matchEntire(t) ?: Regex("(?:bana )?(.+?)$NE+").matchEntire(t))?.groupValues?.get(1)?.let { a -> TERIM[a] ?: DersNotu.NOTLAR[a] ?: iyeliksiz(a).firstNotNullOfOrNull { DersNotu.NOTLAR[it] } ?: iyeliksiz(a).firstNotNullOfOrNull { TERIM[it] } }
 
     private fun fark(t: String): String? {
         if (!Regex("\\bfark\\w*\\b").containsMatchIn(t)) return null
