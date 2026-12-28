@@ -56,6 +56,8 @@ class Okul(
 
     fun yap(soz: String, t: String): String? = takvimeYaz(soz, t) ?: dersEkle(soz, t) ?: ertelendi(t) ?: canta(t) ?: neCalisayim(t) ?: okulVarMi(t) ?: dersNe(t) ?: simdikiDers(t) ?: dersSaati(t) ?: gundem(t) ?: dogumGunu(soz, t) ?: programSor(t) ?: programYaz(soz, t) ?: isSor(t) ?: odevYaz(soz, t) ?: isYaz(soz, t) ?: odevBitti(t)
 
+    fun dersMi(t: String) = t in DERSLER
+
     /** "Matematik sınavım 8 ocağa ertelendi", "fizik ödevi cumaya alındı": günü değişir, hatırlatması da. */
     private fun ertelendi(t: String): String? {
         val m = Regex("(.*?)\\b($IS)(?:imiz|miz|im|m|umuz|um|i|u|si|su|ni|nu)*(?: gunu| tarihi)? ?(.*?) ?(?:ertelendi|ertele(?:r misin)?|(?:al|cek|tasi)(?:ir misin|ar misin)?|degistir(?:ir misin)?|ertelediler|ertelenmis|alindi|aldilar|alinmis|cekildi|kaydi|degisti)").matchEntire(t) ?: return null
@@ -294,10 +296,11 @@ class Okul(
     private fun dersSaati(t: String): String? {
         if (Regex("ders saatlerimi (?:sil|unut|temizle)\\w*(?: misin)?").matches(t)) { saatleriSil(); return "Ders saatlerini sildim." }
         if (Regex("ders saatlerim(?: (?:ne|neler|nedir|kac\\w*))?").matches(t)) return saatYazisi()?.let { "Ders saatlerin: $it." } ?: SAAT_BOS
-        Regex("(?:($GUN_SOZU) )?(?:okul(?:um)?|ders(?:ler|lerim|im)?|son ders(?:im)?|ilk ders(?:im)?) (?:saat )?(?:kacta|ne zaman) (basli|biti|bitecek|baslayacak)\\w*|(?:($GUN_SOZU) )?(?:okuldan )?kacta (cik|bit)\\w*").matchEntire(t)?.let { m ->
-            val (g1, f1, g2, f2) = m.destructured
+        Regex("(?:($GUN_SOZU) )?(?:okul(?:um)?|ders(?:ler|lerim|im)?|son ders(?:im)?|ilk ders(?:im)?) (?:saat )?(?:kacta|ne zaman) (basli|biti|bitecek|baslayacak)\\w*(?: ($GUN_SOZU))?|(?:($GUN_SOZU) )?(?:okuldan )?kacta (cik|bit)\\w*").matchEntire(t)?.let { m ->
+            val (g1, f1, g3, g2, f2) = m.destructured
+            if (g1.isNotEmpty() && g3.isNotEmpty()) return null
             if (g1.isEmpty() && f1.isEmpty() && "okul" !in t) return null
-            val g = Zaman.gunBul((g1 + g2).ifEmpty { "bugun" }, simdi().toLocalDate())?.dayOfWeek ?: return null
+            val g = Zaman.gunBul((g1.ifEmpty { g3 } + g2).ifEmpty { "bugun" }, simdi().toLocalDate())?.dayOfWeek ?: return null
             if (program().isEmpty()) return BOS
             if (saatler() == null) return SAAT_BOS
             val (bas, son) = dersArasi(g) ?: return "${gunAdi(g)} günü dersin yok."
@@ -384,6 +387,7 @@ class Okul(
         if (Regex("(?:benim )?ders program(?:im|imi|i|imiz)?(?: (?:ne|nasil|neler|nedir|oku|goster|soyle)\\w*)*(?: misin)?|(?:bu hafta )?(?:hangi|ne) derslerim var").matches(t)) {
             return if (p.isEmpty()) BOS else p.entries.joinToString(" ") { (g, l) -> "${gunAdi(g)}: ${l.joinToString()}." }
         }
+        if (Regex("(?:sana )?(?:ders programimi|derslerimi) (?:yaz|gir|ekle|kaydet|soyle)\\w*(?: istiyorum| misin)?|ders program(?:i|imi)? (?:nasil )?(?:yaz|gir|ekle)\\w*").matches(t)) return "Gün gün söyle: \"Pazartesi matematik, fizik, tarih\", sonra \"Salı kimya, biyoloji\". Bitince \"ders programım\" dersen hepsini okurum."
         if (Regex("(?:benim )?ders programimi (?:sil|temizle|unut)\\w*(?: misin)?").matches(t)) {
             dersler.yaz(emptyList())
             return "Ders programını sildim."
@@ -430,10 +434,13 @@ class Okul(
         val g = s.getOrNull(i)?.let { Regex("($GUN)(?:leri|lari)?").matchEntire(it) }?.let { gun(it.groupValues[1]) } ?: return null
         i++
         if (s.getOrNull(i) in setOf("gunu", "gunleri")) i++
+        if (s.getOrNull(i) in setOf("de", "da")) i++
         var son = s.size
         // "Pazartesi derslerim: matematik, fizik" bütün günü, "Pazartesi fizik dersim var" yalnız o dersi söyler.
-        val butun = s.getOrNull(i) in setOf("derslerim", "derslerimiz", "dersler", "dersleri") || s.getOrNull(i) == "ders" && s.getOrNull(i + 1)?.startsWith("program") == true
-        if (butun) {
+        // "Salı kimya biyoloji": yalnız ders adları sayılmışsa bütün günü.
+        val yalniz = Regex("$DERS_ADI").let { ad -> s.drop(i).filter { it != "ve" }.joinToString(" ").let { y -> Regex("(?:(?:$DERS_ADI)(?: |$)){2,10}").matches(y) && ad.findAll(y).count() >= 2 } }
+        val butun = yalniz || s.getOrNull(i) in setOf("derslerim", "derslerimiz", "dersler", "dersleri") || s.getOrNull(i) == "ders" && s.getOrNull(i + 1)?.startsWith("program") == true
+        if (yalniz) Unit else if (butun) {
             i += if (s[i] == "ders") 2 else 1
             if (s.last() in setOf("var", "olsun")) son--
         } else {

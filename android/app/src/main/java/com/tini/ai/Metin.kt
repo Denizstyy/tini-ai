@@ -186,6 +186,12 @@ object Sayilar {
     /** "ona", "onu", "onda", "bire bir", "yuzde", "yuzu", "elli": tek başına başka anlama da gelen sözler. */
     private val BELIRSIZ = setOf("ona", "onu", "onda", "ondan", "onun", "yuzu", "yuze", "yuzde", "yuzden", "biri", "bire", "birden", "birde", "bir", "uca", "oner", "yuzer")
 
+    /** "Yarın yedi buçukta uyandır" → "Yarın 7 buçukta uyandır": öbür sözlerin Türkçe harfleri kalır. */
+    fun rakamliSoz(soz: String): String = soz.split(' ').joinToString(" ") { s ->
+        val r = sade(s).let { if (it.isEmpty() || it == "bir" || ' ' in it) it else rakamla(it) }
+        if (r.firstOrNull()?.isDigit() == true && s.none(Char::isDigit)) r.replaceFirst(' ', '\'') else s
+    }
+
     fun rakamla(sade: String): String {
         val cikis = ArrayList<String>()
         var toplam = -1

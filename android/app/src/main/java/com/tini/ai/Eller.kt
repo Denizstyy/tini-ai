@@ -172,6 +172,10 @@ class Eller(
             false -> if (o != null && (o.degisti || o.alarm) && (o.ekledi || o.alarm || !Regex("\\b(?:sil|kaldir|unut)\\b").containsMatchIn(t)) && (" notu" !in t || o.cevap.startsWith("Not aldım"))) return if (o.degisti) geriAl(o) else alarmiKapat()
             null -> {}
         }
+        if (okul != null) Regex("(?:benim )?(sinav|yazili|odev)(?:im|m)? var").matchEntire(t)?.let { m ->
+            val ne = when (m.groupValues[1]) { "sinav" -> "sınavım var"; "yazili" -> "yazılım var"; else -> "ödevim var" }
+            return sor("Hangi dersten ve ne zaman?") { s, c -> if (okul.dersMi(c)) sor("Ne zaman?") { z, _ -> isle("${z.trim().trimEnd('.')} ${s.trim()} $ne", false, anlat, null) } else isle("${s.trim().trimEnd('.')} $ne", false, anlat, null) }
+        }
         if (o == null) return null
         if (o.eklenen.size == 1 && o.silinen.isEmpty()) Regex("(?:onu )?(\\d{1,3}) (dakika|dk|saat) (?:daha|sonraya|ileri|gec|ertele)(?: (?:ekle|al|ertele|at|uzat|kaydir|olsun))?").matchEntire(t)?.let { m ->
             val h = hatirlaticilar.hepsi().firstOrNull { it.no == o.eklenen[0].no } ?: return@let
@@ -192,6 +196,12 @@ class Eller(
             if (r != null) return r
             if (o.degisti) cevir(o, geri = false)
             onceki = o; degisen = d
+        }
+        // "Yarın sınavım var" sonrası "matematik": hangi ders olduğunu söylüyor.
+        if (o.degisti && okul?.dersMi(t) == true && Regex("^Yazdım: (?:sınav|ödev),").containsMatchIn(o.cevap)) {
+            cevir(o, geri = true)
+            isle(Regex("(?i)(?=(?:sınav|ödev)[ıi]m)").replaceFirst(o.soz, "${soz.trim().trimEnd('.')} "), false, anlat, null)?.let { return it }
+            cevir(o, geri = false)
         }
         return Devam.ac(soz, t, o.ilk, hazirla(o.ilk), o.cevap)?.let { yeni -> isle(yeni, false, anlat, null) }
     }
@@ -223,7 +233,10 @@ class Eller(
         val soz = ham.replace(UNUTTURMA, "hatırlat").replace(KALDIR, "uyandır").replace(BANA_DE, "$1 hatırlat").replace(HER_KAC) { "${it.groupValues[1]} ${it.groupValues[2]} bir" }.let { if (UYARI.containsMatchIn(it)) it.replace(UYAR, "hatırlat") else it }
         val once = depolar.map { it.oku() }
         val hOnce = hatirlaticilar.hepsi()
+        val eskisi = onceki
         val r = yapHazir(soz, resme, anlat)
+        // Sorunun cevabı tam söz olarak işlendiyse ("Ne ekleyeyim?" → "listeye süt ekle") aklında o kalır.
+        if (r is ElSonucu.Cevap && onceki !== eskisi && onceki?.cevap == r.metin) return r
         if (r !is ElSonucu.Cevap) { onceki = null; return r }
         val hSonra = hatirlaticilar.hepsi()
         hatirla(Is(simdi(), sorulan?.ilk ?: ham, if (sorulan != null) "${sorulan.soz} $ham" else ham, r.metin, once, depolar.map { it.oku() }, hSonra - hOnce.toSet(), hOnce - hSonra.toSet()))
@@ -700,7 +713,9 @@ class Eller(
         val yanlisDuyulan = Regex("\\bkur(ar ?misin|sana|un)?$").containsMatchIn(t) && !Regex("\\b(zamanlayici|sayac|kronometre)").containsMatchIn(t) &&
             Regex("\\b(sabah\\w*|aksam\\w*|yarin|saat|gece|\\d{1,2}[.:]\\d{2}|\\d{1,2} bucu\\w*)\\b").containsMatchIn(t) && Zaman.saatBul(t) != null
         if (!acik && !yanlisDuyulan) return null
-        return alarmSaati(t) ?: sor("Saat kaça kurayım?", serbest = true) { _, c -> alarmSaati(c) }
+        return alarmSaati(t) ?: sor("Saat kaça kurayım?", serbest = true) { _, c ->
+            alarmSaati(c) ?: if (Regex("(?:yarin|sabah|aksam|bugun|gece|ogle\\w*|erken|erkenden)(?: (?:sabah|aksam|erken|erkenden|icin))*").matches(c)) sor("Kaçta?") { _, k -> alarmSaati("$c $k") } else null
+        }
     }
 
     private fun alarmSaati(t: String): ElSonucu? {
@@ -1119,7 +1134,7 @@ class Eller(
             when {
                 duz(c) in s.kabul || s.kabul.any { it.endsWith("mak") || it.endsWith("mek") } && s.kabul.any { duz(c) == it.dropLast(3) } -> sinav(if ((dogru + 1) % 5 == 0) "Doğru, ${dogru + 1} oldu! " else "Doğru! ", dogru + 1, uret)
                 Regex("(?:yeter|bitir|bitsin|dur|tamam)(?: artik| bu kadar)?").matches(c) -> cevap("$dogru doğru yaptın, eline sağlık!" + (yanlislar?.oku()?.size?.takeIf { it > 0 }?.let { " Bilemediğin $it soru duruyor; \"yanlışlarımı sor\" dersen onları çalışırız." } ?: ""))
-                Regex("(?:\\w+ )?(?:bilm(?!ece)\\w+|pas|gec|unuttum)").matches(c) -> { yanlisYaz(s); sinav("${s.dogru} ", dogru, uret) }
+                Regex("(?:\\w+ )?(?:bilm(?!ece)\\w+|pas|gec|unuttum|devam|siradaki|sonraki)").matches(c) -> { yanlisYaz(s); sinav("${s.dogru} ", dogru, uret) }
                 c.split(' ').size <= 3 && !IS_FIILI.containsMatchIn(c) && !KOMUT.containsMatchIn(c) -> { yanlisYaz(s); sinav("Olmadı, ${s.dogru} ", dogru, uret) }
                 else -> null
             }
@@ -1144,7 +1159,7 @@ class Eller(
             when {
                 c.removePrefix("cevap ").trim() in kabul.split('/') -> { yer.yaz(yer.oku() - satir); yanlisSor("Doğru! ", dogru + 1) }
                 Regex("(?:yeter|bitir|bitsin|dur|tamam)(?: artik| bu kadar)?").matches(c) -> cevap("Tamam. $dogru yanlışını düzelttin, ${yer.oku().size} soru kaldı.")
-                Regex("(?:\\w+ )?(?:bilm(?!ece)\\w+|pas|gec|unuttum)").matches(c) || c.split(' ').size <= 3 && !IS_FIILI.containsMatchIn(c) && !KOMUT.containsMatchIn(c) -> { kaydir(); yanlisSor("$cevabi ", dogru) }
+                Regex("(?:\\w+ )?(?:bilm(?!ece)\\w+|pas|gec|unuttum|devam|siradaki|sonraki)").matches(c) || c.split(' ').size <= 3 && !IS_FIILI.containsMatchIn(c) && !KOMUT.containsMatchIn(c) -> { kaydir(); yanlisSor("$cevabi ", dogru) }
                 else -> null
             }
         }
@@ -1191,7 +1206,7 @@ class Eller(
             when {
                 c == sade(arka) || sade(arka) in c || dogru.size >= 3 && dogru.count { it in benim } >= dogru.size * .6 -> kartSor("Doğru! ", deste.drop(1), if (k in tekrar) ilkte else ilkte + 1, hepsi, tekrar)
                 Regex("(?:yeter|bitir|bitsin|dur|tamam)(?: artik| bu kadar)?").matches(c) -> cevap("Tamam. $hepsi karttan $ilkte tanesini ilk seferde bildin.")
-                KOMUT.containsMatchIn(c) && !Regex("(?:\\w+ )?(?:bilm(?!ece)\\w+|pas|gec|unuttum)").matches(c) -> null
+                KOMUT.containsMatchIn(c) && !Regex("(?:\\w+ )?(?:bilm(?!ece)\\w+|pas|gec|unuttum|devam|siradaki|sonraki)").matches(c) -> null
                 else -> kartSor("Cevabı: $arka. ", deste.drop(1) + k, ilkte, hepsi, tekrar + k)
             }
         }
@@ -1332,6 +1347,7 @@ class Eller(
             return cevap(if (eldeki.isEmpty()) "Alışveriş listen boş." else "Alışveriş listende: ${eldeki.joinToString()}.")
         }
         if (Regex("(?:alisveris )?liste(?:mde|de|sinde) kac (?:sey|tane|urun)(?: (?:var|kaldi))?").matches(t)) return cevap(if (eldeki.isEmpty()) "Alışveriş listen boş." else "${eldeki.size} şey var: ${eldeki.joinToString()}.")
+        if (Regex("(?:(?:alisveris )?liste(?:ye|me|sine)|alisveris listeme) (?:bir sey |sunu |bunlari )?(?:ekle|yaz|koy)\\w*(?: misin)?").matches(t)) return sor("Ne ekleyeyim?", serbest = true) { c, _ -> isle("listeye ${c.trim().trimEnd('.', '!')} ekle", false, {}, null) }
         // "Süt ekmek yumurta al listeye", "listeye yaz süt ekmek".
         Regex("(?:(?:(?:alisveris )?listesine|listeye) (?:yaz|ekle|al) (.+)|(.+) (?:al|yaz|ekle|koy) listeye)").matchEntire(t)?.takeIf { it.groupValues.drop(1).joinToString("").split(' ').size <= 6 }?.let {
             val ne = Regex("(?i)\\b(?:alışveriş\\s+)?liste(?:ye|sine)\\s+(?:yaz|ekle|al)\\s+|\\s+(?:al|yaz|ekle|koy)\\s+listeye").replace(soz.trim().trimEnd('.', '!'), "").trim()
@@ -1654,6 +1670,7 @@ class Eller(
             if (!Regex("\\b(mesaj|sms|whatsapp|mektup|siir|ne|bir sey|hediye|not)\\b").containsMatchIn(sade(m.groupValues[2]))) return mesaj("${m.groupValues[1]}e mesaj yaz ${m.groupValues[2]}")
         }
         Regex("^(?:tini[, ]+)?(whatsapp|sms)['’]?\\s?(?:t[ae]n|d[ae]n)\\s+(\\p{L}+['’]?[ea])\\s+(.+?)\\s+diye\\s+(?:mesaj\\s+)?(?:at|gönder|yaz|yolla)[.!]*$", RegexOption.IGNORE_CASE).find(soz.trim())?.let { m -> return mesaj("${m.groupValues[2]} ${m.groupValues[1]} mesaj yaz ${m.groupValues[3]}") }
+        Regex("^(annem|babam|ablam|abim|kardeşim|dedem|babaannem|anneannem|teyzem|halam|amcam|day[ıi]m|eşim)[ea]\\s+(?:bir şey\\s+)?yaz(?:ar mısın)?[.!]*$", RegexOption.IGNORE_CASE).find(soz.trim())?.let { m -> return mesaj("${m.groupValues[1]}e mesaj yaz") }
         // "WhatsApp'tan Ali'ye yaz: neredesin" sözün düzü "Ali'ye WhatsApp mesaj yaz: neredesin".
         Regex("^(?:tini[, ]+)?(whatsapp|sms)['’]?\\s?(?:t[ae]n|d[ae]n|\\s+ile|l[ea])\\s+(.+?['’]?[yn]?[ea])\\s+(?:bir\\s+)?(?:mesaj\\s+)?((?:at|gönder|yaz|yolla)(?!\\p{L}).*)$", RegexOption.IGNORE_CASE).find(soz.trim())?.let { m -> return mesaj("${m.groupValues[2]} ${m.groupValues[1]} mesaj ${m.groupValues[3]}") }
         // "WhatsApp'tan anneme naber yaz".
