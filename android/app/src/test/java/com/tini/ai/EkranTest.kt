@@ -73,7 +73,7 @@ class EkranTest : EkranDenemesi() {
         app.gunluk.yap("20 soru çözdüm", "20 soru cozdum"); cal(); assertEquals("Tamamlanan günde susar.", 0, y.allNotifications.size)
     }
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun acilista_bugun_gorunur() = ekran("11-bugun") { dolu() }
-    @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-night-420dpi", fontScale = 1.5f) fun bugun_gece_buyuk_yazi() = ekran("12-bugun-gece") { dolu() }
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1400dp-night-420dpi", fontScale = 1.5f) fun bugun_gece_buyuk_yazi() = ekran("12-bugun-gece") { dolu() }
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun sohbet() = ekran("3-sohbet") { sohbetli() }
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-night-420dpi") fun sohbet_gece() = ekran("4-sohbet-gece") { sohbetli() }
     @Test @Config(sdk = [35], qualifiers = "w411dp-h2900dp-420dpi") fun ayarlar() {

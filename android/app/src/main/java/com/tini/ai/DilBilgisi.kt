@@ -15,10 +15,10 @@ internal object DilBilgisi {
         "büyük=küçük|uzun=kısa|siyah=beyaz|iyi=kötü|güzel=çirkin|sıcak=soğuk|zengin=fakir|zor=kolay|hızlı=yavaş|genç=yaşlı|yeni=eski|ağır=hafif|açık=kapalı|dolu=boş|kalın=ince|geniş=dar|yüksek=alçak|derin=sığ|kuru=ıslak/yaş|temiz=kirli|" +
             "tatlı=acı|cesur=korkak|çalışkan=tembel|cömert=cimri|mutlu=mutsuz/üzgün|güçlü=zayıf/güçsüz|pahalı=ucuz|var=yok|gece=gündüz|ileri=geri|aşağı=yukarı|iç=dış|sağ=sol|alt=üst|önce=sonra|erken=geç|uzak=yakın|az=çok|artı=eksi|gelmek=gitmek|" +
             "gülmek=ağlamak|almak=vermek|başlamak=bitmek|sevmek=nefret etmek|savaş=barış|dost=düşman|doğru=yanlış|başarı=başarısızlık|gerçek=yalan/hayal|karanlık=aydınlık|sert=yumuşak|düz=eğri|tok=aç|canlı=cansız|yaz=kış|usta=çırak/acemi|" +
-            "soyut=somut|olumlu=olumsuz|genel=özel|gelir=gider|iniş=çıkış|giriş=çıkış|inmek=çıkmak|kazanmak=kaybetmek|ödül=ceza|özgürlük=esaret|bekar=evli|kuzey=güney|doğu=batı|taze=bayat|ilk=son|seyrek=sık|yerli=yabancı|nazik=kaba|serin=ılık|üretim=tüketim|artmak=azalmak",
+            "soyut=somut|olumlu=olumsuz|genel=özel|gelir=gider|iniş=çıkış|giriş=çıkış|inmek=çıkmak|kazanmak=kaybetmek|ödül=ceza|özgürlük=esaret|bekar=evli|kuzey=güney|doğu=batı|taze=bayat|sabırlı=sabırsız|kolaylık=zorluk|sessiz=gürültülü|kalabalık=tenha/ıssız|bol=kıt|parlak=mat|yavaşlamak=hızlanmak|bulmak=kaybetmek|hatırlamak=unutmak|çoğalmak=azalmak|dürüst=yalancı/sahtekâr|saygılı=saygısız|neşeli=üzgün/keyifsiz|alçakgönüllü=kibirli|bilgili=bilgisiz/cahil|iyimser=kötümser|zarar=kâr|nicel=nitel|öznel=nesnel|tutumlu=savurgan|esnek=katı|sade=süslü|büyümek=küçülmek|yaklaşmak=uzaklaşmak|ilk=son|seyrek=sık|yerli=yabancı|nazik=kaba|serin=ılık|üretim=tüketim|artmak=azalmak",
     )
     private val ES = ciftler(
-        "siyah=kara|beyaz=ak|kırmızı=al|yaşlı=ihtiyar|öğrenci=talebe|öğretmen=muallim|okul=mektep|doktor=hekim|sözcük=kelime|cümle=tümce|yıl=sene|yanıt=cevap|soru=sual|anı=hatıra|ad=isim|armağan=hediye|uygarlık=medeniyet|özgürlük=hürriyet|" +
+        "cesur=yürekli|korkak=ödlek|mutlu=mesut|güzel=hoş|küçük=ufak|büyük=iri|temiz=pak|sözlük=lügat|deney=tecrübe|yetenek=kabiliyet|kuşku=şüphe|öneri=teklif|sağlık=sıhhat|tören=merasim|belge=vesika|yoksulluk=fakirlik|gezi=seyahat|kent=şehir|baş=kafa|çabalamak=uğraşmak|özgün=orijinal|saygın=itibarlı|sık sık=çoğu kez|anımsamak=hatırlamak|tutumlu=idareli|konut=mesken|giysi=elbise|alan=saha|umut=ümit|dost=arkadaş|düşünce=fikir|gereksinim=ihtiyaç|sevinç=neşe|öfke=kızgınlık|besin=gıda|kıyı=sahil|vücut=beden|siyah=kara|beyaz=ak|kırmızı=al|yaşlı=ihtiyar|öğrenci=talebe|öğretmen=muallim|okul=mektep|doktor=hekim|sözcük=kelime|cümle=tümce|yıl=sene|yanıt=cevap|soru=sual|anı=hatıra|ad=isim|armağan=hediye|uygarlık=medeniyet|özgürlük=hürriyet|" +
             "ulus=millet|yurt=vatan|barış=sulh|savaş=harp|yürek=kalp|akıl=us|zaman=vakit|misafir=konuk|fakir=yoksul|zengin=varlıklı|güz=sonbahar|öykü=hikâye|şiir=manzume|önder=lider|sınav=imtihan|ders=derslik|görev=vazife|neden=sebep|sonuç=netice|" +
             "örnek=misal|yöntem=metot|olanak=imkân|koşul=şart|deneyim=tecrübe|bilgin=âlim|düş=rüya|gökyüzü=sema|deprem=zelzele|tutsak=esir|onarım=tamir|ülke=memleket|bağımsızlık=istiklal|yargıç=hâkim|sınır=hudut|eser=yapıt|kural=kaide|anlam=mana|" +
             "eski=köhne|kolay=basit|zor=güç|hızlı=süratli|cimri=pinti|çabuk=tez|ileti=mesaj|güçlü=kuvvetli|mutluluk=saadet|çağdaş=modern|doğa=tabiat|varsıl=zengin|toplum=cemiyet|yaşam=hayat|ırmak=nehir|yazar=muharrir|kanıt=delil|ödün=taviz|abide=anıt",
@@ -102,6 +102,8 @@ internal object DilBilgisi {
     }
 
     private fun anlam(t: String): String? {
+        // "Eş anlamlısı ne cesur", "zıt anlamlı uzun": sözcük sonda.
+        Regex("(zit|es) ?anlam(?:lisi|i|li|lilari)?(?: (?:ne|nedir))? (\\w+(?: \\w+)?)").matchEntire(t)?.takeIf { it.groupValues[2].split(' ').none { x -> x in setOf("ne", "nedir", "kelime", "kelimeler", "sozcuk", "sozcukler", "sorusu", "oyunu", "sor", "testi") } }?.let { return anlam("${it.groupValues[2]} ${it.groupValues[1]} anlamlisi") }
         val m = Regex("(.+?) (zit|es|karsit)(?: ?anlam(?:lisi|i|lisini|lisi olan kelime)?|ti|iti|tti)?$NE").matchEntire(t)
             ?: Regex("(.+?) (zit)(?:ti|tidir)$NE").matchEntire(t) ?: Regex("(.+?) (karsit)i$NE").matchEntire(t) ?: return null
         val adlar = iyeliksiz(m.groupValues[1].replace(Regex(" $KELIME(?:nin|nun|n|)?$"), ""))

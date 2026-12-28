@@ -159,7 +159,7 @@ class TiniApp : Application() {
         yanlislar = NotDosyasi(File(filesDir, "yanlislar.json"))
         resimler = Resimler(this)
         okul = Okul(dersler, takvim, hatirlaticilar)
-        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz }, sonCizim = { sohbet.sonCizim }, liste = liste, okul = okul, karne = karne, gunluk = gunluk, kartlar = kartlar, yanlislar = yanlislar)
+        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz }, sonCizim = { sohbet.sonCizim }, liste = liste, okul = okul, karne = karne, gunluk = gunluk, kartlar = kartlar, yanlislar = yanlislar, sohbetYazisi = { sohbet.yazi() })
         val adres = { goz: Boolean, aktif: () -> Boolean ->
             val z = modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç.")
             motor.ensureRunning(z, if (goz) modeller.gozYolu() else null, isActive = aktif)

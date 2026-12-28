@@ -222,6 +222,31 @@ internal object DersNotu {
         nasil youtuber olurum,youtuber olmak istiyorum,youtube kanali nasil acilir=Sevdiğin ve sürdürebileceğin tek bir konu seç, telefonla üç kısa deneme videosu çek. Ses görüntüden önemli: sessiz odada, mikrofona yakın konuş. Haftada bir düzenli yükle, ilk on videoyu öğrenmek için say. Yüzünü, okulunu ve adresini paylaşmadan önce ailenle konuş; hesap için yaş sınırı 13.
         nasil zengin olurum,zengin olmak istiyorum=Kısa yol vaat eden (bahis, "garantili" yatırım, para katlama) hemen hep dolandırıcılıktır. İşe yarayan sıkıcı yol: iyi para eden bir beceri öğren, gelirinden azını harca, kalanı uzun süre biriktir. Şimdiden başlamak için harçlığının onda birini ayır.
         hangi dili ogrenmeliyim,hangi dili ogreneyim=Önce İngilizceyi rahat konuşur hâle getir; en çok kapıyı o açar. İkincisi için nedenine bak: Almanya'da okumak ya da çalışmak için Almanca, turizm için Rusça ya da Arapça, geniş bir dünya için İspanyolca. Sevdiğin müziğin ve dizinin dili de iyi bir nedendir.
+        passive voice,ingilizce edilgen,edilgen cati ingilizce=Passive voice işi yapan değil iş önemliyken kullanılır: be, artı fiilin üçüncü hâli. "They built the bridge" yerine "The bridge was built." Yapanı by ile söyleriz: "by the workers".
+        fiil cekimi,fiil cekimleri=Fiil çekimi, fiilin kip ve kişi eki almasıdır: gel-di-m, oku-yor-uz. Haber kipleri geçmiş, şimdiki, gelecek ve geniş zamandır; dilek kipleri gereklilik, istek, şart ve emirdir.
+        pisagor,pisagor kurali=Dik üçgende dik kenarların kareleri toplamı hipotenüsün karesine eşittir: a² + b² = c². Kenarları 3 ve 4 olanın hipotenüsü 5'tir. Çok çıkan üçlüler: 3-4-5, 5-12-13, 8-15-17, 7-24-25.
+        mol,mol kavrami,mol sayisi,avogadro sayisi=Bir mol, 6,02 × 10²³ tanecik demektir; buna Avogadro sayısı denir. Mol sayısı = kütle ÷ mol kütlesi: 36 gram su, mol kütlesi 18 olduğundan 2 moldür. Gazlarda normal koşullarda 1 mol 22,4 litredir.
+        iyonik bag=İyonik bağ, metalin elektron verip ametalin almasıyla oluşan zıt yüklü iyonların birbirini çekmesidir: NaCl, yani yemek tuzu.
+        kovalent bag=Kovalent bağ, iki ametalin elektronlarını ortaklaşa kullanmasıdır. Aynı atomlar arasında apolardır (H₂, O₂), farklı atomlar arasında polardır (HCl, H₂O'daki bağlar).
+        metalik bag=Metalik bağ, metal atomlarının serbest dolaşan değerlik elektronlarıyla bir arada durmasıdır. Metallerin elektriği iletmesi bundandır.
+        iklim tipleri,dunyadaki iklimler,iklim cesitleri=Sıcak kuşakta ekvatoral, savan, muson ve çöl; orta kuşakta Akdeniz, ılıman okyanus, karasal ve step; soğuk kuşakta tundra ve kutup iklimi görülür.
+        ilk cag=İlk Çağ, yazının bulunuşuyla (MÖ 3200 dolayları) başlar, Kavimler Göçü (375) ile biter; bazı kitaplar bitiş için 476'yı alır.
+        orta cag=Orta Çağ, Kavimler Göçü (375) ya da Batı Roma'nın yıkılışıyla (476) başlar, İstanbul'un fethiyle (1453) biter.
+        yeni cag=Yeni Çağ, İstanbul'un fethiyle (1453) başlar, Fransız İhtilali'yle (1789) biter.
+        yakin cag=Yakın Çağ, Fransız İhtilali'yle (1789) başlar, bugün de sürer.
+        ilk turk devleti,bilinen ilk turk devleti=Tarihte bilinen ilk Türk devleti Asya Hun Devleti'dir; bilinen ilk hükümdarı Teoman, en parlak dönemi Mete Han zamanıdır. Türk adıyla kurulan ilk devlet Göktürklerdir.
+        turkiyenin en kalabalik sehri,en kalabalik sehir=Türkiye'nin en kalabalık şehri İstanbul'dur, yaklaşık 15,7 milyon kişi yaşar. Ardından Ankara ve İzmir gelir.
+        ataturkun okudugu okullar,ataturk hangi okullarda okudu,ataturk hangi okula gitti,ataturkun okullari=Atatürk sırasıyla Mahalle Mektebi, Şemsi Efendi Okulu, Selanik Mülkiye ve Askerî Rüştiyesi, Manastır Askerî İdadisi, İstanbul'da Harp Okulu ve Harp Akademisi'nde okudu.
+        si birimleri,temel birimler,temel buyuklukler=Yedi temel büyüklük: uzunluk (metre), kütle (kilogram), zaman (saniye), akım (amper), sıcaklık (kelvin), madde miktarı (mol), ışık şiddeti (kandela).
+        elektrik akimi birimi,akim birimi,akimin birimi=Akımın birimi amperdir, A ile gösterilir, ampermetreyle ölçülür.
+        gerilim birimi,gerilimin birimi,voltaj birimi=Gerilimin birimi volttur, V ile gösterilir, voltmetreyle ölçülür.
+        direnc birimi,direncin birimi=Direncin birimi ohmdur, Ω ile gösterilir.
+        kuvvet birimi,kuvvetin birimi=Kuvvetin birimi newtondur, N ile gösterilir, dinamometreyle ölçülür.
+        enerji birimi,enerjinin birimi,is birimi=İşin ve enerjinin birimi jouldür, J ile gösterilir.
+        guc birimi,gucun birimi=Gücün birimi watttır, W ile gösterilir: bir saniyede yapılan iş.
+        basinc birimi,basincin birimi=Basıncın birimi pascaldır, Pa ile gösterilir: metrekareye düşen kuvvet.
+        isi sicaklik farki,isi ve sicaklik farki=Isı bir enerjidir, kalorimetreyle ölçülür, birimi kalori ya da jouldür. Sıcaklık taneciklerin ortalama hareketini gösterir, termometreyle ölçülür, birimi derecedir.
+        kutle agirlik farki,kutle ve agirlik farki=Kütle madde miktarıdır, eşit kollu teraziyle ölçülür, her yerde aynıdır. Ağırlık yer çekimi kuvvetidir, dinamometreyle ölçülür, Ay'da altıda bire iner.
     """.trimIndent().lines().flatMap { l -> val (k, v) = l.split('=', limit = 2); k.split(',').map { it.trim() to v.trim() } }.toMap()
 
     private val SORAR = Regex("\\b(?:ne|nedir|neden|niye|nicin|nasil|nerede|kim|kimdir|hangi\\w*|kac\\w*|anlat\\w*|acikla\\w*|ozetle\\w*|ozet\\w*|onemi|onemli|ozelli\\w*|fark\\w*|sonuc\\w*|sebep\\w*|sebeb\\w*|orne[kg]\\w*|bilgi|gorev\\w*|ogret\\w*|soyle\\w*|mi|midir|mu|mudur|yaz\\w*|kullanil\\w*)\\b")

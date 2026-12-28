@@ -130,6 +130,8 @@ class Eller(
     private val kartlar: Notlar? = null,
     /** Bilgi yarışmasında bilinemeyen sorular: "soru | kabul/edilenler | doğrusu". Bilinince silinir. */
     private val yanlislar: Notlar? = null,
+    /** Açık sohbetin düz yazısı; paylaşmak için. */
+    private val sohbetYazisi: () -> String? = { null },
     private val simdi: () -> LocalDateTime = LocalDateTime::now,
 ) {
     /** Tini bir şey sordu; sıradaki söz onun cevabı olabilir. */
@@ -692,10 +694,26 @@ class Eller(
         DersNotu.ilgili(t, Ansiklopedi.TERIM)
     }
 
-    private fun dersSorusu(soz: String, t: String): ElSonucu? = (Matematik.net(t) ?: Matematik.coz(soz, t) ?: Matematik.sayiYazisi(soz, t) ?: DilBilgisi.bil(soz, t) ?: Bilgiler.bil(t) ?: Ansiklopedi.bil(t) ?: Bilgiler.aylar(t, simdi().toLocalDate()) ?: Bilgiler.takvim(t, simdi().toLocalDate()) ?: Sozler.yaziOyunu(soz.trim()))?.let(::cevap)
+    private fun dersSorusu(soz: String, t: String): ElSonucu? = (Matematik.net(t) ?: Matematik.asallar(t) ?: Matematik.coz(soz, t) ?: Matematik.sayiYazisi(soz, t) ?: DilBilgisi.bil(soz, t) ?: Bilgiler.bil(t) ?: Ansiklopedi.bil(t) ?: Bilgiler.aylar(t, simdi().toLocalDate()) ?: Bilgiler.takvim(t, simdi().toLocalDate()) ?: Sozler.yaziOyunu(soz.trim()))?.let(::cevap)
 
     /** "Listeyi paylaş", "notlarımı gönder". */
     private fun paylas(t: String): ElSonucu? {
+        if (Regex("(?:(?:bu|butun|tum) )?(?:sohbet(?:i|imizi)?|konusma(?:yi|mizi)?|yazisma(?:yi|mizi)?|konustuklarimizi) (?:paylas|gonder|yolla|disa aktar)\\w*(?: misin)?").matches(t)) {
+            return acildi(telefon.paylas(sohbetYazisi() ?: return cevap("Daha paylaşacak bir şey konuşmadık.")), "Sohbeti yazı olarak hazırladım. Kime göndereceğini sen seç.")
+        }
+        Regex("(?:benim )?(?:(ders program)\\w*|(sinav|odev)(?:lar|ler)\\w*) (?:paylas|gonder|yolla)\\w*(?: misin)?").matchEntire(t)?.let { m ->
+            val o = okul ?: return null
+            val gunluk = m.groupValues[1].isNotEmpty()
+            val metin = if (gunluk) o.program().entries.joinToString("\n") { (g, l) -> "${g.getDisplayName(java.time.format.TextStyle.FULL, TR)}: ${l.joinToString()}" }
+                else o.isler().filter { !it.yillik && m.groupValues[2] in sade(it.ad) }.sortedBy { it.gun }.joinToString("\n") { "${gunYaz(it.gun)}: ${it.ad}" }
+            if (metin.isEmpty()) return cevap(if (gunluk) "Ders programını daha söylemedin." else "Yazılı bir ${if (m.groupValues[2] == "sinav") "sınavın" else "ödevin"} yok.")
+            return acildi(telefon.paylas(metin), "Hazırladım. Kime göndereceğini sen seç.")
+        }
+        // "Notlarımda süt ara", "notlarımda anahtar var mı".
+        Regex("not(?:lar(?:im)?(?:da|in icinde)|larim(?:da|in icinde)) (.{2,40}?) (?:ara|bul|var mi|geciyor mu)\\w*(?: misin)?").matchEntire(t)?.let { m ->
+            val l = notlar.oku().filter { n -> m.groupValues[1].split(' ').all { it in sade(n) } }
+            return cevap(if (l.isEmpty()) "Notlarında böyle bir şey yok." else l.takeLast(10).joinToString("\n") { "- $it" })
+        }
         val m = Regex("(?:(?:benim |butun |alisveris )?(liste)\\w*|(?:benim |butun )?(not)(?:lar\\w*|u|umu)|(?:(?:bu|son) )?(cevab|soyledig)\\w*) (?:paylas|gonder|yolla)\\w*(?: misin)?").matchEntire(t) ?: return null
         val metin = when {
             m.groupValues[1].isNotEmpty() -> liste.oku().ifEmpty { return cevap("Alışveriş listen boş.") }.joinToString("\n") { "- $it" }

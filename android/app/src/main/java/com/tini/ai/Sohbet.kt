@@ -160,6 +160,10 @@ class Sohbet(
     /** Tini'nin sohbetteki son sözü. */
     val sonSoz: String? get() = _mesajlar.value.lastOrNull { !it.ben && !it.hata }?.metin
 
+    /** Sohbet düz yazı olarak; "sohbeti paylaş" sözü ve hatalar girmez. Çok uzunsa sonu kalır: Android büyük yazıyı başka uygulamaya geçirmiyor. */
+    fun yazi(): String? = _mesajlar.value.filterNot { it.hata }.dropLastWhile { it.ben }
+        .joinToString("\n\n") { (if (it.ben) "Ben: " else "Tini: ") + if (it.ben) it.metin else kopyalik(it.metin) }.takeLast(100_000).ifBlank { null }
+
     /** Tini kendiliğinden bir şey söyler (hatırlatıcı). Konuşma sürüyorsa bölmez, yalnızca sohbete yazar. */
     fun seslen(metin: String, sesli: Boolean) {
         ekle(Mesaj(false, metin))

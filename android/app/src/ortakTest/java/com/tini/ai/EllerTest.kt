@@ -746,6 +746,25 @@ class EllerTest {
         der("süt ekmek yumurta al listeye", "süt, ekmek, yumurta"); assertEquals(listOf("süt", "ekmek", "yumurta"), liste.l)
     }
 
+    @Test fun sohbet_program_ve_not_arama() {
+        val d = BellekNot(); val tk = BellekNot(); val nt = BellekNot(); val tel = SahteTelefon(); val yok = "http://127.0.0.1:1"
+        val hat = BellekHatirlatici(); var yazi: String? = null
+        val e = Eller(tel, Internet(yok, yok, yok, yok, yok), nt, BellekNot(), hat, { Ayar() }, {}, okul = Okul(d, tk, hat) { LocalDateTime.of(2026, 12, 24, 15, 5) }, sohbetYazisi = { yazi })
+        fun der(soz: String, gecen: String) = (e.yap(soz) as? ElSonucu.Cevap)?.metin.let { assertTrue("$soz: $it", it != null && gecen in it) }
+        der("sohbeti paylaş", "Daha"); yazi = "Ben: selam"; der("sohbeti paylaş", "yazı olarak"); assertEquals("paylas:Ben: selam", tel.olan.last())
+        der("ders programımı paylaş", "daha söylemedin"); d.l = listOf("1 matematik", "1 fizik", "3 tarih"); der("ders programımı gönder", "Hazırladım"); assertEquals("paylas:Pazartesi: matematik, fizik\nÇarşamba: tarih", tel.olan.last())
+        der("sınavlarımı paylaş", "yok"); tk.l = listOf("2027-01-05 matematik sınavı", "2027-01-06 fizik ödevi"); der("sınavlarımı paylaş", "Hazırladım"); assertTrue(tel.olan.last(), "5 Ocak 2027" in tel.olan.last() && "fizik" !in tel.olan.last())
+        nt.l = listOf("süt al", "kapı şifresi 1234"); der("notlarımda kapı ara", "1234"); der("notlarımda peynir var mı", "yok")
+    }
+
+    @Test fun asallar_anlamlar_ve_yeni_notlar() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("100'e kadar asal sayılar", "25 tane", "97."); der("ilk 10 asal sayı", "23, 29."); der("20'den küçük kaç asal sayı var", "8 tane"); der("iki basamaklı en küçük asal sayı kaç", "11"); der("en büyük iki basamaklı asal sayı", "97")
+        der("cesur kelimesinin eş anlamlısı", "yürekli"); der("zıt anlamlısı ne cesur", "korkak"); der("eş anlamlı öğretmen", "muallim"); der("sabırlı kelimesinin zıt anlamlısı", "sabırsız")
+        der("passive voice", "The bridge was built"); der("pisagor kuralı", "3-4-5"); der("karenin çevresi", "4 × kenar"); der("iyonik bağ", "NaCl"); der("orta çağ", "1453"); der("ilk türk devleti", "Asya Hun"); der("kuvvetin birimi nedir", "newton"); der("kütle ağırlık farkı", "dinamometre"); der("mol nedir", "6,02")
+        assertNull(eller.yap("asal sayıları sevmiyorum"))
+    }
+
     @Test fun gunluk_dolunca_onemli_kayitlar_kalir() {
         val kalan = listOf("2026-01-01 hedef 100 soru", "2026-01-01 borc 50 Ali", "2026-01-01 para 500", "2026-01-01 yok 1 özürsüz", "2026-01-01 kitap 1 Nutuk", "2026-01-01 gunce 1 bugün maç yaptık", "2026-01-01 gunce 1 bugün maç yaptık")
         val gun = LocalDate.of(2026, 1, 2)
