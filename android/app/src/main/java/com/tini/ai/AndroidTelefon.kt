@@ -49,6 +49,9 @@ class AndroidTelefon(private val c: Context) : Telefon {
             },
     )
 
+    override fun siradakiAlarm(): java.time.LocalDateTime? = c.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.triggerTime
+        ?.let { java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it), java.time.ZoneId.systemDefault()) }
+
     override fun alarmlar(): Boolean = baslat(Intent(AlarmClock.ACTION_SHOW_ALARMS))
 
     override fun mesajYaz(numara: String, metin: String, whatsapp: Boolean): Boolean {

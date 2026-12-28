@@ -4,7 +4,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Söylenen harcamalar, okunan sayfalar ve içilen su. Dosyada satır satır: "2026-12-24 para -50 market". */
+/** Söylenen harcamalar, okunan sayfalar, içilen su ve borçlar. Dosyada satır satır: "2026-12-24 para -50 market". */
 class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime = LocalDateTime::now) {
     data class Kayit(val gun: LocalDate, val tur: String, val miktar: BigDecimal, val ne: String)
 
@@ -21,6 +21,7 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
     fun ozetler(): List<Triple<String, String, String>> = hepsi().groupBy { it.tur }.map { (t, l) ->
         when (t) {
             "para" -> Triple(t, "Cüzdan", "${l.size} kayıt, kalan ${para(l.toplam())}")
+            "borc" -> Triple(t, "Borçlar", borcYaz().ifEmpty { "kapandı" })
             "sayfa" -> Triple(t, "Okuma", "${yaz(l.toplam())} sayfa")
             else -> Triple(t, "Su", "${yaz(l.toplam())} bardak")
         }
@@ -43,13 +44,54 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
         }
     }
 
-    fun yap(soz: String, t: String): String? = if (t.split(' ').size > 9) null else cuzdan(soz, Sayilar.rakamla(t)) ?: okuma(Sayilar.rakamla(t)) ?: su(Sayilar.rakamla(t))
+    fun yap(soz: String, t: String): String? = if (t.split(' ').size > 9) null else borc(soz, Sayilar.rakamla(t)) ?: cuzdan(soz, Sayilar.rakamla(t)) ?: okuma(Sayilar.rakamla(t)) ?: su(Sayilar.rakamla(t))
+
+    /** "Ali'ye", "Ayşe'den", "anneme" → "Ali", "Ayşe", "annem". */
+    private fun kisi(soz: String, sade: String): String {
+        val ham = soz.split(Regex("\\s+")).firstOrNull { sade(it).substringBefore(' ') == sade.substringBefore(' ') }?.trim(',', '.') ?: sade
+        val ad = if (ham.contains('\'') || ham.contains('’')) ham.substringBefore('\'').substringBefore('’')
+        else ham.replace(Regex("[dt][ae]n$"), "").let { x -> if (x != ham) x else x.replace(Regex("(?<=[aeıioöuü])y[ae]$"), "").let { y -> if (y != x) y else x.replace(Regex("(?<=[^aeıioöuü])[ae]$"), "") } }
+        return (if (ad.length < 2) ham else ad).let { if (sade(it) in AILE) it.lowercase(TR) else it.replaceFirstChar { h -> h.titlecase(TR) } }
+    }
+
+    /** Kim kaç lira: artı olan bana borçlu, eksi olana ben borçluyum. */
+    private fun borclar(): Map<String, BigDecimal> = hepsi().filter { it.tur == "borc" }.groupBy { sade(it.ne) }.map { (_, l) -> l.last().ne to l.toplam() }.filter { it.second.signum() != 0 }.toMap()
+    private fun borcYaz(yon: Int = 0): String = borclar().entries.filter { yon == 0 || it.value.signum() == yon }.joinToString("; ") { (k, m) -> if (m.signum() > 0) "$k sana ${para(m)} borçlu" else "$k adlı kişiye ${para(m.negate())} borcun var" }
+
+    /** "Ali'ye 50 lira borç verdim", "Ayşe'den 20 lira borç aldım", "Ali bana 50 lira borçlu", "Ali borcunu ödedi", "kime borcum var". */
+    private fun borc(soz: String, t: String): String? {
+        if (!Regex("\\bborc").containsMatchIn(t)) return null
+        val ad = "(\\w{2,20}(?: (?:ye|ya|e|a|den|dan|ten|tan))?)"
+        val verdim = Regex("(?:bugun |dun )?$ad $PARA borc (?:verdim|vermistim)|(?:bugun |dun )?$ad borc $PARA (?:verdim)|$ad (?:bana|benden) $PARA (?:borclu|borc aldi|borcu var)|$ad(?: (?:nin|nun|in|un))? bana $PARA borcu var").matchEntire(t)
+        val aldim = if (verdim != null) null else Regex("(?:bugun |dun )?$ad $PARA borc (?:aldim|almistim)|$ad $PARA (?:borcum var|borcluyum)").matchEntire(t)
+        (verdim ?: aldim)?.let { m ->
+            val g = m.groupValues.drop(1).filter { it.isNotEmpty() }
+            val miktar = BigDecimal(g[1].replace(',', '.'))
+            val kim = kisi(soz, g[0])
+            if (sade(kim) in setOf("ben", "sen", "ona", "o", "bana", "birine", "bir", "biri", "birinden")) return "Kime olduğunu söyle: \"Ali'ye 50 lira borç verdim\" gibi."
+            if (miktar.signum() == 0) return null
+            ekle("borc", if (verdim != null) miktar else -miktar, kim)
+            return "Yazdım. " + (borclar().entries.firstOrNull { sade(it.key) == sade(kim) }?.let { (k, x) -> if (x.signum() > 0) "$k sana ${para(x)} borçlu." else "$k adlı kişiye ${para(x.negate())} borcun var." } ?: "$kim ile ödeştiniz.")
+        }
+        Regex("(?:(\\w{2,20})(?: (?:ye|ya|e|a))?) (?:olan )?borcu(?:mu|nu) (?:tamamen )?(?:odedim|odedi|verdi|kapattim|kapatti|getirdi|sil\\w*)").matchEntire(t)?.let { m ->
+            val kim = kisi(soz, m.groupValues[1])
+            val (k, x) = borclar().entries.firstOrNull { sade(it.key) == sade(kim) || sade(it.key) == m.groupValues[1] } ?: return "Öyle bir borç yazmamışım."
+            ekle("borc", x.negate(), k)
+            return "Tamam, $k ile ödeştiniz."
+        }
+        if (Regex("(?:kimlere|kime|kimin|kim bana|kim|kimler|kimler bana) (?:bana )?(?:ne kadar )?(?:borcum|borcu|borclu\\w*|borc)(?: (?:var|verdim|aldim))?|(?:benim )?(?:borclarim|borc listesi|borclar|alacaklarim)(?: (?:ne|neler|ne kadar|goster|soyle))?|(?:ne kadar |kac lira )?borcum (?:var|ne kadar|kac lira)(?: mi)?").matches(t)) {
+            return borcYaz(if (Regex("\\b(?:borcum|borclarim)\\b").containsMatchIn(t)) -1 else if (Regex("\\bbana\\b|alacak").containsMatchIn(t)) 1 else 0).ifEmpty { "Yazdığım bir borç yok. \"Ali'ye 50 lira borç verdim\" dersen aklımda tutarım." }.trimEnd('.') + "."
+        }
+        if (Regex("(?:butun |tum )?borclar(?:imi|i) (?:sil|temizle|sifirla)\\w*").matches(t)) { sil("borc"); return "Borç kayıtlarını sildim." }
+        return null
+    }
 
     private fun cuzdan(soz: String, t: String): String? {
         val gun = simdi().toLocalDate().let { if (Regex("\\bdun\\b").containsMatchIn(t)) it.minusDays(1) else it }
         Regex("(?:(?:bugun|dun|az once|simdi) )*(?:(.{2,30}?) )?$PARA(?: (.{2,30}?))? (?:harcadim|verdim|odedim)").matchEntire(t)?.let { m ->
             val (once, m1, sonra) = m.destructured
             val ad = (once.ifEmpty { sonra }).trim()
+            if (Regex("\\bborc").containsMatchIn(t)) return null
             if (Regex("\\b(?:borc|kim|mi|ne|kac|her|gunde|ayda)\\w*").containsMatchIn(ad)) return null
             // "markete" → "market": özgün yazılışı sözden alınır.
             val ne = ad.split(' ').filter { it !in setOf("bugun", "dun", "icin", "az", "once", "ya", "ye", "a", "e") }.lastOrNull()?.let { a -> soz.split(Regex("[\\s'’]+")).firstOrNull { sade(it) == a } ?: a }?.lowercase(TR)?.let(::yalin).orEmpty()
@@ -123,8 +165,9 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
     private fun yalin(s: String): String = BILINEN.firstOrNull { b -> sade(s) == sade(b) || Regex("${sade(b).let { if (it.last() == 'k') it.dropLast(1) + "[kg]" else it }}[yn]?[ea]").matches(sade(s)) } ?: s
 
     companion object {
+        private val AILE = setOf("annem", "babam", "abim", "ablam", "kardesim", "dedem", "ninem", "anneannem", "babaannem", "halam", "teyzem", "dayim", "amcam", "arkadasim", "kuzenim")
         private const val EN_COK = 1000
-        val SATIR = Regex("(\\d{4}-\\d{2}-\\d{2}) (para|sayfa|su) (-?\\d{1,9}(?:\\.\\d{1,2})?)( .{1,40})?")
+        val SATIR = Regex("(\\d{4}-\\d{2}-\\d{2}) (para|sayfa|su|borc) (-?\\d{1,9}(?:\\.\\d{1,2})?)( .{1,40})?")
         private const val PARA = "(\\d{1,7}(?:[.,]\\d{1,2})?) ?(?:tl|lira\\w*)(?: (?:yi|i|ya|a))?"
         private val BILINEN = "market yemek kantin otobüs dolmuş taksi yol kitap kırtasiye oyun kahve çay sinema kıyafet ayakkabı simit tost döner berber eczane hediye telefon internet fatura benzin okul defter kalem tatlı çikolata dondurma su meyve ekmek".split(' ')
     }
