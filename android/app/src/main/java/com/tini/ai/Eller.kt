@@ -128,6 +128,8 @@ class Eller(
     private val gunluk: Gunluk? = null,
     /** Kullanıcının ezber kartları: "ön yüz = arka yüz". */
     private val kartlar: Notlar? = null,
+    /** Bilgi yarışmasında bilinemeyen sorular: "soru | kabul/edilenler | doğrusu". Bilinince silinir. */
+    private val yanlislar: Notlar? = null,
     private val simdi: () -> LocalDateTime = LocalDateTime::now,
 ) {
     /** Tini bir şey sordu; sıradaki söz onun cevabı olabilir. */
@@ -803,13 +805,17 @@ class Eller(
     }
 
     /** Birkaç söz süren oyunlar. Oyuna uymayan söz oyunu bitirir ve olağan yoldan cevaplanır. */
-    private fun oyun(soz: String): ElSonucu? = oyunSec(soz.replace(DERSTEN, "$1 "))
+    private fun oyun(soz: String): ElSonucu? = oyunSec(soz.replace(DERSTEN, "$1 ").replace(DERS_TESTI, "$1 sorusu sor"))
 
     private fun oyunSec(t: String): ElSonucu? = when {
         Regex("(?:hadi |gel |bir |bi )*(?:x ?o ?x|sos|uc tas|tic tac toe|iks o iks)(?: (?:oyna\\w*|oyunu|ac|yap\\w*))*(?: misin| mi)?").matches(t) -> xox("Sen ❌, ben ⭕. ", Xox.BOS)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:fen|fen bilimleri|biyoloji|fizik)(?: (?:dersi|sorusu|sorulari|soru|sor\\w*|sinavi|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, Ogretmen::fenSorusu)
         Regex("(?:hadi |gel |benimle |bana |biraz |bir |bi )*(?:ingilizce (?:konusma )?(?:pratigi|pratik|konusalim|konusma|sohbet|sohbeti|konus)|(?:hadi )?let s (?:talk|speak|practice)(?: in)?(?: english)?)(?: (?:yap\\w*|e[dt]\\w*|istiyorum))*(?: misin| mi)?").matches(t) ->
             cevap(Zihin.PRATIK + PRATIK_SORU[eglence.sec(PRATIK_SORU.size) - 1] + "\n\nİngilizce yaz, yanlışını düzeltirim. Nasıl denir diye Türkçe de sorabilirsin. Bitirmek için \"yeter\" de.")
+        yanlislar != null && Regex("(?:hadi |bana |beni )*(?:yanlis(?:lar)?im(?:i|dan|lardan|larimi)?|yanlislar(?:im|imi|imdan|i|dan)|bilemedigim soru(?:lar)?(?:i|dan)?|yanlis (?:yaptigim |bildigim )?sorular(?:i|imi|dan)?)(?: (?:tekrar|bir daha|bana))*(?: (?:sor|calis|tekrar|test)\\w*)(?: (?:et\\w*|yap\\w*))?(?: misin)?").matches(t) -> yanlisSor("", 0)
+        yanlislar != null && Regex("(?:quiz|yarisma|test|soru)?(?: ?)yanlislarim(?:i)? (?:sil|temizle)\\w*(?: misin)?").matches(t) -> { yanlislar.yaz(emptyList()); cevap("Bilemediğin soruları sildim.") }
+        Regex("(?:hadi |bana |beni |benimle )*(?:yazili(?:ya)?|sinav(?:a|im icin|ima|larima)?|sinava) (?:hazirla|calistir)\\w*(?: misin)?|(?:hadi )?(?:beni |bana )?(?:sinav yap|test et|soru sorarak calistir)(?: misin)?").matches(t) ->
+            sor("Hangi dersten sorayım: tarih, fen, coğrafya, edebiyat, Türkçe, matematik, İngilizce, kimya?", serbest = true) { _, c -> c.split(' ').firstNotNullOfOrNull { oyun("$it sorusu sor") } }
         t == "yeter" || Regex("(?:ingilizce )?pratigi? (?:bitir|birak)\\w*").matches(t) -> cevap("Tamam, burada bırakalım. İstediğin zaman yine buradayım.")
         Regex("(?:hadi |gel |bir |bi )*(?:kelime (?:turetme|zinciri|oyunu)|son harf(?:ten kelime)?|kelimeden kelime)(?: (?:oyna\\w*|oyunu|ac|yap\\w*))*(?: misin| mi)?").matches(t) ->
             SozOyunu.KELIMELER[eglence.sec(SozOyunu.KELIMELER.size) - 1].let { zincir("Son harfle yeni kelime bulacağız. Ben başlıyorum: $it.", it, setOf(it), 0) }
@@ -945,14 +951,40 @@ class Eller(
     }
 
     private fun sinav(once: String, dogru: Int, uret: ((Int) -> Int) -> Ogretmen.Soru): ElSonucu {
-        val s = uret { eglence.sec(it) - 1 }
+        // Az önce sorulan hemen yine sorulmasın; soru sayısı az olan derste birkaç denemeden sonra razı olunur.
+        val s = generateSequence { uret { eglence.sec(it) - 1 } }.take(12).let { l -> l.firstOrNull { it.metin !in sorulan } ?: l.first() }
+        sorulan.addLast(s.metin); if (sorulan.size > 12) sorulan.removeFirst()
         return sor(once + s.metin, serbest = true) { _, c ->
             fun duz(x: String) = x.removePrefix("cevap ").removeSuffix(" demek").trim()
             when {
                 duz(c) in s.kabul || s.kabul.any { it.endsWith("mak") || it.endsWith("mek") } && s.kabul.any { duz(c) == it.dropLast(3) } -> sinav(if ((dogru + 1) % 5 == 0) "Doğru, ${dogru + 1} oldu! " else "Doğru! ", dogru + 1, uret)
-                Regex("(?:yeter|bitir|bitsin|dur|tamam)(?: artik| bu kadar)?").matches(c) -> cevap("$dogru doğru yaptın, eline sağlık!")
-                Regex("(?:\\w+ )?(?:bilm(?!ece)\\w+|pas|gec|unuttum)").matches(c) -> sinav("${s.dogru} ", dogru, uret)
-                c.split(' ').size <= 3 && !IS_FIILI.containsMatchIn(c) && !KOMUT.containsMatchIn(c) -> sinav("Olmadı, ${s.dogru} ", dogru, uret)
+                Regex("(?:yeter|bitir|bitsin|dur|tamam)(?: artik| bu kadar)?").matches(c) -> cevap("$dogru doğru yaptın, eline sağlık!" + (yanlislar?.oku()?.size?.takeIf { it > 0 }?.let { " Bilemediğin $it soru duruyor; \"yanlışlarımı sor\" dersen onları çalışırız." } ?: ""))
+                Regex("(?:\\w+ )?(?:bilm(?!ece)\\w+|pas|gec|unuttum)").matches(c) -> { yanlisYaz(s); sinav("${s.dogru} ", dogru, uret) }
+                c.split(' ').size <= 3 && !IS_FIILI.containsMatchIn(c) && !KOMUT.containsMatchIn(c) -> { yanlisYaz(s); sinav("Olmadı, ${s.dogru} ", dogru, uret) }
+                else -> null
+            }
+        }
+    }
+
+    private val sorulan = ArrayDeque<String>()
+
+    private fun yanlisYaz(s: Ogretmen.Soru) {
+        val yer = yanlislar ?: return
+        val satir = "${s.metin} | ${s.kabul.joinToString("/")} | ${s.dogru}"
+        if (yer.oku().none { it.substringBefore(" | ") == s.metin }) yer.yaz((yer.oku() + satir).takeLast(100))
+    }
+
+    /** Bilinemeyenler baştan sorulur; bilinen listeden düşer, bilinmeyen sona gider. */
+    private fun yanlisSor(once: String, dogru: Int): ElSonucu {
+        val yer = yanlislar ?: return cevap(once)
+        val satir = yer.oku().firstOrNull() ?: return cevap(if (dogru == 0) "Bilemediğin bir soru yok. \"Tarih sorusu sor\" de, çalışalım; bilemediklerini aklımda tutarım." else "${once}Hepsi bitti, bilemediğin soru kalmadı. Bravo!")
+        val (metin, kabul, cevabi) = satir.split(" | ").takeIf { it.size == 3 } ?: run { yer.yaz(yer.oku() - satir); return yanlisSor(once, dogru) }
+        return sor(once + metin, serbest = true) { _, c ->
+            fun kaydir() { yer.yaz(yer.oku() - satir + satir) }
+            when {
+                c.removePrefix("cevap ").trim() in kabul.split('/') -> { yer.yaz(yer.oku() - satir); yanlisSor("Doğru! ", dogru + 1) }
+                Regex("(?:yeter|bitir|bitsin|dur|tamam)(?: artik| bu kadar)?").matches(c) -> cevap("Tamam. $dogru yanlışını düzelttin, ${yer.oku().size} soru kaldı.")
+                Regex("(?:\\w+ )?(?:bilm(?!ece)\\w+|pas|gec|unuttum)").matches(c) || c.split(' ').size <= 3 && !IS_FIILI.containsMatchIn(c) && !KOMUT.containsMatchIn(c) -> { kaydir(); yanlisSor("$cevabi ", dogru) }
                 else -> null
             }
         }
@@ -1628,6 +1660,7 @@ class Eller(
         private val MARKET = "ekmek sut yumurta peynir zeytin yogurt ayran su cay kahve seker tuz un pirinc bulgur makarna mercimek nohut fasulye domates salatalik biber patates sogan sarimsak limon elma armut muz portakal mandalina uzum karpuz kavun cilek havuc marul maydanoz ispanak kabak patlican tavuk balik kiyma sucuk salam sosis yag tereyagi zeytinyagi bal recel cikolata biskuvi cips kola gazoz soda deterjan sabun sampuan pecete simit ketcap mayonez salca".split(' ').toSet()
         private val SEVIN = Regex("(?:hadi |biraz )?(?:zipla|dans et|oyna bakalim|gulumse|sevin)\\w*(?: bakalim| misin)?")
         private val ILCE = setOf("bandirma", "edremit", "gonen", "erdek", "ayvalik", "bodrum", "alanya", "gebze", "cesme", "marmaris", "fethiye", "kusadasi", "inegol", "gemlik", "tarsus", "iskenderun")
+        private val DERS_TESTI = Regex("\\b(tarih|inkilap|fen|fizik|biyoloji|kimya|cografya|edebiyat|turkce|ingilizce|matematik|genel kultur|baskent|plaka)(?: (?:bilgisi|bilimleri))?(?: (?:testi|quizi|sinavi|yarismasi) (?:yap|yapalim|yapar|yapsana|hazirla|hazirlar|coz|cozelim|baslat|ac)| (?:sorusu|soru) (?:sor|coz)\\w*| (?:sorulari|sorularini) (?:sor|coz)\\w*)(?: misin| mi)?$")
         private const val KART_YOK = "Hiç kartın yok. \"Kart ekle: Malazgirt = 1071\" gibi söyle; sonra \"kartlarımdan sor\" de, seni çalıştırayım."
         private val TAS = listOf("taş", "kâğıt", "makas")
         private const val ACILMADI = "Bunu açacak bir uygulama bulamadım."

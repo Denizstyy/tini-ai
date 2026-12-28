@@ -98,6 +98,20 @@ internal object Ogretmen {
         Güneş'e en yakın gezegen hangisi?|merkur|Merkür.
         Kızıl Gezegen hangisi?|mars|Mars.
         Dünya'nın uydusu hangisi?|ay|Ay.
+        Kütlenin birimi ne?|kilogram;kg;kilo;gram|Kilogram.
+        Basıncın birimi ne?|pascal;paskal|Pascal.
+        Sıcaklığı ölçen alet hangisi?|termometre|Termometre.
+        Kuvveti ölçen alet hangisi?|dinamometre|Dinamometre.
+        Akım ölçen alet hangisi?|ampermetre|Ampermetre.
+        Bitkide suyu köklerden yaprağa taşıyan doku hangisi?|ksilem;odun borusu;odun borulari|Ksilem, yani odun boruları.
+        Kalıtımın yasalarını bezelyelerle bulan bilim insanı kim?|mendel;gregor mendel|Mendel.
+        Görelilik kuramını kim ortaya koydu?|einstein;albert einstein;aynstayn|Einstein.
+        Vücut hücrelerinde kromozom sayısını koruyan bölünme hangisi?|mitoz|Mitoz.
+        Eşey hücrelerini oluşturan bölünme hangisi?|mayoz|Mayoz.
+        Kanın pıhtılaşmasını sağlayan yapı hangisi?|trombosit;kan pulcugu;kan pulcuklari|Trombosit, yani kan pulcukları.
+        Halkalarıyla ünlü gezegen hangisi?|saturn|Satürn.
+        Sofra tuzunun formülü ne?|nacl;na cl|NaCl.
+        Işığın renklerine ayrılması için kullanılan cam cisim ne?|prizma;isik prizmasi|Prizma.
         Örümceğin kaç bacağı vardır?|8;sekiz|Sekiz.
     """.trimIndent().lines().map { it.split('|') }.map { (s, k, d) -> Soru(s, k.split(';'), d) }
     fun fenSorusu(sec: (Int) -> Int): Soru = FEN[sec(FEN.size)]
