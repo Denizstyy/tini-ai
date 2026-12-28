@@ -13,7 +13,7 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
     }
 
     internal fun ekle(tur: String, miktar: BigDecimal, ne: String = "", gun: LocalDate = simdi().toLocalDate()) =
-        dosya.yaz((dosya.oku() + "$gun $tur ${miktar.toPlainString()} $ne".trim()).takeLast(EN_COK))
+        dosya.yaz(buda(dosya.oku() + "$gun $tur ${miktar.toPlainString()} $ne".trim()))
 
     fun sil(tur: String, ne: (String) -> Boolean = { true }) = dosya.yaz(dosya.oku().filterNot { s -> SATIR.matchEntire(s)?.let { it.groupValues[2] == tur && ne(it.groupValues[4].trim()) } == true })
 
@@ -220,7 +220,24 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
 
     companion object {
         private val AILE = setOf("annem", "babam", "abim", "ablam", "kardesim", "dedem", "ninem", "anneannem", "babaannem", "halam", "teyzem", "dayim", "amcam", "arkadasim", "kuzenim")
-        private const val EN_COK = 1000
+        internal const val EN_COK = 1000
+        /** Sayılıp toplanan türler. Öbürleri (hedef, borç, para, devamsızlık, kitap, günlük yazısı) hiç kendiliğinden silinmez. */
+        private val TOPLANAN = listOf("su", "spor", "soru", "calisma", "sayfa", "ilac")
+
+        /** Dosya dolunca önce aynı günün aynı kayıtlarını tek satırda toplar; yetmezse en eski sayımlardan bırakır. */
+        internal fun buda(l: List<String>): List<String> {
+            if (l.size <= EN_COK) return l
+            val toplu = LinkedHashMap<String, BigDecimal>()
+            for ((i, s) in l.withIndex()) {
+                val (g, t, m, n) = SATIR.matchEntire(s)?.destructured ?: continue
+                // Tek kalacak satırın sırası anahtarında durur; ilaç saatiyle yazıldığından toplanmaz.
+                val ad = if (t in TOPLANAN && t != "ilac") "$g $t\u0000$n" else "$g $t\u0000$n\u0000$i"
+                toplu[ad] = (toplu[ad] ?: BigDecimal.ZERO) + BigDecimal(m)
+            }
+            val yeni = toplu.map { (ad, m) -> ad.split('\u0000').let { "${it[0]} ${m.toPlainString()}${it[1]}" } }
+            var fazla = yeni.size - EN_COK
+            return yeni.filterNot { s -> fazla > 0 && s.split(' ', limit = 3)[1] in TOPLANAN && fazla-- > 0 }
+        }
         val SATIR = Regex("(\\d{4}-\\d{2}-\\d{2}) (para|sayfa|su|borc|ilac|yok|calisma|soru|spor|kitap|hedef|gunce) (-?\\d{1,9}(?:\\.\\d{1,2})?)( .{1,$EN_UZUN})?")
         const val EN_UZUN = 400
         private const val PARA = "(\\d{1,7}(?:[.,]\\d{1,2})?) ?(?:tl|lira\\w*)(?: (?:yi|i|ya|a))?"

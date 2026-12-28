@@ -76,7 +76,7 @@ class Yedek(
         val gelenDers = gunlukler.count { it[0] != '0' }
         val gelenIs = ekle(takvim, o.sozler("takvim").filter { Regex("\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2})? .{1,100}").matches(it) }, 200)
         val gelenPuan = ekle(puanlar, o.sozler("karne").filter { Karne.SATIR.matches(it) }, 300)
-        val gelenGunluk = o.sozler("gunluk").filter { Gunluk.SATIR.matches(it) }.let { g -> if (kayitlar.oku().isNotEmpty()) 0 else { kayitlar.yaz(g.takeLast(1000)); g.size } }
+        val gelenGunluk = o.sozler("gunluk").filter { Gunluk.SATIR.matches(it) }.let { g -> if (kayitlar.oku().isNotEmpty()) 0 else { kayitlar.yaz(Gunluk.buda(g)); g.size } }
         val gelenKart = ekle(kartlar, o.sozler("kartlar").filter { " = " in it }.map { it.take(310) }, 300)
         val gelenSohbet = arsiv.geriKoy(o.dizi("arsiv").mapNotNull { it as? JsonObject }.mapNotNull { e -> e.yazi("no")?.toLongOrNull()?.takeIf { it > 0 }?.let { it to mesajlar(e, "sohbet") } })
         val yeni = hatirlatmalar.filter { y -> hatirlaticilar.hepsi().none { it.copy(no = 0) == y } }.take(200)

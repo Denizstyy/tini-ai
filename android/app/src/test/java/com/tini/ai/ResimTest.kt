@@ -160,6 +160,8 @@ class ResimTest {
         assertEquals("Merhaba", d.oku().single().metin)
         assertEquals("[{\"ben\":true,", File(f.path + ".bozuk").readText())
         assertEquals(emptyList<Mesaj>(), SohbetDosyasi(File(app.cacheDir, "yok.json")).oku())
+        f.writeText("""[{"ben":true,"metin":"Selam"},{"ben":true},"x",{"ben":false,"metin":"Merhaba"}]""")
+        assertEquals("bozuk mesaj ötekileri götürmez", listOf(Mesaj(true, "Selam"), Mesaj(false, "Merhaba")), d.oku())
     }
 
     @Test fun sohbet_dosyasi_resmi_ve_tarifi_saklar() {

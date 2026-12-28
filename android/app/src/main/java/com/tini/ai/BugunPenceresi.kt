@@ -26,7 +26,9 @@ class BugunPenceresi : AppWidgetProvider() {
         fun ekle(c: Context): Boolean = AppWidgetManager.getInstance(c)?.let { it.isRequestPinAppWidgetSupported && it.requestPinAppWidget(ad(c), null, null) } == true
 
         internal fun gorunum(c: Context): RemoteViews {
-            val (gun, l) = c.tini.okul.ozet()
+            val (gun, isler) = c.tini.okul.ozet()
+            // Akşam yarının işleri gösterilir ama hedefler yine bugünündür.
+            val l = isler + c.tini.gunluk.hedefler().map { (ad, yazi, _) -> "Bugünkü hedef, ${ad.lowercase(TR)}: $yazi" }
             fun ac(no: Int, nere: String) = PendingIntent.getActivity(
                 c, no, Intent(c, AnaEkran::class.java).putExtra("nere", nere).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
