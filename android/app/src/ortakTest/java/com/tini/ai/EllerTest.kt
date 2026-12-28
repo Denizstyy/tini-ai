@@ -337,6 +337,17 @@ class EllerTest {
         assertTrue(t.olan.isEmpty())
     }
 
+    @Test fun hedef_aksam_hatirlatilir() {
+        val k = Gunluk(BellekNot()) { LocalDateTime.of(2026, 12, 24, 15, 5) }; val h2 = BellekHatirlatici()
+        val e = Eller(t, Internet(yok, yok, yok, yok, yok), BellekNot(), BellekNot(), h2, { Ayar() }, {}, gunluk = k) { LocalDateTime.of(2026, 12, 24, 15, 5) }
+        fun der(soz: String, gecen: String) = (e.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> assertTrue("$soz: $c", c != null && gecen in c) }
+        der("hedefimi akşam hatırlat", "hedefin yok"); der("günlük hedefim 50 soru", "50 soru"); assertNull(k.hafta()); assertEquals("Hedefine: 50 soru kaldı.", k.kalanHedef())
+        der("hedefimi akşam hatırlat", "her gün saat 20.00"); der("her akşam 9da hedefimi hatırlat", "saat 21.00"); assertEquals(1, h2.l.size)
+        der("hedef hatırlatmasını kapat", "hatırlatmam"); assertEquals(0, h2.l.size)
+        der("50 soru çözdüm", "tutturdun"); assertNull(k.kalanHedef())
+        k.ekle("soru", java.math.BigDecimal(20), gun = java.time.LocalDate.of(2026, 12, 20)); assertEquals(listOf(0, 0, 20, 0, 0, 0, 50), k.hafta()!!.gunler.map { it.second })
+    }
+
     @Test fun ders_hesaplari() {
         der("3x+5=20 çöz", "x = 5."); der("2(x+3) = 4x - 2 denklemini çöz", "x = 4."); der("x² - 5x + 6 = 0", "x = 2 ya da x = 3."); der("x^2 = 49", "x = -7 ya da x = 7."); der("x² + 1 = 0", "gerçek kökü yok"); der("x² - 4x + 4 = 0", "x = 2, iki kök de aynı"); der("2x + 1 = 2x + 3 x kaç", "çözümü yok"); der("x/2 = 3,5 ise x kaçtır", "x = 7.")
         der("12 ile 18'in ebobu kaç", "6."); der("12 ve 18 ekok", "36."); der("17 asal mı", "Evet"); der("91 asal sayı mı", "7 ile bölünür"); der("60'ın asal çarpanları", "2 x 2 x 3 x 5"); der("36'nın bölenleri neler", "9 böleni"); der("5 faktöriyel kaç", "120")

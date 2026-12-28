@@ -265,7 +265,7 @@ class Eller(
     }
 
     private fun tek(soz: String, t: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? =
-        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: selam(t) ?: (Metinler.bil(t) ?: Deyimler.bil(t))?.let(::cevap) ?: (Ogretmen.bil(t) ?: Merak.bil(t, simdi().toLocalDate()) { eglence.sec(it) - 1 } ?: Yasam.bil(t) ?: Mutfak.bil(t) ?: Oneri.bil(t, gunluk?.kitaplar().orEmpty()) { eglence.sec(it) - 1 })?.let(::cevap) ?: (if (resme) null else dersSorusu(soz, t)) ?: saatTarih(t, resme) ?: ozet(t) ?: karneIsi(t) ?: gunluk?.yap(soz, t)?.let(::cevap) ?: (if (resme) null else Hatira(hafiza, simdi).yap(soz, t))?.let(::cevap) ?: kart(soz, t) ?: (if ("ortak" in t) tatil(t) else null) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t, soz) ?: ertele(t) ?: hatirla(soz, t) ?: paylas(t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: calisma(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
+        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: selam(t) ?: (Metinler.bil(t) ?: Deyimler.bil(t))?.let(::cevap) ?: (Ogretmen.bil(t) ?: Merak.bil(t, simdi().toLocalDate()) { eglence.sec(it) - 1 } ?: Yasam.bil(t) ?: Mutfak.bil(t) ?: Oneri.bil(t, gunluk?.kitaplar().orEmpty()) { eglence.sec(it) - 1 })?.let(::cevap) ?: (if (resme) null else dersSorusu(soz, t)) ?: saatTarih(t, resme) ?: ozet(t) ?: hedefHatirlat(t) ?: karneIsi(t) ?: gunluk?.yap(soz, t)?.let(::cevap) ?: (if (resme) null else Hatira(hafiza, simdi).yap(soz, t))?.let(::cevap) ?: kart(soz, t) ?: (if ("ortak" in t) tatil(t) else null) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t, soz) ?: ertele(t) ?: hatirla(soz, t) ?: paylas(t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: calisma(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
             ?: durum(t) ?: birim(t) ?: gunes(t, anlat) ?: havaSor(soz, t, anlat) ?: doviz(t, anlat) ?: hesap(t) ?: harita(soz, t) ?: youtube(soz, t) ?: arama(soz, t, anlat)
             ?: numara(t) ?: mesaj(soz) ?: kisiAra(soz, t) ?: telefonAyari(t) ?: kamera(t) ?: ac(soz, t) ?: kapat(soz, t) ?: if (resme) null else guncel(soz, t, anlat) ?: bilgi(soz, t, anlat)
 
@@ -315,6 +315,22 @@ class Eller(
             1 -> sildim(bulunan)
             else -> sor("Hangisini sileyim: ${bulunan.take(5).joinToString("; ", transform = yazi)}?", serbest = true) { _, c -> sec(bulunan, c, yazi).takeIf { it.size == 1 || Regex("\\bhepsi").containsMatchIn(c) }?.let(::sildim) }
         }
+    }
+
+    /** "Hedefimi akşam hatırlat", "her akşam 9'da hedefimi hatırlat", "hedef hatırlatmasını kapat". Bildirim yalnız eksik kalan günde gelir. */
+    private fun hedefHatirlat(t: String): ElSonucu? {
+        if (gunluk == null || !Regex("\\bhedef\\w* .*\\b(?:hatirlat\\w*|bildir\\w*)|\\bhedef\\w* hatirlat\\w*|\\bhatirlat\\w* hedef\\w*").containsMatchIn(t) || t.split(' ').size > 8) return null
+        val kurulu = hatirlaticilar.hepsi().filter { it.metin == Okul.HEDEF }
+        if (Regex("\\b(?:kapat|sil|iptal|istemiyorum|hatirlatma|birak|kaldir)\\b").containsMatchIn(t)) {
+            kurulu.forEach { hatirlaticilar.sil(it.no) }
+            return cevap(if (kurulu.isEmpty()) "Kurulu bir hedef hatırlatman yok zaten." else "Tamam, hedefini artık hatırlatmam.")
+        }
+        if (gunluk.hedefler().isEmpty()) return cevap("Günlük bir hedefin yok. Önce \"Günlük hedefim 50 soru\" de, sonra hatırlatırım.")
+        val gunler = Zaman.tekrarBul(t).ifEmpty { DayOfWeek.entries }
+        val s = Zaman.saatBul(t, kesin = true)?.let(Zaman::gunduz) ?: Zaman.Saat(20, 0, true)
+        kurulu.forEach { hatirlaticilar.sil(it.no) }
+        val duyulur = hatirlaticilar.ekle(Zaman.siradaki(gunler, java.time.LocalTime.of(s.saat, s.dakika), simdi()), Okul.HEDEF, gunler)
+        return cevap("Tamam, ${Zaman.tekrarYaz(gunler)} saat ${s.yazi} hedefinden kalanı bildiririm. Tutturduğun gün susarım." + if (duyulur) "" else BILDIRIM_YOK)
     }
 
     /** "Her sabah yedi buçukta günün özetini söyle", "günün özetini kapat". */

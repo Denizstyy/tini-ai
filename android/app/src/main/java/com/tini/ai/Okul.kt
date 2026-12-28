@@ -584,6 +584,8 @@ class Okul(
         /** Bu adı taşıyan hatırlatıcı çalınca adı değil, günün özeti okunur. */
         internal const val MOLA_BITTI = "mola bitti, derse dönelim"
         const val OZET = "günün özeti"
+        /** Bu adı taşıyan çalınca günlük hedeften kalan söylenir. */
+        const val HEDEF = "günlük hedef"
         private const val GUN = "pazartesi|sali|carsamba|persembe|cumartesi|cuma|pazar"
         private const val DERS_ADI = "sosyal bilgiler|gorsel sanatlar|turk edebiyati|inkilap tarihi|fen bilimleri|beden egitimi|din kulturu|bilgisayar|istatistik|matematik|ingilizce|" +
             "fransizca|psikoloji|sosyoloji|rehberlik|teknoloji|geometri|biyoloji|edebiyat|cografya|inkilap|almanca|felsefe|bilisim|kodlama|ekonomi|turkce|sosyal|" +
@@ -601,7 +603,7 @@ class Okul(
         private const val AY = "ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik"
         private const val TARIH = "\\d{1,2} (?:$AY)"
         private const val BIR_SAAT = "bir saat sonra"
-        private val DERLENMEZ = setOf("mola zamanı, eline sağlık", MOLA_BITTI, OZET)
+        private val DERLENMEZ = setOf("mola zamanı, eline sağlık", MOLA_BITTI, OZET, HEDEF)
         private class Tur(val ad: String, /** "matematik sınavı". */ val eki: String, val senin: String)
         private val TURLER = mapOf(
             "sinav" to Tur("sınav", "sınavı", "sınavın"), "yazili" to Tur("yazılı", "yazılısı", "yazılın"), "sozlu" to Tur("sözlü", "sözlüsü", "sözlün"), "odev" to Tur("ödev", "ödevi", "ödevin"),
