@@ -54,6 +54,7 @@ class TiniApp : Application() {
     lateinit var puanlar: NotDosyasi private set
     lateinit var gunlukler: NotDosyasi private set
     lateinit var kartlar: NotDosyasi private set
+    lateinit var yanlislar: NotDosyasi private set
     val karne get() = Karne(puanlar)
     val gunluk get() = Gunluk(gunlukler)
     lateinit var okul: Okul private set
@@ -155,9 +156,10 @@ class TiniApp : Application() {
         puanlar = NotDosyasi(File(filesDir, "karne.json"))
         gunlukler = NotDosyasi(File(filesDir, "gunluk.json")) { BugunPenceresi.yenile(this) }
         kartlar = NotDosyasi(File(filesDir, "kartlar.json"))
+        yanlislar = NotDosyasi(File(filesDir, "yanlislar.json"))
         resimler = Resimler(this)
         okul = Okul(dersler, takvim, hatirlaticilar)
-        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz }, sonCizim = { sohbet.sonCizim }, liste = liste, okul = okul, karne = karne, gunluk = gunluk, kartlar = kartlar)
+        val eller = Eller(AndroidTelefon(this), Internet(), notlar, hafiza, hatirlaticilar, { ayarlar.simdi }, ayarlar::degistir, sonSoz = { sohbet.sonSoz }, sonCizim = { sohbet.sonCizim }, liste = liste, okul = okul, karne = karne, gunluk = gunluk, kartlar = kartlar, yanlislar = yanlislar)
         val adres = { goz: Boolean, aktif: () -> Boolean ->
             val z = modeller.zihinYolu() ?: throw MotorHatasi("Önce zihnimi indirmen gerekiyor. Tini uygulamasını aç.")
             motor.ensureRunning(z, if (goz) modeller.gozYolu() else null, isActive = aktif)

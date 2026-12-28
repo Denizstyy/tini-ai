@@ -348,6 +348,23 @@ class EllerTest {
         k.ekle("soru", java.math.BigDecimal(20), gun = java.time.LocalDate.of(2026, 12, 20)); assertEquals(listOf(0, 0, 20, 0, 0, 0, 50), k.hafta()!!.gunler.map { it.second })
     }
 
+    @Test fun bilinemeyen_sorular_yeniden_sorulur() {
+        val y = BellekNot()
+        val e = Eller(t, Internet(yok, yok, yok, yok, yok), BellekNot(), BellekNot(), h, { Ayar() }, {}, eglence = Eglence(Random(3)), yanlislar = y) { LocalDateTime.of(2026, 12, 24, 15, 5) }
+        fun de(soz: String) = (e.yap(soz) as ElSonucu.Cevap).metin
+        assertTrue("Bilemediğin bir soru yok" in de("yanlışlarımı sor"))
+        val gorulen = ArrayList(listOf(de("tarih testi yap"))); repeat(8) { gorulen += de("bilmiyorum").substringAfter(". ") }
+        assertEquals("aynı soru hemen yinelenmez", 9, gorulen.toSet().size); assertEquals(8, y.l.size)
+        assertTrue("Bilemediğin 8 soru" in de("yeter"))
+        val ilk = y.l.first().split(" | "); assertTrue(de("yanlışlarımı sor").endsWith(ilk[0]))
+        assertTrue(de(ilk[1].split('/').first()).startsWith("Doğru! ")); assertEquals(7, y.l.size)
+        assertTrue(de("bilmiyorum").startsWith(y.l.last().split(" | ")[2])); assertEquals(7, y.l.size)
+        assertTrue("7 soru kaldı" in de("yeter"))
+        repeat(8) { if (y.l.isNotEmpty()) { if (it == 0) de("yanlışlarımı sor"); de(y.l.first().split(" | ")[1].split('/').first()) } }; assertEquals(0, y.l.size)
+        assertTrue("Hangi dersten" in de("beni sınava hazırla")); assertTrue(de("fen").endsWith("?"))
+        assertNull(e.yap("tarih sınavı yapıldı mı"))
+    }
+
     @Test fun ders_hesaplari() {
         der("3x+5=20 çöz", "x = 5."); der("2(x+3) = 4x - 2 denklemini çöz", "x = 4."); der("x² - 5x + 6 = 0", "x = 2 ya da x = 3."); der("x^2 = 49", "x = -7 ya da x = 7."); der("x² + 1 = 0", "gerçek kökü yok"); der("x² - 4x + 4 = 0", "x = 2, iki kök de aynı"); der("2x + 1 = 2x + 3 x kaç", "çözümü yok"); der("x/2 = 3,5 ise x kaçtır", "x = 7.")
         der("12 ile 18'in ebobu kaç", "6."); der("12 ve 18 ekok", "36."); der("17 asal mı", "Evet"); der("91 asal sayı mı", "7 ile bölünür"); der("60'ın asal çarpanları", "2 x 2 x 3 x 5"); der("36'nın bölenleri neler", "9 böleni"); der("5 faktöriyel kaç", "120")

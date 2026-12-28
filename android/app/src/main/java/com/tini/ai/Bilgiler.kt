@@ -124,6 +124,23 @@ internal object Bilgiler {
         Osmanlı Devleti'nin kurucusu kimdir?|osman bey/osman gazi/osman/1 osman|Osmanlı'nın kurucusu Osman Bey.
         Fransız İhtilali hangi yıl başladı?|1789|Fransız İhtilali 1789'da başladı.
         Kavimler Göçü hangi yıl başladı?|375|Kavimler Göçü 375'te başladı.
+        TBMM'nin ilk başkanı kimdir?|mustafa kemal/ataturk/mustafa kemal ataturk|Meclisin ilk başkanı Mustafa Kemal.
+        Son Osmanlı padişahı kimdir?|vahdettin/vahideddin/6 mehmet/mehmet vahdettin|Son padişah VI. Mehmet Vahdettin.
+        Saltanat hangi yıl kaldırıldı?|1922|Saltanat 1 Kasım 1922'de kaldırıldı.
+        Halifelik hangi yıl kaldırıldı?|1924|Halifelik 3 Mart 1924'te kaldırıldı.
+        Türk kadını milletvekili seçme ve seçilme hakkını hangi yıl aldı?|1934|Bu hak 1934'te verildi.
+        Soyadı Kanunu hangi yıl çıktı?|1934|Soyadı Kanunu 1934'te çıktı.
+        Türk Medeni Kanunu hangi yıl kabul edildi?|1926|Medeni Kanun 1926'da kabul edildi.
+        Çanakkale Deniz Zaferi hangi yıl kazanıldı?|1915|Çanakkale Deniz Zaferi 18 Mart 1915'te kazanıldı.
+        Büyük Taarruz hangi yıl yapıldı?|1922|Büyük Taarruz 26 Ağustos 1922'de başladı.
+        Mudanya Ateşkesi hangi yıl imzalandı?|1922|Mudanya Ateşkesi 11 Ekim 1922'de imzalandı.
+        Mondros Ateşkesi hangi yıl imzalandı?|1918|Mondros 30 Ekim 1918'de imzalandı.
+        Osmanlı Devleti hangi yıl kuruldu?|1299|Osmanlı'nın kuruluşu 1299 kabul edilir.
+        Tanzimat Fermanı hangi yıl ilan edildi?|1839|Tanzimat Fermanı 1839'da ilan edildi.
+        Ankara hangi yıl başkent oldu?|1923|Ankara 13 Ekim 1923'te başkent oldu.
+        İlk Türk devletlerinde hükümdara Tanrı'nın verdiğine inanılan yönetme yetkisine ne denir?|kut|Buna kut denir.
+        Malazgirt'te Selçuklu ordusunu kim yönetti?|alparslan/alp arslan/sultan alparslan|Selçuklu ordusunu Alparslan yönetti.
+        Atatürk hangi yıl hayatını kaybetti?|1938|Atatürk 10 Kasım 1938'de hayatını kaybetti.
         Mimar Sinan'ın Edirne'deki ustalık eseri hangi cami?|selimiye/selimiye camii/selimiye cami|Ustalık eseri Selimiye Camii.
     """)
     private val GENEL = TARIH + sorular("""
