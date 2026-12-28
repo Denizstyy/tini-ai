@@ -384,7 +384,8 @@ internal object Ansiklopedi {
     private fun ara(t: String): String? {
         ILK_YARDIM.firstOrNull { it.soz.matches(t) }?.let { return it.cevap }
         OLGULAR.firstOrNull { it.soz.matches(t) }?.let { return it.cevap }
-        DersNotu.NOTLAR[t]?.takeIf { ' ' in t }?.let { return it }
+        DersNotu.NOTLAR[t]?.takeIf { ' ' in t || t.length > 7 }?.let { return it }
+        t.replace(Regex(" (?:neler|nelerdir|nedir|ne|neydi|nelerdi|kisaca|hakkinda bilgi|kimdir|kim|kimdi)$"), "").takeIf { it != t && it.length > 2 }?.let { DersNotu.NOTLAR[it] }?.let { return it }
         // Yalnız konunun adını yazan da onu soruyordur: "fotosentez", "Atatürk'ün ilkeleri".
         if (' ' in t || t.length >= 7) (listOf(t) + if (' ' in t) iyeliksiz(t) else emptyList()).firstNotNullOfOrNull { TERIM[it] }?.let { return it }
         return terim(t) ?: fark(t) ?: formul(t) ?: icat(t) ?: eser(t) ?: bolge(t) ?: ulke(t) ?: fiil(t)
