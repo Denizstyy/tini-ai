@@ -7,7 +7,7 @@ import java.time.temporal.ChronoUnit
 internal object Merak {
     fun bil(t: String, bugun: LocalDate, sec: (Int) -> Int): String? {
         if (t.split(' ').size > 12) return null
-        return neden(t) ?: ulke(t) ?: burc(t) ?: yasanan(t, bugun) ?: kelime(t, sec) ?: carpimTablosu(t) ?: ucgen(t)
+        return neden(t) ?: ulke(t) ?: burc(t) ?: yasanan(t, bugun) ?: kelime(t, sec) ?: carpimTablosu(t) ?: ucgen(t) ?: cokgen(t) ?: ingilizceSay(t)
     }
 
     private fun neden(t: String): String? {
@@ -105,6 +105,27 @@ internal object Merak {
     }
 
     /** İki açısı verilen üçgenin üçüncü açısı. */
+    /** "Beşgenin iç açıları toplamı", "düzgün altıgenin bir iç açısı". */
+    private fun cokgen(t: String): String? {
+        val m = Regex("(?:1 |bir )?(duzgun )?(kare|dikdortgen|dortgen|paralelkenar|yamuk|eskenar dortgen|besgen|altigen|yedigen|sekizgen|dokuzgen|ongen|onikigen)(?: ?n?in)? (?:(1|bir) )?ic aci(?:si|lari|larinin|lar)?(?: ?n?in)?( toplam\\w*)?(?: (?:kac|ne|nedir|derece|kactir|kac derece(?:dir)?))*").matchEntire(t) ?: return null
+        val ad = m.groupValues[2]
+        val n = listOf("besgen", "altigen", "yedigen", "sekizgen", "dokuzgen", "ongen", "", "onikigen").indexOf(ad).let { if (it < 0) 4 else it + 5 }
+        val toplam = (n - 2) * 180
+        if (m.groupValues[3].isNotEmpty() && m.groupValues[4].isEmpty()) return if (ad == "kare" || ad == "dikdortgen") "Her iç açısı 90 derece." else if (n == 4) null else "Düzgün ${n}genin bir iç açısı ${Matematik.yaz(toplam / n.toDouble())} derece: $toplam ÷ $n.".replace("${n}genin", "$n kenarlı çokgenin")
+        return "$toplam derece. $n kenarlı çokgende (n - 2) × 180 = ${n - 2} × 180 = $toplam."
+    }
+
+    /** "İngilizce 1'den 10'a kadar say". */
+    private fun ingilizceSay(t: String): String? {
+        val r = Sayilar.rakamla(t)
+        val m = Regex("(?:ingilizce )?(?:(?:1|bir) ?(?:den|dan) )?(\\d{1,3}) ?(?:a|e|ya|ye)? (?:kadar )?(?:ingilizce )?(?:say|sayar misin|sayilar\\w*)").matchEntire(r)?.takeIf { "ingilizce" in r } ?: return null
+        val son = m.groupValues[1].toInt()
+        val bir = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(' ')
+        if (son < 2 || son > 100) return null
+        val ilk = "1-${minOf(son, 20)}: " + bir.take(son).joinToString(", ") + "."
+        return if (son <= 20) ilk else "$ilk Sonra onluklar: ${"twenty thirty forty fifty sixty seventy eighty ninety".split(' ').take(minOf(son, 99) / 10 - 1).joinToString(", ")}${if (son == 100) ", one hundred" else ""}. Aradakiler yan yana gelir: 21 twenty-one, 35 thirty-five."
+    }
+
     private fun ucgen(t: String): String? {
         if ("ucgen" !in t || "aci" !in t || !Regex("\\b(?:ucuncu|diger|oteki|kalan|obur)\\w*").containsMatchIn(t)) return null
         val n = Regex("\\d{1,3}").findAll(t.replace(Regex("\\b1 (?=ucgen)|\\b2 (?=(?:ic )?aci)"), "")).map { it.value.toInt() }.toList()

@@ -441,7 +441,7 @@ class Okul(
         val sorar = kac || Regex("(?:ne zaman|hangi gun|neler|var mi)(?: \\w+)?").matches(sonra) || sonra == "var" && Regex("\\b(?:hangi|ne|baska)\\b").containsMatchIn(once) ||
             coklu && (sonra.isEmpty() || Regex("(?:ne|oku|goster|soyle|hangileri)\\w*(?: misin)?").matches(sonra))
         if (tur !in OKUL && !ek.trimEnd('u', 'z', 'i').endsWith("m")) return null // "Galatasaray maçı ne zaman" internete sorulur.
-        if (!sorar || Regex("\\b(?:onun|senin|kpss|lgs|yks|tyt|ayt|kac kisi)\\b").containsMatchIn(once)) return null
+        if (!sorar || Regex("\\b(?:onun|senin|universite\\w*|kpss|lgs|yks|tyt|ayt|kac kisi)\\b").containsMatchIn(once)) return null
         val bugun = simdi().toLocalDate()
         val g = Zaman.gunBul(once, bugun)
         val haftaSonu = bugun.plusDays(7L - bugun.dayOfWeek.value)

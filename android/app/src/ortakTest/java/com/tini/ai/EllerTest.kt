@@ -634,6 +634,21 @@ class EllerTest {
         der("TDK'ya göre şarj mı şarz mı", "\"şarj\""); der("Sabahattin Ali'nin eserleri", "Kürk Mantolu Madonna"); der("Yaban kimin", "Yakup Kadri"); der("bisiklet ingilizcesi", "bicycle"); der("ayı ne demek ingilizce", "bear")
     }
 
+    @Test fun sayi_problemleri_cokgen_ve_tini_sorulari() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("toplamları 20 farkları 4 olan iki sayı", "12 ve 8"); der("iki sayının farkı 4 toplamı 20", "12 ve 8"); der("toplamları 21 farkları 4 olan iki sayı", "12,5 ve 8,5")
+        der("ardışık üç sayının toplamı 48", "15, 16, 17"); der("ardışık üç çift sayının toplamı 48", "14, 16, 18"); der("ardışık 3 tek sayının toplamı 48", "yok"); der("ardışık 3 tek sayının toplamı 51", "15, 17, 19")
+        der("biri diğerinin 3 katı olan iki sayının toplamı 40", "10 ve 30"); der("iki sayıdan biri diğerinin 3 katı farkları 40", "20 ve 60")
+        der("bir işi 3 işçi 6 günde yaparsa 9 işçi kaç günde yapar", "2 gün"); der("4 işçi 10 günde bitirirse 5 işçi kaç günde", "8 gün"); der("bir musluk havuzu 6 saatte diğeri 3 saatte doldurursa ikisi kaç saatte doldurur", "2 saat")
+        der("3 kalem 45 lira 5 kalem kaç lira", "75 lira"); der("2 kilo elma 60 lira 5 kilo elma kaç lira", "150 lira"); der("150 liranın yüzde 20si", "30"); der("çevresi 20 cm olan karenin alanı", "25 santimetrekare")
+        der("120 liraya alıp 150 liraya satarsam yüzde kaç kar", "30 lira kâr", "yüzde 25"); der("maliyeti 200 lira yüzde 30 karla satış fiyatı", "260"); der("150 liraya alıp 120 liraya satarsam kaç lira zarar ederim", "30 lira zarar")
+        der("bir sayının 3 katının 5 fazlası 20 ise bu sayı kaçtır", "Sayı 5"); der("hangi sayının 2 fazlasının 4 katı 40", "Sayı 8"); der("bir sayının 4 katının 6 eksiği 30 ise sayı kaçtır", "Sayı 9")
+        der("beşgenin iç açıları toplamı", "540"); der("düzgün sekizgenin bir iç açısı", "135"); der("bir karenin bir iç açısı kaç derece", "90"); der("matematik sınavım 70 90 ortalaması", "80")
+        der("ingilizce 1den 5e kadar say", "one, two, three, four, five."); der("amerikada saat kaç", "New York", "Los Angeles"); der("saat japonyada kaç", "Tokyo")
+        der("sesimi kaydediyor musun", "mikrofona dokununca"); der("internet gerekli mi", "gerekmez"); der("son çizdiğin resmi göster", "Eski sohbetler"); der("telefonum çok ısındı", "Biraz ara ver")
+        assertNull(eller.yap("arkadaşım uyuyor mu bilmiyorum ne yapayım")); assertNull(eller.yap("rüyamda yılan gördüm"))
+    }
+
     @Test fun gunluk_dolunca_onemli_kayitlar_kalir() {
         val kalan = listOf("2026-01-01 hedef 100 soru", "2026-01-01 borc 50 Ali", "2026-01-01 para 500", "2026-01-01 yok 1 özürsüz", "2026-01-01 kitap 1 Nutuk", "2026-01-01 gunce 1 bugün maç yaptık", "2026-01-01 gunce 1 bugün maç yaptık")
         val gun = LocalDate.of(2026, 1, 2)

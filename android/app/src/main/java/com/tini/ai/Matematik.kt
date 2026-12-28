@@ -212,7 +212,94 @@ internal object Matematik {
     }
 
     /** Zihnin çözemediği iki kalıp: yaş problemi ve kümesteki ayaklar. */
+    /** "Toplamları 20, farkları 4 olan iki sayı", "ardışık üç sayının toplamı 48", "biri diğerinin 3 katı, toplamları 40". */
+    private fun ikiSayi(t: String): String? {
+        val olan = Regex("(.+ kati) olan (?:2|iki) sayi(?:nin|n in) (.+)").matchEntire(t)
+        if (olan != null) return ikiSayi("${olan.groupValues[1]} ${olan.groupValues[2]}")
+        val ters = Regex("((?:(?:2|iki) sayi(?:nin|n in)? )?)(fark(?:i|lari) \\d+) (?:ve )?(toplam(?:i|lari) \\d+)(.*)").matchEntire(t)
+        if (ters != null) return ters.destructured.let { (a, b, c, d) -> ikiSayi("$a$c $b$d") }
+        Regex("(?:(?:2|iki) (?:dogal |tam )?sayi(?:nin|n in)? )?toplam(?:i|lari) (\\d{1,9}) (?:ve )?(?:fark(?:i|lari) )(\\d{1,9})\\b.*").matchEntire(t)?.let { m ->
+            val (s, f) = m.destructured.toList().map { it.toLong() }
+            if (f > s) return null
+            if ((s + f) % 2 != 0L) return "Tam sayı çıkmaz: sayılar ${yaz((s + f) / 2.0)} ve ${yaz((s - f) / 2.0)}."
+            return "Sayılar ${(s + f) / 2} ve ${(s - f) / 2}. Toplamla farkı topla, ikiye böl: ($s + $f) ÷ 2 = ${(s + f) / 2}. Ötekisi $s - ${(s + f) / 2} = ${(s - f) / 2}."
+        }
+        Regex("(?:ardisik )(\\d) (?:ardisik )?(tek |cift )?(?:dogal |tam )?sayi(?:nin|n in)? toplam(?:i|lari) (\\d{1,9})\\b.*").matchEntire(t)?.let { m ->
+            val k = m.groupValues[1].toLong(); val tur = m.groupValues[2].trim(); val s = m.groupValues[3].toLong(); val adim = if (tur.isEmpty()) 1L else 2L
+            if (k < 2) return null
+            val pay = s - adim * k * (k - 1) / 2
+            val ilk = pay / k
+            if (pay % k != 0L || pay < 0 || tur == "tek" && ilk % 2 == 0L || tur == "cift" && ilk % 2 != 0L) return "Toplamı $s olan ardışık $k ${if (tur == "cift") "çift sayı" else if (tur == "tek") "tek sayı" else "doğal sayı"} yok."
+            return "Sayılar ${(0 until k).joinToString(", ") { "${ilk + it * adim}" }}. En küçüğüne x de: $k·x + ${adim * k * (k - 1) / 2} = $s, x = $ilk."
+        }
+        Regex("(?:2 sayi(?:dan|nin)? )?(?:1|bir)i (?:digerinin|otekinin|oburunun) (\\d{1,3}) kati(?:dir|ysa|dir ve)? (?:ve )?(toplam|fark)(?:i|lari) (\\d{1,9})\\b.*").matchEntire(t.replace("biri", "1i"))?.let { m ->
+            val k = m.groupValues[1].toLong(); val fark = m.groupValues[2] == "fark"; val s = m.groupValues[3].toLong()
+            val pay = if (fark) k - 1 else k + 1
+            if (k < 2) return null
+            if (s % pay != 0L) return "Tam sayı çıkmaz: küçük sayı $s ÷ $pay = ${yaz(s / pay.toDouble())}."
+            return "Sayılar ${s / pay} ve ${s / pay * k}. Küçüğüne x de: ${if (fark) "$k·x - x" else "x + $k·x"} = $s, $pay·x = $s, x = ${s / pay}."
+        }
+        return null
+    }
+
+    /** İşçi, havuz, doğru orantı, kâr, "bir sayının 3 katının 5 fazlası" problemleri. Kısa çözümüyle söylenir. */
+    private fun oranti(t: String): String? {
+        val s = "(\\d{1,7}(?:[.,]\\d{1,2})?)"
+        fun d(x: String) = x.replace(',', '.').toDouble()
+        Regex("$s (?:lira|tl|kilo|metre|kisi|soru|gram|litre|ogrenci)(?:nin|n in|in|un|nun) yuzde $s ?(?:si|i|u|su|sini)?(?: (?:kac|ne kadar|nedir|ne)(?: \\w+){0,2})?").matchEntire(t)?.let { m ->
+            return "Sonuç ${yaz(d(m.groupValues[1]) * d(m.groupValues[2]) / 100)}. ${m.groupValues[1]} × ${m.groupValues[2]} ÷ 100."
+        }
+        Regex("(?:(?:1|bir|ayni) isi? )?(\\d{1,4}) (isci|usta|makine|musluk)(?: \\w+){0,3} (\\d{1,4}) (gun|saat|dakika)(?:de|da|te)? (?:yap|bitir|tamamla|doldur|or|boya)\\w*(?: ise)? (?:ayni isi? )?(\\d{1,4}) \\2(?: \\w+){0,2} kac \\4(?:de|da|te)?(?: \\w+){0,2}").matchEntire(t)?.let { m ->
+            val (a, _, g, birim, b) = m.destructured
+            if (b.toInt() == 0) return null
+            val is_ = a.toLong() * g.toLong()
+            val ad = if (birim == "gun") "gün" else birim
+            return "${yaz(is_ / b.toDouble())} $ad. Ters orantı: $a × $g = $is_, $is_ ÷ $b = ${yaz(is_ / b.toDouble())}."
+        }
+        Regex("(?:1|bir)i? musluk\\w* .*?\\b(\\d{1,3}) (saat|dakika|gun)\\w* .*?\\b(\\d{1,3}) \\2\\w* .*\\b(?:ikisi|birlikte|beraber)\\w*\\b.*\\bkac \\2.*").matchEntire(t)?.takeIf { "bosalt" !in t }?.let { m ->
+            val a = m.groupValues[1].toInt(); val b = m.groupValues[3].toInt()
+            if (a == 0 || b == 0) return null
+            return "${yaz(a * b / (a + b).toDouble())} ${m.groupValues[2].replace("gun", "gün")}. 1/$a + 1/$b = ${a + b}/${a * b}; ters çevirince ${a * b} ÷ ${a + b}."
+        }
+        Regex("(\\d{1,5}) ((?:kilo |litre |metre |paket |kutu )?\\w+?)(?: icin)? $s (?:lira|tl)(?:ysa|yse| ise| ediyorsa| ederse| tutuyorsa)? (?:ise )?(\\d{1,5}) (?:tanesi|\\2|\\w+) (?:kac (?:lira|tl|para)|ne kadar|kaca)(?: (?:eder|tutar|yapar|olur))?").matchEntire(t)?.let { m ->
+            val (a, ne, f, b) = m.destructured
+            if (a.toInt() == 0 || ne in setOf("dolar", "euro", "gun", "saat", "ay") || ne.split(' ').none { Regex("\\b$b (?:tanesi|$it)\\b").containsMatchIn(t) }) return null
+            return "${yaz(d(f) / a.toInt() * b.toInt())} lira. Bir tanesi $f ÷ $a = ${yaz(d(f) / a.toInt())} lira, $b tanesi bunun $b katı."
+                .let { if (ne.startsWith("kilo") || ne.startsWith("litre") || ne.startsWith("metre")) it.replace("Bir tanesi", "Biri").replace("$b tanesi", "$b ${ne.substringBefore(' ')}") else it }
+        }
+        Regex("cevresi $s ?(cm|santim|santimetre|m|metre|)(?: olan)? kare(?:nin|n in) alani.*").matchEntire(t)?.let { m ->
+            val k = d(m.groupValues[1]) / 4
+            val b = when (m.groupValues[2]) { "" -> ""; "m", "metre" -> " metrekare"; else -> " santimetrekare" }
+            return "Alanı ${yaz(k * k)}$b. Bir kenarı ${m.groupValues[1]} ÷ 4 = ${yaz(k)}, alanı ${yaz(k)} × ${yaz(k)}."
+        }
+        Regex("$s (?:lira|tl)(?:ya|ye) (?:al\\w*)(?: \\w+){0,2} $s (?:lira|tl)(?:ya|ye) sat\\w*(?: \\w+){0,2} (yuzde )?kac(?: lira| tl)? (?:kar|zarar)\\w*(?: \\w+){0,2}").matchEntire(t)?.let { m ->
+            val a = d(m.groupValues[1]); val f = d(m.groupValues[2]) - a
+            if (a == 0.0) return null
+            if (f == 0.0) return "Ne kâr var ne zarar."
+            val ad = if (f > 0) "kâr" else "zarar"
+            return "${yaz(kotlin.math.abs(f))} lira $ad, yani yüzde ${yaz(kotlin.math.abs(f) / a * 100)}. Yüzdesi alış fiyatına bölünerek bulunur."
+        }
+        Regex("(?:maliyeti|alis fiyati) $s (?:lira|tl)(?: olan)?(?: \\w+)? yuzde $s kar(?:la|li|)(?: \\w+){0,2} satis fiyati.*").matchEntire(t)?.let { m ->
+            val a = d(m.groupValues[1]); val k = a * d(m.groupValues[2]) / 100
+            return "${yaz(a + k)} lira. Kâr ${yaz(k)} lira."
+        }
+        Regex("(?:hangi|1|bir) sayi(?:nin|n in) (\\d{1,4}) kati(?:nin|n in) (\\d{1,6}) (fazlasi|eksigi) (\\d{1,7})\\b.*").matchEntire(t)?.let { m ->
+            val (k, b, yon, son) = m.destructured
+            if (k.toInt() == 0) return null
+            val ara = if (yon == "fazlasi") son.toLong() - b.toLong() else son.toLong() + b.toLong()
+            return "Sayı ${yaz(ara / k.toDouble())}. ${k}x ${if (yon == "fazlasi") "+" else "-"} $b = $son, ${k}x = $ara, x = $ara ÷ $k."
+        }
+        Regex("(?:hangi|1|bir) sayi(?:nin|n in) (\\d{1,6}) (fazlasi|eksigi)(?:nin|n in) (\\d{1,4}) kati (\\d{1,7})\\b.*").matchEntire(t)?.let { m ->
+            val (b, yon, k, son) = m.destructured
+            if (k.toInt() == 0) return null
+            val ara = son.toLong() / k.toDouble()
+            return "Sayı ${yaz(if (yon == "fazlasi") ara - b.toLong() else ara + b.toLong())}. $son ÷ $k = ${yaz(ara)}, sonra $b ${if (yon == "fazlasi") "çıkar" else "ekle"}."
+        }
+        return null
+    }
+
     private fun problem(t: String): String? {
+        (ikiSayi(t) ?: oranti(t))?.let { return it }
         val n = Regex("\\d+").findAll(t).map { it.value.toLong() }.toList()
         if (n.size == 3 && Regex("\\d+ (?:\\w+ )*?\\w+ \\d+ yasinda.*\\bkac (?:yil|sene) sonra .*\\byasi.* \\d+ kati.*").containsMatchIn(t)) {
             val (a, b, k) = n
