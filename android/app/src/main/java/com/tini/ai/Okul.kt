@@ -58,7 +58,7 @@ class Okul(
 
     /** "Matematik sınavım 8 ocağa ertelendi", "fizik ödevi cumaya alındı": günü değişir, hatırlatması da. */
     private fun ertelendi(t: String): String? {
-        val m = Regex("(.*?)\\b($IS)(?:imiz|miz|im|m|umuz|um|i|u|si|su|ni|nu)*(?: gunu| tarihi)? ?(.*?) ?(?:ertelendi|ertelediler|ertelenmis|alindi|aldilar|alinmis|cekildi|kaydi|degisti)").matchEntire(t) ?: return null
+        val m = Regex("(.*?)\\b($IS)(?:imiz|miz|im|m|umuz|um|i|u|si|su|ni|nu)*(?: gunu| tarihi)? ?(.*?) ?(?:ertelendi|ertele(?:r misin)?|(?:al|cek|tasi)(?:ir misin|ar misin)?|degistir(?:ir misin)?|ertelediler|ertelenmis|alindi|aldilar|alinmis|cekildi|kaydi|degisti)").matchEntire(t) ?: return null
         val (ne, tur, gunSozu) = m.destructured
         if (tur !in OKUL) return null
         val bugun = simdi().toLocalDate()
@@ -478,6 +478,10 @@ class Okul(
             return uyan("", m.groupValues[1]).minByOrNull { it.gun }?.let { i -> "En yakını ${isYaz(i)}. ${ChronoUnit.DAYS.between(simdi().toLocalDate(), i.gun)} gün var." } ?: isSor("${m.groupValues[1]}larim")
         }
         Regex("(?:daha )?kac (gun|hafta) (?:var|kaldi) (.*\\b(?:$IS)\\w*)").matchEntire(t)?.let { return isSor("${it.groupValues[2]} kac ${it.groupValues[1]} kaldi") }
+        Regex("(?:benim |onumde |daha |toplam |su an )*kac(?: tane)? ($IS)(?:im|m)(?: daha)? (?:var|kaldi)").matchEntire(t)?.takeIf { it.groupValues[1] in OKUL }?.let { x ->
+            val l = uyan("", x.groupValues[1])
+            return if (l.isEmpty()) isSor("${x.groupValues[1]}${if (x.groupValues[1].last { it in "aeiou" } in "aou" && x.groupValues[1] != "sunum") "larim" else "lerim"}") else "${l.size} tane: ${l.take(8).joinToString("; ", transform = ::isYaz)}."
+        }
         val m = Regex("(.*?)\\b($IS)(ler\\w*|lar\\w*|im|m|imiz|miz|um|umuz|i|u|si|su|ina|una|ima|uma|ya|ye|a|e|mi?n?a|sina|sine|ime|ine)?(?: (.*))?").matchEntire(t) ?: return null
         val (once, tur, ek, sonra) = m.destructured
         val kac = Regex("(?:daha )?kac (?:gun|hafta)(?: (?:var|kaldi|sonra))?|ne kadar (?:var|kaldi)").matches(sonra)
@@ -489,7 +493,12 @@ class Okul(
         val bugun = simdi().toLocalDate()
         val g = Zaman.gunBul(once, bugun)
         val haftaSonu = bugun.plusDays(7L - bugun.dayOfWeek.value)
-        val l = uyan(once, tur).filter { (g == null || it.gun == g) && (!Regex("\\bbu hafta\\b").containsMatchIn(once) || it.gun <= haftaSonu) }
+        // "Ocakta hangi sınavlar var", "bu ay hangi sınavlar var": ayın adı ders adı değildir.
+        val aySozu = Regex("\\b(?:$AY|ocag|aralig|mayis)(?:ta|te|da|de|taki|teki|daki|deki|ayinda|ayindaki)?\\b")
+        val ay = if (g != null) null else aySozu.find(once)?.value?.let { x -> AY.split('|').indexOfFirst { x.take(3) == it.take(3) } + 1 }
+        val buAy = g == null && Regex("\\bbu ay(?:ki)?\\b").containsMatchIn(once)
+        val oncesi = once.replace(Regex("\\b\\d{1,2} (?=$AY|ocag|aralig)"), " ").replace(aySozu, " ").replace(Regex("\\b(?:bu )?ay(?:inda|indaki|ki)?\\b|\\bdaha\\b|\\bkac\\b"), " ")
+        val l = uyan(oncesi, tur).filter { ay == null || it.gun.monthValue == ay }.filter { !buAy || it.gun.month == bugun.month && it.gun.year == bugun.year }.filter { (g == null || it.gun == g) && (!Regex("\\bbu hafta\\b").containsMatchIn(once) || it.gun <= haftaSonu) }
         val ad = TURLER.getValue(tur).ad
         if (l.isEmpty()) {
             if (isler().any { it.ad.contains(ad) }) return "Bildiğim böyle bir $ad yok."
@@ -524,12 +533,12 @@ class Okul(
         // "Cumartesi saat üçte halı saha var" yazılır; "yarın maç var" başkasının maçı olabilir.
         // "Fizik sınavı 8 Ocak'ta": bilinen dersin sınavı, sonunda tarih.
         val haber = okul && yer == s.lastIndex && yer in 1..2 && s.subList(0, yer).joinToString(" ") in DERSLER && Regex(".*\\b(?:$TARIH|$GUN_SOZU)(?: ?(?:da|de|ta|te|na|ne|a|e|ya|ye))?(?: gunu)?").matches(t)
-        if (!zorla && !benim && !haber && (!var_ && !ekle || !okul && (saati(t) == null || m.groupValues[1] == "mac")) || yer > 4) return null
+        if (!zorla && !benim && !haber && (!var_ && !ekle || !okul && (m.groupValues[1] == "mac" || saati(t) == null && (m.groupValues[1] !in GUNLUK || s.take(yer).any { Regex("\\w{2,}[nm][iu]n").matches(it) }))) || yer > 4) return null
         if (m.groupValues[1] == "saha" && s.getOrNull(yer - 1) != "hali") return null
         val saat = saati(t)
         if (!zorla && saat != null && gun.atTime(saat) <= simdi()) return null
         val tur = TURLER.getValue(m.groupValues[1])
-        val ders = kalan.subList(0, yer).joinToString(" ").trim(' ', ',').lowercase(TR)
+        val ders = kalan.subList(0, yer).joinToString(" ").trim(' ', ',').lowercase(TR).let { if (m.groupValues[1] == "parti" && it.endsWith("doğum")) "$it günü" else it }
         if (ders.split(' ').any { sade(it) in DERS_DEGIL }) return null
         return yaz(gun, if (ders.isEmpty()) tur.ad else "$ders ${tur.eki}", saat, okul, if (!okul) "" else if (m.groupValues[1] in setOf("odev", "proje", "sunum")) " Kolay gelsin!" else " Başarılar!")
     }
@@ -611,7 +620,7 @@ class Okul(
         private const val GUN_SOZU = "bugun|yarin|obur gun|$GUN"
         private const val DERS_SORUSU = "(?:(?:$DERS_ADI)(?: ders\\w*)? var mi|(?:hangi|ne|kac|ilk|son) ders\\w*(?: var| ne| hangisi| neler)?|ders\\w*(?: ne| neler| var mi| nedir| hangileri| soyle\\w*)|dersler\\w*)"
         private val OKUL = setOf("sinav", "yazili", "sozlu", "odev", "proje", "sunum", "quiz", "vize", "final", "deneme")
-        private const val IS = "sinav|yazili|sozlu|odev|proje|sunum|quiz|vize|final|deneme|randevu|disci|doktor|toplanti|mac|antrenman|konser|gezi|ucus|ucag|dugun|prova|saha|kurs|gosteri|etkinlig"
+        private const val IS = "sinav|yazili|sozlu|odev|proje|sunum|quiz|vize|final|deneme|randevu|disci|doktor|toplanti|parti|mac|antrenman|konser|gezi|ucus|ucag|dugun|prova|saha|kurs|gosteri|etkinlig"
         private const val AY = "ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik"
         private const val TARIH = "\\d{1,2} (?:$AY)"
         private const val BIR_SAAT = "bir saat sonra"
@@ -621,11 +630,13 @@ class Okul(
             "sinav" to Tur("sınav", "sınavı", "sınavın"), "yazili" to Tur("yazılı", "yazılısı", "yazılın"), "sozlu" to Tur("sözlü", "sözlüsü", "sözlün"), "odev" to Tur("ödev", "ödevi", "ödevin"),
             "proje" to Tur("proje", "projesi", "projen"), "sunum" to Tur("sunum", "sunumu", "sunumun"), "quiz" to Tur("quiz", "quizi", "quizin"), "vize" to Tur("vize", "vizesi", "vizen"),
             "final" to Tur("final", "finali", "finalin"), "deneme" to Tur("deneme", "denemesi", "denemen"),
-            "randevu" to Tur("randevu", "randevusu", "randevun"), "disci" to Tur("dişçi", "dişçisi", "dişçin"), "doktor" to Tur("doktor", "doktoru", "doktorun"), "toplanti" to Tur("toplantı", "toplantısı", "toplantın"),
+            "parti" to Tur("parti", "partisi", "partin"), "randevu" to Tur("randevu", "randevusu", "randevun"), "disci" to Tur("dişçi", "dişçisi", "dişçin"), "doktor" to Tur("doktor", "doktoru", "doktorun"), "toplanti" to Tur("toplantı", "toplantısı", "toplantın"),
             "saha" to Tur("saha", "saha", "sahan"), "mac" to Tur("maç", "maçı", "maçın"), "antrenman" to Tur("antrenman", "antrenmanı", "antrenmanın"), "konser" to Tur("konser", "konseri", "konserin"), "gezi" to Tur("gezi", "gezisi", "gezin"),
             "ucus" to Tur("uçuş", "uçuşu", "uçuşun"), "ucag" to Tur("uçak", "uçağı", "uçağın"), "dugun" to Tur("düğün", "düğünü", "düğünün"), "prova" to Tur("prova", "provası", "provan"),
             "kurs" to Tur("kurs", "kursu", "kursun"), "gosteri" to Tur("gösteri", "gösterisi", "gösterin"), "etkinlig" to Tur("etkinlik", "etkinliği", "etkinliğin"),
         )
+        /** Saati söylenmese de takvime yazılanlar: "haftaya salı dişçi var". Konser, maç gibileri başkasının olabilir. */
+        private val GUNLUK = setOf("disci", "doktor", "randevu", "toplanti", "gezi", "dugun", "parti", "kurs")
         private const val SAAT_BOS = "Ders saatlerini bilmiyorum. \"Ders saatlerim 8.30, 9.20, 10.10\" gibi söylersen aklımda tutarım."
         private const val BOS = "Ders programını bilmiyorum. \"Pazartesi derslerim: matematik, fizik, tarih\" gibi gün gün söyle, aklımda tutayım."
         private val DERSLER = DERS_ADI.split('|').toSet()

@@ -83,6 +83,7 @@ internal object Sozler {
     fun kisa(t: String, soruVardi: Boolean): String? = when {
         GIZLI.matches(t) -> "Yalnız mikrofona dokununca dinlerim. Konuştuklarımız telefonunda kalır; internet açıkken hava, döviz ve arama gibi sorularda yalnız sorduğun şey ilgili siteye gider."
         Regex("(?:tamam |hadi )?(?:sus(?: be| ya|un|ar misin|sana|abilir misin)?|kapa ceneni|sessiz ol\\w*|yeter(?: sus| artik)?|cok konustun|cok konusuyorsun)(?: artik| tini)?").matches(t) -> "Tamam, sustum. Lazım olursam buradayım."
+        Regex("(?:mola(?:m)? bitti|(?:ders )?calismaya basl(?:iyorum|adim|ayacagim))").matches(t) -> "Kolay gelsin! \"Pomodoro başlat\" dersen 25 dakikayı ben sayar, molanı haber veririm."
         Regex("(?:tini )?uyan(?:sana)?(?: tini)?").matches(t) -> "Uyandım, uyandım! Buyur."
         Regex("(?:tini )?(?:hadi )?uyu(?:sana|yabilirsin)?(?: tini)?").matches(t) -> "Gözlerimi kapıyorum. Lazım olursam bir şey yazman yeter."
         Regex("(?:sen )?(?:chatgpt|gemini|siri|alexa|claude|gpt|yapay zeka|robot|insan)(?: (?:misin|musun))(?: yoksa .*)?").matches(t) -> "Ben Tini'yim, telefonunun içinde çalışan küçük bir yapay zekâ programı."

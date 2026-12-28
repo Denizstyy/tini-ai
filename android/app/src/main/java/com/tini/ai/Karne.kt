@@ -19,7 +19,30 @@ class Karne(private val dosya: Notlar, private val simdi: () -> LocalDateTime = 
     private fun buyuk(s: String) = s.replaceFirstChar { it.titlecase(TR) }
 
     /** Söz notlarla ilgili değilse null. */
-    fun yap(t: String): String? = ekle(t) ?: sil(t) ?: gerekli(t) ?: belge(t) ?: sor(t)
+    fun yap(t: String): String? = birkac(t) ?: ikinci(t) ?: ekle(t) ?: sil(t) ?: gerekli(t) ?: belge(t) ?: sor(t)
+
+    /** "Türkçeden 70 fizikten 80 aldım". */
+    private fun birkac(t: String): String? {
+        val bir = "$DERS(?:dan|den|tan|ten)?(?: $TUR\\w*)? (\\d{1,3})"
+        val g = Regex("(?:(bugun|dun) )?(?:ben )?((?:$bir)(?: (?:ve |bir de )?$bir)+) (?:aldim|geldi|almisim|aldik)").matchEntire(t)?.groupValues ?: return null
+        val l = Regex(bir).findAll(g[2]).map { ADLAR.getValue(it.groupValues[1]) to it.groupValues[2].toInt() }.toList()
+        if (l.any { it.second > 100 }) return "Not 100'den büyük olmaz. Doğrusunu söyler misin?"
+        l.forEach { (d, p) -> ekle("${g[1]} ${sade(d)} $p aldim".trim()) ?: return null }
+        return "Yazdım: ${l.joinToString { "${it.first} ${it.second}" }}. " + if (l.all { it.second >= 70 }) "Güzel, eline sağlık!" else "Eline sağlık."
+    }
+
+    /** "Birinci yazılı 60, ortalama 70 için ikinci kaç olmalı". Hedef söylenmezse geçme notu 50'dir. */
+    private fun ikinci(t: String): String? {
+        val m = Regex("(?:ilk|birinci|1|1 inci) (?:yazili|sinav|not)\\w*(?: notum)? (\\d{1,3})\\b(.*)").matchEntire(t) ?: return null
+        val gerisi = m.groupValues[2]
+        if (!Regex("\\bkac (?:al|ol|lazim|gerek)").containsMatchIn(gerisi)) return null
+        val ilk = m.groupValues[1].toInt()
+        val hedef = Regex("\\b(\\d{2,3})\\b").find(gerisi)?.value?.toInt() ?: 50
+        if (ilk > 100 || hedef > 100) return "Not 100'den büyük olmaz. Doğrusunu söyler misin?"
+        val gerek = hedef * 2 - ilk
+        return if (gerek <= 0) "İkincisinden sıfır alsan bile ortalaman $hedef altına düşmez." else if (gerek > 100) "Olmuyor: ikincisinden 100 alsan ortalaman ${BigDecimal(ilk + 100).divide(BigDecimal(2)).stripTrailingZeros().toPlainString().replace('.', ',')} eder."
+        else "Ortalamanın $hedef olması için ikinci yazılıdan en az $gerek almalısın. Sözlü notları hesaba katmadım."
+    }
 
     private fun ekle(t: String): String? {
         val m = Regex("(?:(bugun|dun) )?(?:ben )?$DERS(?:dan|den|tan|ten)?(?: $TUR\\w*)?(?: (bugun|dun))? (\\d{1,3})(?: puan)? (?:aldim|geldi|almisim|aldik)(?: (?:cok )?(?:mutluyum|sevindim|uzgunum|uzuldum|sinirliyim))?(?: (?:cok|ya|bugun))?").matchEntire(t)
