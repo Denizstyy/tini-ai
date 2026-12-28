@@ -10,7 +10,7 @@ internal object DersHesap {
     fun bil(soz: String, t: String): String? {
         if (t.length > 130) return null
         val r = Sayilar.rakamla(t)
-        return islem(soz) ?: esitsizlik(soz) ?: ikiBilinmeyen(soz) ?: noktalar(soz, t) ?: turev(soz) ?: kimya(soz, r) ?: veri(r) ?: dizi(r) ?: siralama(r) ?: fizik(r)
+        return islem(soz) ?: esitsizlik(soz) ?: ikiBilinmeyen(soz) ?: noktalar(soz, t) ?: turev(soz) ?: kimya(soz, r) ?: veri(r) ?: gunluk(soz, r) ?: dizi(r) ?: siralama(r) ?: fizik(r)
     }
 
     private fun d(s: String) = s.replace(',', '.').toDouble()
@@ -19,7 +19,7 @@ internal object DersHesap {
 
     private val SORU = kotlin.text.Regex("\\s*(?:kaçtır|kaç eder|kaç|eder|nedir|sonucu|hesapla|çöz(?:er misin)?|çözümü|=|\\?)+\\s*$")
 
-    private fun yalin(soz: String): String = soz.lowercase(TR).trim().trimEnd('.', '?', ' ').replace(SORU, "").replace('−', '-').replace('–', '-').replace('×', '*').replace('·', '*').replace('÷', '/')
+    private fun yalin(soz: String): String = binlik(soz).lowercase(TR).trim().trimEnd('.', '?', ' ').replace(SORU, "").replace('−', '-').replace('–', '-').replace('×', '*').replace('·', '*').replace('÷', '/')
 
     /** Üs, kök ve parantezli işlem: "5² + 3", "(3+5)x2-4", "√144", "2^5". */
     private fun islem(soz: String): String? {
@@ -208,6 +208,33 @@ internal object DersHesap {
             "aciklig" -> "Açıklığı ${yaz(l.last() - l.first())}: en büyük eksi en küçük."
             else -> l.groupingBy { it }.eachCount().let { say -> val en = say.values.max(); if (en == 1) "Her sayı bir kez geçiyor; tepe değeri (mod) yok." else "Tepe değeri (mod) ${say.filterValues { it == en }.keys.joinToString(" ve ") { yaz(it) }}: en çok geçen sayı." }
         }
+    }
+
+    /** "971:4", "971 ile 2'nin farkı", "5'e 3 daha", "250'nin %40'ı". */
+    private fun gunluk(soz: String, r: String): String? {
+        val ek = "(?: ?(?:i|u|yi|yu|e|a|ye|ya|in|un|nin|nun))?"
+        val s = "(\\d{1,9}(?:,\\d{1,3})?)"
+        // "8:30" saattir; 24'ten büyük ya da sorulmuş olan bölmedir.
+        Regex("(\\d{1,9}) ?: ?(\\d{1,6})( .*|)").matchEntire(r)?.let { m ->
+            val (a, b, son) = m.destructured
+            if (son.isNotEmpty() && !Regex(" (?:kac|kac eder|kactir|eder|sonucu)").matches(son)) return null
+            if (son.isEmpty() && '=' !in soz && a.toLong() <= 24) return null
+            return if (b.toLong() == 0L) "Sıfıra bölünmez ki." else "Sonuç ${ondalik(a.toDouble() / b.toDouble())}."
+        }
+        Regex("$s$ek (?:ile|ve) $s$ek (?:arasindaki )?farki?$SON").matchEntire(r)?.let { return "Farkı ${ondalik(abs(d(it.groupValues[1]) - d(it.groupValues[2])))}." }
+        Regex("$s$ek $s daha$SON(?: eder)?").matchEntire(r)?.let { return "Sonuç ${ondalik(d(it.groupValues[1]) + d(it.groupValues[2]))}." }
+        Regex("$s mod $s$SON").matchEntire(r)?.let { m -> val b = d(m.groupValues[2]).toLong(); return if (b == 0L || ',' in m.value) null else "Kalan ${d(m.groupValues[1]).toLong() % b}." }
+        Regex("$s$ek $s (fazlasi|eksigi)$SON").matchEntire(r)?.let { val (a, b) = d(it.groupValues[1]) to d(it.groupValues[2]); return "Sonuç ${ondalik(if (it.groupValues[3] == "eksigi") a - b else a + b)}." }
+        Regex("$s$ek (?:kare)?koku$SON").matchEntire(r)?.let { return "Karekökü ${ondalik(sqrt(d(it.groupValues[1])))}." }
+        Regex("(\\d{1,6}) yil kac ay(?: eder| yapar)?").matchEntire(r)?.let { return "${it.groupValues[1].toLong() * 12} ay eder." }
+        Regex("$s (?:lira|tl) $s (?:lira|tl) daha(?: (?:kac lira|kac tl|kac para|ne kadar|kac|ne|eder|yapar|ne eder))*").matchEntire(r)?.let { return "${ondalik(d(it.groupValues[1]) + d(it.groupValues[2]))} lira." }
+        Regex("(\\d{1,6}) (?:kisi|cocuk|arkadas|ogrenci)\\w* (\\d{1,7}) (\\w+) (?:kacar|kac tane|kaca)(?: tane)?(?: (?:duser|dusuyor|alir|verilir|olur))?").matchEntire(r)?.let { m ->
+            val (k, n) = m.groupValues[1].toLong() to m.groupValues[2].toLong()
+            return if (k == 0L) null else if (n % k == 0L) "Her birine ${n / k} düşer." else "Her birine ${n / k} düşer, ${n % k} artar."
+        }
+        Regex("(?:tanesi|kilosu|adedi) $s ?(?:lira|tl)(?:dan|den) (\\d{1,5}) (?:tane |adet |kilo )?\\w+").matchEntire(r)?.let { return "${ondalik(d(it.groupValues[1]) * d(it.groupValues[2]))} lira." }
+        Regex("$s$ek %$s$ek$SON").matchEntire(r)?.let { return "Sonuç ${ondalik(d(it.groupValues[1]) * d(it.groupValues[2]) / 100)}." }
+        return null
     }
 
     private fun dizi(r: String): String? {

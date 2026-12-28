@@ -85,7 +85,10 @@ internal object Matematik {
         return null
     }
 
-    fun coz(soz: String, t: String): String? = DersHesap.bil(soz, t) ?: alisveris(Sayilar.rakamla(t)) ?: problem(Sayilar.rakamla(t)) ?: denklem(soz) ?: kesir(soz, t) ?: ozel(t) ?: sayilar(t) ?: sekil(t)
+    /** "353 x 4 - 769" yalnız işlemdir; "x" bir malın adı sanılmasın. */
+    private val YALIN_ISLEM = Regex("[\\d.,:+*/() x-]+(?: (?:kac|kac eder|eder|nedir))?")
+
+    fun coz(soz: String, t: String): String? = DersHesap.bil(soz, t) ?: (if (YALIN_ISLEM.matches(t)) null else alisveris(Sayilar.rakamla(t)) ?: problem(Sayilar.rakamla(t))) ?: denklem(binlik(soz)) ?: kesir(soz, t) ?: ozel(t) ?: sayilar(t) ?: sekil(t)
 
     private fun kesirYaz(pay: Long, payda: Long): String {
         val b = obeb(abs(pay), abs(payda)).let { if (payda < 0) -it else it }
