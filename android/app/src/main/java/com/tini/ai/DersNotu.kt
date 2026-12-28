@@ -69,6 +69,74 @@ internal object DersNotu {
         can could,can ve could,could=Can şimdi yapabilmeyi, could geçmişte yapabilmeyi ya da kibar ricayı anlatır: "I can swim. I could swim when I was five. Could you help me?" İkisinden sonra fiil yalın gelir.
         must have to,must ve have to=Must konuşanın kendi gördüğü zorunluluktur: "I must study." Have to dışarıdan gelen kuraldır: "I have to wear a uniform." Mustn't yasak, don't have to gerek yok demektir.
         simple past past continuous,past simple past continuous=Simple past bitmiş işi anlatır: "I ate dinner." Past continuous o sırada sürmekte olanı: "I was eating when you called." İkisi bir aradayken kısa iş simple past, uzun olan past continuous olur.
+        osmanli devleti,osmanli imparatorlugu=Osmanlı Devleti 1299'da Söğüt ve çevresinde Osman Gazi tarafından kuruldu. Bursa, Edirne ve İstanbul sırasıyla başkent oldu. 1 Kasım 1922'de saltanatın kaldırılmasıyla sona erdi; son padişah VI. Mehmet Vahdettin'di.
+        anadolu selcuklu devleti=Anadolu Selçuklu Devleti'ni 1077'ye doğru Süleyman Şah kurdu. İlk başkenti İznik, sonra Konya oldu. 1243 Kösedağ yenilgisinden sonra zayıfladı, 1308'de sona erdi.
+        buyuk selcuklu devleti=Büyük Selçuklu Devleti 1040'ta Dandanakan Savaşı'nı kazanan Tuğrul ve Çağrı Beyler tarafından kuruldu. En parlak dönemi Melikşah zamanıdır.
+        kavimler gocu=Kavimler Göçü 375'te Hunların batıya ilerlemesiyle başladı. Avrupa'nın etnik yapısı değişti, Roma 395'te ikiye ayrıldı ve Batı Roma 476'da yıkıldı.
+        orhun yazitlari,orhun abideleri,gokturk yazitlari=Orhun Yazıtları, 8. yüzyılda Göktürklerden kalan, Türkçenin ilk uzun yazılı metinleridir. Bilge Kağan, Kül Tigin ve Tonyukuk adına dikildi; bugün Moğolistan'dadır.
+        gokturkler,gokturk devleti=Göktürkler 552'de Bumin Kağan tarafından kuruldu. Tarihte "Türk" adını devlet adı olarak kullanan ilk devlettir; Orhun Yazıtları onlardan kaldı.
+        uygurlar=Uygurlar 744'te devlet kurdu, Maniheizm'i benimseyip yerleşik yaşama geçti. Şehirler, tapınaklar ve kitaplar bıraktılar.
+        mete han=Mete Han, Asya Hun Devleti'nin en güçlü hükümdarıdır; MÖ 209'da başa geçti. Orduda onlu sistemi kurdu; bu tarih Türk Kara Kuvvetleri'nin kuruluşu sayılır.
+        talas savasi=Talas Savaşı 751'de Abbasiler ile Çin arasında oldu. Türk boyu Karlukların yardımıyla Abbasiler kazandı; Türklerin Müslüman olması hızlandı, kâğıt yapımı yayıldı.
+        hacli seferleri=Haçlı Seferleri 1096'da başlayan, Avrupa'nın Kudüs'ü almak için yaptığı seferlerdir. Avrupalılar pusula, kâğıt ve barut gibi buluşları tanıdı; derebeylik zayıfladı.
+        cografi kesifler=Coğrafi Keşifler 15. yüzyılın sonunda başladı. Bartolomeu Dias Ümit Burnu'na (1488), Kolomb Amerika'ya (1492), Vasco da Gama Hindistan'a (1498) ulaştı. İpek ve Baharat yolları önemini yitirdi.
+        magna carta=Magna Carta 1215'te İngiltere'de imzalandı. Kralın yetkisi ilk kez yazılı bir belgeyle sınırlandı.
+        hicret=Hicret, Hz. Muhammed'in 622'de Mekke'den Medine'ye göçüdür. Hicri takvimin başlangıcı sayılır.
+        dort halife=Dört Halife dönemi 632-661 arasıdır. Sırasıyla Hz. Ebubekir, Hz. Ömer, Hz. Osman ve Hz. Ali halife oldu.
+        balkan savaslari=Balkan Savaşları 1912-1913'te oldu. Birincisinde Osmanlı, Edirne dahil Rumeli'nin çoğunu yitirdi; ikincisinde Edirne geri alındı.
+        trablusgarp savasi=Trablusgarp Savaşı 1911-1912'de İtalya ile oldu. Mustafa Kemal Derne ve Tobruk'ta savaştı. Uşi Antlaşması ile Osmanlı Kuzey Afrika'daki son toprağını yitirdi.
+        canakkale savasi,canakkale savaslari=Çanakkale Savaşı'nda İtilaf donanması 18 Mart 1915'te durduruldu, kara savaşları Ocak 1916'da bitti. Mustafa Kemal Anafartalar'da tanındı; boğaz geçilemeyince Rusya'ya yardım gidemedi.
+        kuvayi milliye,kuvayimilliye=Kuvayımilliye, işgallere karşı halkın kendi kurduğu bölgesel direniş birlikleridir. Düşmanı yavaşlattı, düzenli orduya zaman kazandırdı; sonra düzenli orduya katıldı.
+        mudanya ateskes antlasmasi,mudanya=Mudanya Ateşkes Antlaşması 11 Ekim 1922'de imzalandı; İsmet Paşa katıldı. Kurtuluş Savaşı'nın silahlı bölümü bitti, Doğu Trakya savaşılmadan alındı.
+        tevhidi tedrisat,tevhid i tedrisat=Tevhid-i Tedrisat Kanunu 3 Mart 1924'te çıktı. Bütün okullar Millî Eğitim Bakanlığına bağlandı, eğitim birleştirildi.
+        medeni kanun=Türk Medeni Kanunu 17 Şubat 1926'da kabul edildi, İsviçre'den alındı. Kadın ve erkek evlenme, boşanma ve mirasta eşit oldu; resmî nikâh zorunlu oldu.
+        kabotaj=Kabotaj Kanunu 1 Temmuz 1926'da yürürlüğe girdi. Türk kıyılarında gemi işletme hakkı yalnız Türk vatandaşlarına verildi.
+        montro,montreux=Montrö Boğazlar Sözleşmesi 20 Temmuz 1936'da imzalandı. Boğazların yönetimi bütünüyle Türkiye'ye geçti.
+        harf inkilabi,harf devrimi=Harf İnkılabı 1 Kasım 1928'de yapıldı. Arap harfleri yerine Latin kökenli Türk alfabesi kabul edildi; halkın okuması için Millet Mektepleri açıldı.
+        kadinlara secme ve secilme,kadinlara secme secilme,kadinlarin secme hakki=Türkiye'de kadınlar 1930'da belediye, 1933'te muhtarlık, 5 Aralık 1934'te milletvekili seçimlerinde seçme ve seçilme hakkı aldı.
+        cok partili hayat=İlk denemeler Terakkiperver Cumhuriyet Fırkası (1924) ve Serbest Cumhuriyet Fırkası'dır (1930). Kalıcı olarak 1946'da çok partili seçime geçildi; 1950'de iktidar seçimle değişti.
+        turkiyenin bolgeleri,turkiyede kac bolge=Türkiye'nin yedi coğrafi bölgesi vardır: Marmara, Ege, Akdeniz, İç Anadolu, Karadeniz, Doğu Anadolu, Güneydoğu Anadolu. Yüzölçümü en büyük olan Doğu Anadolu'dur.
+        yerel saat=Dünya bir meridyeni 4 dakikada döner. Doğudaki yerin yerel saati ileridir: meridyen farkı × 4 dakika. 15 meridyen bir saat eder.
+        meridyen,paralel ve meridyen=Paraleller ekvatora paralel 180 çemberdir, enlemi gösterir. Meridyenler kutuptan kutba uzanan 360 yaydır, boylamı gösterir; başlangıcı Greenwich'tir.
+        harita olcegi=Ölçek, haritadaki uzunluğun gerçeğe oranıdır. Gerçek uzunluk = haritadaki uzunluk × ölçek paydası. 1/500.000 ölçekte 1 cm, 5 kilometredir.
+        nufus yogunlugu=Nüfus yoğunluğu = nüfus ÷ yüzölçümü; kilometrekareye düşen kişi sayısıdır.
+        dunyanin hareketleri,dunyanin gunluk hareketi,dunyanin yillik hareketi=Dünya kendi ekseninde 24 saatte döner, gece ile gündüz olur. Güneş'in çevresinde 365 gün 6 saatte dolanır; eksen 23,5 derece eğik olduğu için mevsimler oluşur.
+        periyodik tablo=Periyodik tabloda 118 element artan atom numarasına göre dizilir. Yatay sıralara periyot (7), düşey sütunlara grup (18) denir. Aynı gruptakilerin özellikleri benzer.
+        hucre organelleri,organeller=Başlıca organeller: mitokondri enerji üretir, ribozom protein yapar, kloroplast fotosentez yapar, golgi paketler, lizozom sindirir, endoplazmik retikulum taşır, koful depolar. Kloroplast ve hücre duvarı bitkide vardır.
+        bitki hucresi,hayvan hucresi=Bitki hücresinde hücre duvarı, kloroplast ve büyük koful vardır, köşelidir. Hayvan hücresinde bunlar yoktur, sentrozom vardır, yuvarlağa yakındır.
+        isi ve sicaklik,isi ile sicaklik=Isı aktarılan enerjidir, joule ile, kalorimetre kabıyla ölçülür. Sıcaklık taneciklerin ortalama hareket enerjisinin göstergesidir, termometreyle, derece ile ölçülür.
+        kinetik enerji=Kinetik enerji hareket enerjisidir: ½ × kütle × hızın karesi. Hız iki katına çıkarsa kinetik enerji dört katına çıkar.
+        potansiyel enerji=Çekim potansiyel enerjisi = kütle × yer çekimi ivmesi × yükseklik. Yüksekte duran cisimde birikir; düşerken kinetik enerjiye döner.
+        basit makineler,basit makine=Basit makineler kuvvetin yönünü ya da büyüklüğünü değiştirip işi kolaylaştırır: kaldıraç, makara, eğik düzlem, çıkrık, vida, dişli. İşten kazanç sağlamazlar; kuvvetten kazanılan kadar yoldan kaybedilir.
+        kaldirma kuvveti=Sıvı, içindeki cisme yukarı doğru, taşırdığı sıvının ağırlığı kadar kuvvet uygular (Arşimet ilkesi). Cismin yoğunluğu sıvınınkinden küçükse yüzer, büyükse batar.
+        isigin kirilmasi,isik kirilmasi=Işık bir ortamdan başka yoğunlukta bir ortama eğik geçerken yön değiştirir; buna kırılma denir. Suya sokulan kalemin kırık görünmesi bundandır.
+        isigin yansimasi,isik yansimasi=Yansımada gelme açısı yansıma açısına eşittir. Düzgün yüzeyde düzgün, pürüzlü yüzeyde dağınık yansıma olur.
+        iskelet sistemi=Yetişkin insanda 206 kemik vardır. İskelet vücuda biçim verir, organları korur, kaslarla birlikte hareketi sağlar; kemik iliğinde kan hücreleri yapılır.
+        sinir sistemi=Merkezî sinir sistemi beyin, beyincik, omurilik soğanı ve omuriliktir; çevresel sinir sistemi bunları vücuda bağlar. Beyincik dengeyi, omurilik soğanı solunum gibi istemsiz işleri, omurilik refleksleri yönetir.
+        solunum sistemi=Hava burun, yutak, gırtlak, soluk borusu, bronş ve bronşçuklardan geçip akciğerlerdeki alveollere ulaşır. Oksijen kana geçer, karbondioksit dışarı verilir.
+        canlilarin siniflandirilmasi,omurgali hayvanlar,omurgalilar=Omurgalı hayvanlar beş gruptur: balıklar, iki yaşamlılar, sürüngenler, kuşlar, memeliler. Yalnız memeliler yavrularını sütle besler. Yunus ve yarasa memelidir.
+        kimyasal tepkime,kimyasal degisim,fiziksel degisim=Fiziksel değişimde maddenin yalnız görünüşü değişir: buzun erimesi, kâğıdın yırtılması. Kimyasal değişimde yeni madde oluşur: yanma, paslanma, çürüme, mayalanma. Kimyasal tepkimede toplam kütle korunur.
+        hece olcusu=Hece ölçüsünde dizelerdeki hece sayısı eşittir; en çok 7'li, 8'li ve 11'li kalıplar kullanılır. Halk şiirinin ölçüsüdür.
+        aruz olcusu=Aruz ölçüsü hecelerin uzunluk ve kısalığına, yani açık ve kapalı oluşuna dayanır. Divan şiirinin ölçüsüdür; İstiklal Marşı da aruzla yazıldı.
+        redif ve kafiye,redif kafiye,kafiye ve redif=Kafiye, dize sonlarında anlamı ya da görevi farklı seslerin benzemesidir. Redif, kafiyeden sonra gelen aynı görevli ek ya da aynı sözcüktür. Önce redif bulunur, kalanında kafiye aranır.
+        halk edebiyati=Halk edebiyatı sözlü gelenekten doğdu; dili sade, ölçüsü hecedir. Üç kolu vardır: anonim (mani, ninni, türkü), âşık (koşma, semai) ve tekke (ilahi, nefes).
+        tanzimat edebiyati=Tanzimat edebiyatı 1860'ta Tercüman-ı Ahval gazetesiyle başladı. Roman, tiyatro ve makale gibi türler girdi. Şinasi, Namık Kemal, Ziya Paşa ve Ahmet Mithat öncüleridir.
+        milli edebiyat=Millî edebiyat 1911'de Genç Kalemler dergisiyle Selanik'te başladı. "Yeni Lisan" ile sade Türkçe savunuldu. Ömer Seyfettin, Ziya Gökalp ve Ali Canip öncüleridir.
+        garip akimi,birinci yeni=Garip akımını 1941'de Orhan Veli, Oktay Rifat ve Melih Cevdet başlattı. Ölçüyü, kafiyeyi ve süslü dili bıraktılar; günlük yaşamı konu aldılar.
+        ani ve gunluk,ani ile gunluk,gunluk ile ani=Günlük, olaylar yaşandığı gün, tarih atılarak yazılır. Anı ise olayların üzerinden zaman geçtikten sonra yazılır.
+        uslu sayi,uslu sayilar,uslu ifadeler=Üslü sayılarda tabanlar aynıysa çarpmada üsler toplanır, bölmede çıkarılır; üssün üssünde çarpılır. Sıfırdan farklı her sayının sıfırıncı kuvveti 1'dir; eksi üs ters çevirir: 2⁻³ = 1/8.
+        koklu sayi,koklu sayilar,koklu ifadeler=Köklü sayılarda kök içleri aynıysa toplanır: 2√3 + 5√3 = 7√3. Çarpmada içler çarpılır: √2 × √8 = √16 = 4. Kök dışına tam kare çıkar: √12 = 2√3.
+        olasilik=Olasılık = istenen durum sayısı ÷ bütün durumların sayısı. 0 ile 1 arasındadır. Bir zarda çift gelme olasılığı 3/6 = 1/2'dir.
+        dogru oranti,ters oranti,oran oranti=Doğru orantıda biri artınca öbürü de aynı oranda artar, bölümleri sabittir. Ters orantıda biri artınca öbürü azalır, çarpımları sabittir: işçi artarsa süre kısalır.
+        cokgenin ic acilari,cokgenlerin ic acilari=Çokgenin iç açıları toplamı (n - 2) × 180 derecedir. Beşgende 540, altıgende 720. Dış açılar toplamı hep 360 derecedir.
+        kesirlerde toplama,kesir toplama,kesirleri toplama=Kesirler toplanırken önce paydalar eşitlenir, sonra paylar toplanır, payda aynı kalır: 1/2 + 1/3 = 3/6 + 2/6 = 5/6.
+        kesirlerde bolme,kesirlerde carpma=Kesirler çarpılırken pay payla, payda paydayla çarpılır. Bölmede ikinci kesir ters çevrilip çarpılır: 2/3 ÷ 4/5 = 2/3 × 5/4 = 10/12 = 5/6.
+        ozdeslik,ozdeslikler,carpanlara ayirma=Başlıca özdeşlikler: (a + b)² = a² + 2ab + b², (a - b)² = a² - 2ab + b², a² - b² = (a - b)(a + b).
+        ortalama medyan mod,mod medyan,medyan=Aritmetik ortalama toplamın sayıya bölümüdür. Medyan, küçükten büyüğe dizilince ortadaki değerdir. Mod en çok tekrar edendir. Açıklık en büyük ile en küçüğün farkıdır.
+        basit elektrik devresi=Basit elektrik devresinde pil, iletken kablo, ampul ve anahtar bulunur. Seri bağlı ampuller sönük yanar, biri sönünce hepsi söner; paralel bağlılar parlak yanar ve birbirini etkilemez.
+        geri donusum=Geri dönüşüm, atıkların işlenip yeniden ham maddeye çevrilmesidir. Kâğıt, cam, metal ve plastik ayrı toplanır; enerji ve ham madde korunur.
+        paragraf nasil yazilir,kompozisyon nasil yazilir=Kompozisyon giriş, gelişme ve sonuçtan oluşur. Girişte konu tanıtılır, gelişmede örnek ve nedenlerle açıklanır, sonuçta düşünce toparlanır. Önce konu ve ana düşünce belirlenir.
+        verimli ders calisma,nasil ders calismaliyim,ders calisma yontemi=Verimli çalışmak için 25 dakika çalışıp 5 dakika ara ver, telefonu uzağa koy, okuduğunu kitabı kapatıp kendi sözünle anlat, konuyu bir gün ve bir hafta sonra tekrar et, bol soru çöz.
         comparative superlative,comparative=Kısa sıfata karşılaştırmada -er, en üstünlükte the ... -est gelir: tall, taller, the tallest. Uzun sıfatta more ve the most: more beautiful, the most beautiful. Düzensiz: good, better, the best; bad, worse, the worst.
     """.trimIndent().lines().flatMap { l -> val (k, v) = l.split('=', limit = 2); k.split(',').map { it.trim() to v.trim() } }.toMap()
 
@@ -82,6 +150,7 @@ internal object DersNotu {
         if (s.size > 30 || !SORAR.containsMatchIn(t)) return null
         fun uyar(k: String): Boolean = k.split(' ').let { p -> (p.size > 1 || p[0].length >= 4) && p.all { x -> s.any { gecer(it, x.removeSuffix("si").let { y -> if (y.length >= 4 && p.size > 1) y else x }) } } }
         val bulunan = (NOTLAR.entries + ek.entries).filter { uyar(it.key) }.sortedByDescending { it.key.length }.map { it.value }.distinct().take(2)
-        return bulunan.joinToString(" ").ifEmpty { null }
+        // Telefonda her fazla söz bekletir: ikinci not ancak ikisi kısaysa gider.
+        return if (bulunan.sumOf { it.length } <= 420) bulunan.joinToString(" ").ifEmpty { null } else bulunan[0]
     }
 }
