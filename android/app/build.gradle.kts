@@ -30,8 +30,8 @@ android {
         applicationId = "com.tini.ai"
         minSdk = 26
         targetSdk = 37
-        versionCode = 63
-        versionName = "1.59.0"
+        versionCode = 64
+        versionName = "1.60.0"
         ndk.abiFilters += abi
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

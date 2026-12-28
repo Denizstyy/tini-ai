@@ -936,4 +936,16 @@ class EllerTest {
         assertEquals(Gunluk.EN_COK, cok.size); assertEquals(kalan, cok.take(7)); assertEquals("en yenisi kalır", "${gun.plusDays(1199)} su 1", cok.last())
         assertEquals(kalan, Gunluk.buda(kalan))
     }
+
+    @Test fun hatirlatici_gunluk_sozler() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        // Önce uzak, sonra yakın olan kurulur: "ilk" listede ilk görünendir, ilk kurulan değil.
+        der("yarın 9'da çöpü çıkarmayı hatırlat", "yarın"); der("5 dakika sonra ocağı kapatmayı hatırlat", "5 dakika")
+        der("ilk hatırlatıcıyı sil", "Sildim: ocağı"); der("çöpü hatırlatmayı iptal et", "Sildim: çöpü"); der("hatırlatıcılarım neler", "yok")
+        der("ayın 20 sinde faturayı hatırlat", ": faturayı."); der("her ayın 5 inde kirayı hatırlat", ": kirayı.")
+        der("akşamları 9'da kitap okumayı hatırlat", "her gün saat 21.00", ": kitap okumayı."); der("sabahları vitamin içmeyi hatırlat", "Saat kaçta"); der("8'de", "her gün saat 8.00", ": vitamin içmeyi.")
+        der("yarım saat sonra ocağı kapat de", "30 dakika", "ocağı kapat"); assertNull(eller.yap("sabahları kahvaltı yapmak iyi mi"))
+        der("pazartesi 1. ders matematik 2. ders fizik 3. ders tarih", "Pazartesi: matematik, fizik, tarih"); der("programımı göster", "matematik, fizik, tarih"); assertNull(eller.yap("salı 1. ders matematik mi 2. ders fizik mi"))
+        der("markete 50 lira harcadım", "50"); der("en çok neye harcadım", "market"); der("harcamalarımı göster", "market")
+    }
 }

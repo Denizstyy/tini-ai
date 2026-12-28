@@ -895,13 +895,19 @@ class Eller(
         if (!Regex("\\bhatirlat").containsMatchIn(t)) return null
         val bugun = simdi().toLocalDate()
         if (Regex("\\bhatirlatici\\w*.*\\b(sil|iptal|temizle|kaldir)\\w*").containsMatchIn(t)) {
-            val h = hatirlaticilar.hepsi().sortedBy { it.no }
+            // "İlk hatırlatıcı" listede ilk görünen, yani en yakın olandır; "son" ise son kurulan.
+            val h = hatirlaticilar.hepsi().let { l -> if (Regex("\\b(?:ilk|birinci|1)\\b").containsMatchIn(t)) l.sortedBy { it.zaman } else l.sortedBy { it.no } }
             if (h.isEmpty()) return cevap("Kurulu hatırlatıcın yok.")
             val ne = t.substringBefore("hatirlatici").trim()
             val hepsi = ne.split(' ').all { it in SECME_DISI } && Regex("\\bhatirlaticilar|\\b(hepsi|butun|tum)").containsMatchIn(t)
             if (!hepsi) return birini(h, ne, "hatırlatıcı", { it.metin }) { x -> x.forEach { hatirlaticilar.sil(it.no) } }
             h.forEach { hatirlaticilar.sil(it.no) }
             return cevap(if (h.size == 1) "Hatırlatıcıyı sildim: ${h[0].metin}." else "${h.size} hatırlatıcıyı sildim.")
+        }
+        // "Çöpü hatırlatmayı iptal et", "ilacı artık hatırlatma".
+        Regex("(.+?) (?:hatirlatmayi|hatirlatmani) (?:iptal et|birak|kes|kaldir|sil)\\w*|(.+?) artik hatirlatma").matchEntire(t)?.let { m ->
+            val h = hatirlaticilar.hepsi().sortedBy { it.zaman }
+            return if (h.isEmpty()) cevap("Kurulu hatırlatıcın yok.") else birini(h, m.groupValues[1] + m.groupValues[2], "hatırlatıcı", { it.metin }) { x -> x.forEach { hatirlaticilar.sil(it.no) } }
         }
         Regex("(.+?) hatirlatici(?:lar|larim|larimi|m)?(?: (?:ne|neler|soyle\\w*|oku\\w*|goster\\w*|var mi))?").matchEntire(t)?.let { m ->
             val ad = m.groupValues[1].replace(Regex("(?<=yarin|bugun)k[iu]$"), "")
@@ -1882,7 +1888,7 @@ class Eller(
         /** "Beni 6 buçukta kaldır" uyandırmaktır; saat yoksa başka bir şey istenmiş olabilir. */
         private val KALDIR = Regex("(?<=^beni\\s.{0,40}(?:\\d|buçuk|çeyrek|birde|ikide|üçte|dörtte|beşte|altıda|yedide|sekizde|dokuzda|onda).{0,12}\\s)kald[ıi]r(?=(?:[ıi]r\\s+m[ıi]s[ıi]n|sana)?[\\s?.!]*$)", RegexOption.IGNORE_CASE)
         /** "20 dakika sonra fırına bak de": o zaman söylenecek söz. */
-        private val BANA_DE = Regex("^((?:bana\\s+)?\\d{1,3}\\s+(?:dakika|dk|saat)\\s+sonra\\s+.{3,80}?)\\s+(?:de|diye\\s+seslen|diye\\s+haber\\s+ver)(?=[\\s.!]*$)", RegexOption.IGNORE_CASE)
+        private val BANA_DE = Regex("^((?:bana\\s+)?(?:\\d{1,3}|yarım|bir)\\s+(?:dakika|dk|saat)\\s+sonra\\s+.{3,80}?)\\s+(?:de|diye\\s+seslen|diye\\s+haber\\s+ver)(?=[\\s.!]*$)", RegexOption.IGNORE_CASE)
         private val YAKIN = "(?:kardes|abi|abla|agabey|anne|baba|dede|nine|babaanne|anneanne|teyze|hala|amca|dayi|kuzen|sevgili|ogretmen|okul|kedi|kopek|kus|balik|hamster|tavsan)"
         private val HER_KAC = Regex("(?<!\\p{L})her\\s+(\\d{1,2}|iki|üç|dört|beş|altı|sekiz|on)\\s+(saatte|günde|haftada)(?!\\p{L})(?:\\s+bir(?!\\p{L}))?", RegexOption.IGNORE_CASE)
         private val SAYI = Regex("\\d+(?:[.,]\\d+)?")
