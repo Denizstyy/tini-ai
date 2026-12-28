@@ -3,6 +3,7 @@ package com.tini.ai
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import java.util.Locale
@@ -58,6 +59,21 @@ fun formulsuz(metin: String): String {
     return s.replace("^°", "°").replace("^{°}", "°")
 }
 
+/** Cevabın bir parçası; [kod] ise üç tırnak arasındaki program. */
+data class Parca(val metin: String, val kod: Boolean)
+
+/** Yazıyı ve kodu ayırır. Akarken kapanmamış kod da koddur. */
+fun parcala(metin: String): List<Parca> {
+    if ("```" !in metin) return listOf(Parca(metin, false))
+    return metin.split("```").mapIndexed { i, s ->
+        // İlk satır yalnız dilin adıysa ("python") koda girmez.
+        if (i % 2 == 1) Parca(s.replace(Regex("^[ \\t]*[\\w+#.-]*[ \\t]*(?:\\r?\\n|$)"), "").trimEnd(), true) else Parca(s.trim('\n', '\r', ' '), false)
+    }.filter { it.metin.isNotEmpty() }
+}
+
+/** Panoya giden yazı: işaretler gider, kod olduğu gibi kalır. */
+fun kopyalik(metin: String): String = parcala(metin).joinToString("\n\n") { if (it.kod) it.metin else bicimli(it.metin).text }
+
 /** Sesli okunacak yazı: emoji, kod ve işaretler çıkar. */
 fun okunur(metin: String): String = formulsuz(metin)
     .replace(Regex("(?<=[\\p{N}\\p{L})])\\s*[×·]\\s*(?=[\\p{N}\\p{L}(√])|(?<=\\d) ?\\* ?(?=\\d)"), " çarpı ").replace(Regex("\\s*÷\\s*"), " bölü ").replace(Regex("(?<=\\d)/(?=\\d{1,3}(?!\\d|/))(?<!/\\d{1,2}/)"), " bölü ")
@@ -76,9 +92,9 @@ fun bicimli(ham0: String): AnnotatedString = buildAnnotatedString {
         val s = (baslik ?: ham).replace(Regex("^(\\s*)[*-]\\s+(?=\\S)"), "$1• ")
         if (baslik != null) pushStyle(koyu)
         var son = 0
-        for (m in Regex("\\*\\*(?=\\S)(.+?)(?<=\\S)\\*\\*").findAll(s)) {
+        for (m in Regex("\\*\\*(?=\\S)(.+?)(?<=\\S)\\*\\*|`([^`]+)`").findAll(s)) {
             append(s.substring(son, m.range.first))
-            withStyle(koyu) { append(m.groupValues[1]) }
+            if (m.groupValues[2].isNotEmpty()) withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(m.groupValues[2]) } else withStyle(koyu) { append(m.groupValues[1].replace("`", "")) }
             son = m.range.last + 1
         }
         append(s.substring(son))
@@ -89,12 +105,26 @@ fun bicimli(ham0: String): AnnotatedString = buildAnnotatedString {
 /** Akarak gelen cevabı cümlelere böler; böylece Tini cevabın sonunu beklemeden konuşur. */
 class CumleBolucu {
     private val tampon = StringBuilder()
+    private var kodda = false
 
     fun ekle(parca: String): List<String> {
         tampon.append(parca)
         val cikan = ArrayList<String>()
         while (true) {
-            val m = SON.findAll(tampon).firstOrNull { it.range.last + 1 >= EN_KISA } ?: break
+            val tirnak = tampon.indexOf("```")
+            // Program sesli okunmaz: kapanana kadar atlanır.
+            if (kodda) {
+                if (tirnak < 0) { if (tampon.length > 2) tampon.delete(0, tampon.length - 2); break }
+                tampon.delete(0, tirnak + 3); kodda = false
+                continue
+            }
+            val m = SON.findAll(tampon).firstOrNull { it.range.last + 1 >= EN_KISA }
+            if (tirnak >= 0 && (m == null || m.range.last >= tirnak)) {
+                tampon.substring(0, tirnak).trim().let { if (it.isNotEmpty()) cikan += it }
+                tampon.delete(0, tirnak + 3); kodda = true
+                continue
+            }
+            if (m == null) break
             val c = tampon.substring(0, m.range.last + 1).trim()
             tampon.delete(0, m.range.last + 1)
             if (c.isNotEmpty()) cikan += c
@@ -102,7 +132,7 @@ class CumleBolucu {
         return cikan
     }
 
-    fun bitir(): String? = tampon.toString().trim().also { tampon.clear() }.ifEmpty { null }
+    fun bitir(): String? = (if (kodda) "" else tampon.toString().trim()).also { tampon.clear(); kodda = false }.ifEmpty { null }
 
     private companion object {
         const val EN_KISA = 12

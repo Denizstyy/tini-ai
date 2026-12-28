@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -437,8 +438,12 @@ private fun MesajSatiri(m: Mesaj, degisir: Boolean, buyut: (String) -> Unit) = B
         }
     } else {
         Column(Modifier.widthIn(max = 560.dp).padding(end = 24.dp)) {
-            SelectionContainer {
-                Text(remember(m.metin) { bicimli(m.metin) }, fontSize = 17.sp, lineHeight = 26.sp, color = if (m.hata) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground)
+            val parcalar = remember(m.metin) { parcala(m.metin) }
+            parcalar.forEachIndexed { i, p ->
+                if (i > 0) Spacer(Modifier.height(10.dp))
+                if (p.kod) KodKutusu(p.metin) else SelectionContainer {
+                    Text(remember(p.metin) { bicimli(p.metin) }, fontSize = 17.sp, lineHeight = 26.sp, color = if (m.hata) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground)
+                }
             }
             m.resim?.let {
                 Spacer(Modifier.height(8.dp))
@@ -454,6 +459,21 @@ private fun MesajSatiri(m: Mesaj, degisir: Boolean, buyut: (String) -> Unit) = B
     }
 }
 
+/** Program parçası: satırlar bölünmez, yana kayar; yalnız kodu kopyalayan düğmesi vardır. */
+@Composable
+private fun KodKutusu(kod: String) {
+    val c = LocalContext.current
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))) {
+        SelectionContainer {
+            Text(kod, Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 12.dp), fontSize = 15.sp, lineHeight = 22.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, softWrap = false)
+        }
+        TextButton({ panoya(c, kod) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) { Text("Kodu kopyala") }
+        Text("Kodda yanılabilirim, çalıştırıp dene.", Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun panoya(c: android.content.Context, metin: String) = c.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Tini", metin))
+
 /** Son cevabın altında: kopyala, sesli oku; cevap olmadıysa yeniden dene. */
 @Composable
 private fun CevapDugmeleri(m: Mesaj, tekrarOlur: Boolean, konusabilir: Boolean) {
@@ -464,7 +484,7 @@ private fun CevapDugmeleri(m: Mesaj, tekrarOlur: Boolean, konusabilir: Boolean) 
             if (tekrarOlur) OutlinedButton(sohbet::yenidenDene) { Text("Yeniden dene") }
         } else {
             val bosluk = androidx.compose.foundation.layout.PaddingValues(end = 20.dp)
-            TextButton({ c.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Tini", bicimli(m.metin).text)) }, contentPadding = bosluk) { Text("Kopyala") }
+            TextButton({ panoya(c, kopyalik(m.metin)) }, contentPadding = bosluk) { Text("Kopyala") }
             if (konusabilir && m.metin.endsWith("…")) TextButton({ sohbet.yaz("Devam et") }, contentPadding = bosluk) { Text("Devam et") }
             if (konusabilir) TextButton({ sohbet.sesliOku(m.metin) }, contentPadding = bosluk) { Text("Sesli oku") }
         }

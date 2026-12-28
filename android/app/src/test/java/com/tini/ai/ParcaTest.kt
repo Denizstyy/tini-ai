@@ -17,6 +17,20 @@ class ParcaTest {
         assertEquals("Merhaba, 20'ye %5", okunur("**Merhaba**, 20'ye %5 😊"))
     }
 
+    @Test fun kod_ayri_gorunur_ve_okunmaz() {
+        val m = "Şöyle yaz:\n\n```python\na = 3\nprint(a ** 2)\n```\n\nBu `print` ekrana yazar."
+        assertEquals(listOf(Parca("Şöyle yaz:", false), Parca("a = 3\nprint(a ** 2)", true), Parca("Bu `print` ekrana yazar.", false)), parcala(m))
+        assertEquals("Şöyle yaz:\n\na = 3\nprint(a ** 2)\n\nBu print ekrana yazar.", kopyalik(m)); assertEquals("akarken yarım kod", Parca("x = 1", true), parcala("Bak:\n```py\nx = 1").last())
+        for (n in 1..9) { val b = CumleBolucu(); assertEquals("$n", "Şöyle yaz: Bu `print` ekrana yazar.", (m.chunked(n).flatMap { b.ekle(it) } + listOfNotNull(b.bitir())).joinToString(" ")) }
+        CumleBolucu().let { b -> b.ekle("Bak: ```x = 1\n"); assertEquals(null, b.bitir()) }
+    }
+
+    @Test fun kod_istegi_ayirt_edilir() {
+        for (x in listOf("Python'da ekrana merhaba yazdır", "Sayı tahmin oyunu yapan python kodu yaz", "Html ile basit bir sayfa yap", "çift sayıları toplayan program yaz", "C# ile hesap makinesi yap", "c++ ile merhaba yazdır", "Python'da liste nasıl sıralanır", "javascript kodumu düzelt")) assertTrue(x, Zihin.kodIstendi(x))
+        for (x in listOf("Python nedir", "python nasıl öğrenilir", "indirim kodu yaz", "bana ders programı yaz", "programımı yaz", "Java adası nerede", "yarın python dersim var", "python yılanı ne yer", "kompozisyon yaz")) assertFalse(x, Zihin.kodIstendi(x))
+        val i = Zihin.istek("", emptyList(), "Python'da ekrana merhaba yazdır", null).toString(); assertTrue(i, "ters tırnak" in i && "\"max_tokens\":1000" in i)
+    }
+
     @Test fun whisper_uydurmalari_atilir() {
         assertEquals("", Kulak.temizle(" Altyazı M.K.")); assertEquals("", Kulak.temizle("[Müzik]")); assertEquals("", Kulak.temizle("İzlediğiniz için teşekkürler."))
         assertEquals("Saat kaç?", Kulak.temizle(" Saat kaç?"))
