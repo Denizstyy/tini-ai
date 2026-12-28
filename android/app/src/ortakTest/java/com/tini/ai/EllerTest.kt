@@ -765,6 +765,30 @@ class EllerTest {
         assertNull(eller.yap("asal sayıları sevmiyorum"))
     }
 
+    @Test fun devam_sozleri() {
+        val an = LocalDateTime.of(2026, 12, 24, 15, 5); val yok = "http://127.0.0.1:1"
+        val tel = SahteTelefon(); val hat = BellekHatirlatici(); val nt = BellekNot(); val ls = BellekNot(); val d = BellekNot(); val tk = BellekNot(); val gl = BellekNot(); val kr = BellekNot()
+        var saat = an
+        fun yeni() = Eller(tel, Internet(yok, yok, yok, yok, yok), nt, BellekNot(), hat, { Ayar() }, {}, liste = ls, okul = Okul(d, tk, hat) { saat }, karne = Karne(kr) { saat }, gunluk = Gunluk(gl) { saat }) { saat }
+        var e = yeni()
+        fun der(soz: String, vararg gecen: String) = (e.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("geri al", "bulamadım"); der("yarın 7 buçukta alarm kur", "7.30"); der("yok 8 olsun", "8.00", "Öncekini"); der("onu iptal et", "Alarmlarını açtım")
+        der("yarın 5'te dişçiyi hatırlat", "17.00"); der("6 yap onu", "18.00"); assertEquals(1, hat.l.size); der("10 dakika daha ekle", "18.10"); assertEquals(1, hat.l.size); der("onu sil", "Geri aldım"); assertEquals(0, hat.l.size)
+        der("süt ekmek al listeye", "ekmek"); der("yumurta da ekle", "yumurta"); der("sütü çıkar", "süt"); assertEquals(listOf("ekmek", "yumurta"), ls.l); der("geri al", "Geri aldım"); assertEquals(setOf("süt", "ekmek", "yumurta"), ls.l.toSet())
+        der("matematikten 80 aldım", "80"); der("yanlış yazdım 90 olacaktı", "Düzelttim", "90"); assertEquals(1, kr.l.size); der("saat kaç", "15.05"); der("geri al", "Geri aldım"); assertEquals(0, kr.l.size)
+        der("bugün 50 soru çözdüm", "50"); der("20 daha çözdüm", "70"); der("onu geri al", "20"); der("bugün kaç soru çözdüm", "50")
+        der("5 ocakta fizik sınavım var", "5 Ocak"); assertNull(e.yap("saat 10 olsun")); e = yeni(); der("7 ocakta kimya sınavım var", "7 Ocak"); der("yok 8 ocak", "8 Ocak"); der("kimya sınavım ne zaman", "8 Ocak"); der("onu sil", "Sildim"); assertTrue("${tk.l}", tk.l.none { "kimya" in it })
+        der("yarın fizik ödevim var", "yarın"); der("cumartesiye olsun", "Düzelttim"); assertTrue("${tk.l}", tk.l.any { it.startsWith("2026-12-26") })
+        der("fıkra anlat"); assertTrue(e.yap("bir tane daha") is ElSonucu.Cevap); der("12 kere 12", "144"); der("ona 6 ekle", "150"); der("yarısı kaç", "75"); der("ispanyanın başkenti", "Madrid"); der("peki fransanın", "Paris"); der("kedi ingilizce", "cat"); der("peki köpek", "dog")
+        der("feneri aç", "açtım"); der("kapat", "kapattım"); assertEquals("fener:false", tel.olan.last())
+        der("hatırlat", "Neyi"); der("sütü al", "Ne zaman"); der("akşam 7'de", "19.00", "sütü al")
+        der("Ali'ye 50 lira borç verdim", "50"); der("20 sini verdi", "30 lira daha"); der("Ali bana ne kadar borçlu", "30"); der("hepsini ödedi", "ödeştiniz")
+        // Araya söz girince ya da vakit geçince "onu sil" bir şey silmez.
+        der("bunu not al: kapı 12", "Not aldım"); assertNull(e.yap("dün çok güzel bir gündü bence")); assertNull(e.yap("onu sil")); assertEquals(1, nt.l.size)
+        der("bunu not al: kapı 13", "Not aldım"); saat = an.plusMinutes(11); assertNull(e.yap("onu sil")); der("geri al", "bulamadım"); assertEquals(2, nt.l.size)
+        assertNull(e.yap("bir tane daha")); assertNull(e.yap("yok 8 olsun"))
+    }
+
     @Test fun bozuk_sozler_hata_vermez() {
         // Rastgele bozulmuş sözler: ne anlaşılırsa anlaşılsın, kurallardan hata çıkmaz.
         val r = kotlin.random.Random(3)

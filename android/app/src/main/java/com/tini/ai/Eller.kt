@@ -142,7 +142,93 @@ class Eller(
         .replace(Regex(" (?:lutfen|tini|hadi)$"), "")
 
     /** [resme]: Tini az önce gösterilen bir resme bakıyor; "soldaki kim?", "süt kaç lira?" o resme sorulmuştur. */
-    fun yap(soz: String, resme: Boolean = false, anlat: (String) -> Unit = {}): ElSonucu? = yapHazir(soz.replace(UNUTTURMA, "hatırlat").replace(KALDIR, "uyandır").replace(BANA_DE, "$1 hatırlat").replace(HER_KAC) { "${it.groupValues[1]} ${it.groupValues[2]} bir" }.let { if (UYARI.containsMatchIn(it)) it.replace(UYAR, "hatırlat") else it }, resme, anlat)
+    /** Son iş: "yok 8 olsun", "onu geri al", "bir tane daha" buna söylenir. [ilk]: konuyu açan söz; [soz]: Tini sorduysa cevabıyla birlikte. */
+    private class Is(
+        val an: LocalDateTime, val ilk: String, val soz: String, val cevap: String,
+        val once: List<List<String>>, val sonra: List<List<String>>, val eklenen: List<Hatirlatma>, val silinen: List<Hatirlatma>,
+    ) {
+        val degisti get() = once != sonra || eklenen.isNotEmpty() || silinen.isNotEmpty()
+        val ekledi get() = eklenen.isNotEmpty() || once.indices.any { (sonra[it] - once[it].toSet()).isNotEmpty() }
+        val alarm get() = cevap.startsWith("Alarmı ")
+    }
+    private var onceki: Is? = null
+    /** Bir şey yazan ya da silen son iş; araya başka soru girse de "geri al" bunu bulur. */
+    private var degisen: Is? = null
+    private val depolar = listOfNotNull(notlar, hafiza, liste, okul?.dersler, okul?.takvim, karne?.dosya, gunluk?.dosya, kartlar, yanlislar)
+
+    fun yap(soz: String, resme: Boolean = false, anlat: (String) -> Unit = {}): ElSonucu? {
+        val soruldu = bekleyen?.let { it.an.plusMinutes(3) > simdi() } == true
+        if (!resme && !soruldu) devam(soz, anlat)?.let { return it }
+        return isle(soz, resme, anlat, if (soruldu) onceki else null)
+    }
+
+    private fun devam(soz: String, anlat: (String) -> Unit): ElSonucu? {
+        val t = hazirla(soz)
+        val o = onceki?.takeIf { it.an.plusMinutes(10) > simdi() }
+        val d = degisen?.takeIf { it.an.plusMinutes(10) > simdi() }
+        when (Devam.geriMi(t)) {
+            true -> return if (d != null && (o === d || o?.alarm != true)) geriAl(d) else if (o?.alarm == true) alarmiKapat() else cevap("Geri alacak bir iş bulamadım. Son on dakikada yazdığım ya da sildiğim bir şeyi geri alabilirim.")
+            // "Süt notunu sil" sonrası "son notu sil" geri almak değil, bir şey daha silmektir.
+            false -> if (o != null && (o.degisti || o.alarm) && (o.ekledi || o.alarm || !Regex("\\b(?:sil|kaldir|unut)\\b").containsMatchIn(t)) && (" notu" !in t || o.cevap.startsWith("Not aldım"))) return if (o.degisti) geriAl(o) else alarmiKapat()
+            null -> {}
+        }
+        if (o == null) return null
+        if (o.eklenen.size == 1 && o.silinen.isEmpty()) Regex("(?:onu )?(\\d{1,3}) (dakika|dk|saat) (?:daha|sonraya|ileri|gec|ertele)(?: (?:ekle|al|ertele|at|uzat|kaydir|olsun))?").matchEntire(t)?.let { m ->
+            val h = hatirlaticilar.hepsi().firstOrNull { it.no == o.eklenen[0].no } ?: return@let
+            val yeni = if (m.groupValues[2] == "saat") h.zaman.plusHours(m.groupValues[1].toLong()) else h.zaman.plusMinutes(m.groupValues[1].toLong())
+            val eski = hatirlaticilar.hepsi()
+            hatirlaticilar.sil(h.no); hatirlaticilar.ekle(yeni, h.metin, h.tekrar, h.her)
+            val c = "Tamam, ${Zaman.anYaz(yeni, simdi().toLocalDate())} hatırlatırım: ${h.metin}."
+            hatirla(Is(simdi(), o.ilk, o.soz, c, o.once, o.sonra, hatirlaticilar.hepsi() - eski.toSet(), emptyList()))
+            return cevap(c)
+        }
+        if (o.degisti || o.alarm) Devam.duzelt(soz, t, o.soz)?.let { y ->
+            // "5'te hatırlat" akşama kurulduysa "6 olsun" da akşam altıdır.
+            val aksam = o.eklenen.size == 1 && o.eklenen[0].zaman.hour in 13..22 && "hatırlat" in y && !Regex("\\b(?:sabah|aksam|ogle\\w*|gece|dakika|saat sonra)\\b").containsMatchIn(t + " " + hazirla(y))
+            val yeni = if (aksam) Regex("(?<!\\d)([1-9]|1[01])(?=(?:[.:]\\d{2})?['’]?(?:[dty][ae]|[ae])?(?!\\p{L}|\\d))").replace(y) { "${it.value.toInt() + 12}" } else y
+            if (o.degisti) cevir(o, geri = true)
+            val r = isle(yeni, false, anlat, null)
+            if (r is ElSonucu.Cevap && bekleyen == null) return if (o.alarm) r.copy(metin = r.metin + " Öncekini alarm listenden kapatabilirsin.") else r.copy(metin = "Düzelttim. " + r.metin)
+            if (r != null) return r
+            if (o.degisti) cevir(o, geri = false)
+            onceki = o; degisen = d
+        }
+        return Devam.ac(soz, t, o.ilk, hazirla(o.ilk), o.cevap)?.let { yeni -> isle(yeni, false, anlat, null) }
+    }
+
+    private fun alarmiKapat() = acildi(telefon.alarmlar(), "Alarmlarını açtım. Kapatmayı oradan yapabilirsin, Android bana bırakmıyor.", ALARM_YOK)
+
+    private fun hatirla(i: Is) { onceki = i; if (i.degisti) degisen = i }
+
+    /** [geri]: işin yazdığını siler, sildiğini geri koyar; değilse işi yeniden uygular. Arada eklenenlere dokunmaz. */
+    private fun cevir(i: Is, geri: Boolean) {
+        depolar.forEachIndexed { n, depo ->
+            val (eski, yeni) = if (geri) i.sonra[n] to i.once[n] else i.once[n] to i.sonra[n]
+            if (eski == yeni) return@forEachIndexed
+            val simdiki = depo.oku()
+            depo.yaz(if (simdiki == eski) yeni else simdiki.toMutableList().apply { (eski - yeni.toSet()).forEach { remove(it) }; addAll((yeni - eski.toSet()).filter { it !in this }) })
+        }
+        for (h in if (geri) i.eklenen else i.silinen) hatirlaticilar.hepsi().firstOrNull { it.metin == h.metin && it.zaman == h.zaman }?.let { hatirlaticilar.sil(it.no) }
+        for (h in if (geri) i.silinen else i.eklenen) if (h.zaman > simdi()) hatirlaticilar.ekle(h.zaman, h.metin, h.tekrar, h.her)
+    }
+
+    private fun geriAl(i: Is): ElSonucu {
+        cevir(i, geri = true)
+        onceki = null; degisen = null
+        return cevap("Geri aldım: \"${i.soz.trim().take(80)}\" dediğini yok saydım.")
+    }
+
+    /** İşi yapar ve sonra gelecek "onu geri al" gibi sözler için aklında tutar. [sorulan]: Tini'nin sorusunu doğuran iş. */
+    private fun isle(ham: String, resme: Boolean, anlat: (String) -> Unit, sorulan: Is?): ElSonucu? {
+        val soz = ham.replace(UNUTTURMA, "hatırlat").replace(KALDIR, "uyandır").replace(BANA_DE, "$1 hatırlat").replace(HER_KAC) { "${it.groupValues[1]} ${it.groupValues[2]} bir" }.let { if (UYARI.containsMatchIn(it)) it.replace(UYAR, "hatırlat") else it }
+        val once = depolar.map { it.oku() }
+        val hOnce = hatirlaticilar.hepsi()
+        val r = yapHazir(soz, resme, anlat)
+        if (r !is ElSonucu.Cevap) { onceki = null; return r }
+        val hSonra = hatirlaticilar.hepsi()
+        hatirla(Is(simdi(), sorulan?.ilk ?: ham, if (sorulan != null) "${sorulan.soz} $ham" else ham, r.metin, once, depolar.map { it.oku() }, hSonra - hOnce.toSet(), hOnce - hSonra.toSet()))
+        return r
+    }
 
     private fun yapHazir(soz: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? {
         val t = hazirla(soz)
@@ -774,6 +860,10 @@ class Eller(
         if (!Regex("\\bhatirlat(sana|ir misin|irsin|iver|abilir misin|mani istiyorum)?( misin)?$|\\bhatirlatici\\w* (kur|ekle|olustur)|^hatirlat\\b|\\bhatirlat (bana|beni)$|\\bhatirlat(?: misin)? (?:her|yarin|bugun|obur|haftaya|aksam|sabah|ogle\\w*|gece|saat|\\d+|yarim|pazartesi|sali|carsamba|persembe|cuma\\w*|pazar)(?: \\S+){0,5}$").containsMatchIn(t)) return null
         if (Regex("\\bhatirlat (?:dersem|deyince|ne demek|nasil)\\b").containsMatchIn(t)) return cevap("\"Yarın 7'de çantamı hazırlamayı hatırlat\" gibi söyle; zamanı gelince bildirim gönderirim.")
         val metin = Zaman.geriye(soz).ifEmpty { "Hatırlatma" }
+        if (metin == "Hatırlatma" && Regex("hatirlat(?: (?:bana|beni|misin))?|bana hatirlat|(?:bir )?hatirlatici (?:kur|ekle|olustur)").matches(t)) return sor("Neyi, ne zaman hatırlatayım?", serbest = true) { s, c ->
+            val ne = Zaman.geriye("$s hatırlat").ifEmpty { "Hatırlatma" }
+            hatirlaKur(c, ne) ?: sor("Ne zaman hatırlatayım?", serbest = true) { _, z -> hatirlaKur(z, ne) }
+        }
         return hatirlaKur(t, metin) ?: sor("Ne zaman hatırlatayım?", serbest = true) { _, c -> hatirlaKur(c, metin) }
     }
 

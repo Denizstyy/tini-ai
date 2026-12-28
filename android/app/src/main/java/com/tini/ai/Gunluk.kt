@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** Söylenen harcamalar, okunan sayfalar, içilen su, borçlar; [Takip] de buraya yazar. Dosyada satır satır: "2026-12-24 para -50 market". */
-class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime = LocalDateTime::now) {
+class Gunluk(internal val dosya: Notlar, private val simdi: () -> LocalDateTime = LocalDateTime::now) {
     data class Kayit(val gun: LocalDate, val tur: String, val miktar: BigDecimal, val ne: String)
 
     fun hepsi(): List<Kayit> = dosya.oku().mapNotNull { s ->
@@ -114,8 +114,19 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
     private fun borclar(): Map<String, BigDecimal> = hepsi().filter { it.tur == "borc" }.groupBy { sade(it.ne) }.map { (_, l) -> l.last().ne to l.toplam() }.filter { it.second.signum() != 0 }.toMap()
     private fun borcYaz(yon: Int = 0): String = borclar().entries.filter { yon == 0 || it.value.signum() == yon }.joinToString("; ") { (k, m) -> if (m.signum() > 0) "$k sana ${para(m)} borçlu" else "$k adlı kişiye ${para(m.negate())} borcun var" }
 
+    private fun bul(soz: String, ad: String) = borclar().entries.firstOrNull { sade(it.key) == ad || sade(it.key) == sade(kisi(soz, ad)) }
+
+    /** "Ali 20 lira ödedi": bana borcu olan biri ödediyse borcu azalır. */
+    private fun kismi(ad: String, miktar: BigDecimal): String? {
+        val (k, x) = borclar().entries.firstOrNull { sade(it.key) == ad } ?: return null
+        if (x.signum() <= 0 || miktar.signum() == 0) return null
+        ekle("borc", miktar.negate(), k)
+        return if (x > miktar) "Yazdım. $k sana ${para(x - miktar)} daha borçlu." else if (x.compareTo(miktar) == 0) "Yazdım. $k ile ödeştiniz." else "Yazdım. Şimdi $k adlı kişiye ${para(miktar - x)} borcun var."
+    }
+
     /** "Ali'ye 50 lira borç verdim", "Ayşe'den 20 lira borç aldım", "Ali bana 50 lira borçlu", "Ali borcunu ödedi", "kime borcum var". */
     private fun borc(soz: String, t: String): String? {
+        Regex("(\\w{2,20}) (?:bana )?(\\d{1,6}) lira(?:sini)? (?:geri )?(?:odedi|verdi|getirdi)").matchEntire(t)?.let { m -> kismi(m.groupValues[1], BigDecimal(m.groupValues[2]))?.let { return it } }
         if (!Regex("\\bborc").containsMatchIn(t)) return null
         val ad = "(\\w{2,20}(?: (?:ye|ya|e|a|den|dan|ten|tan))?)"
         val verdim = Regex("(?:bugun |dun )?$ad $PARA borc (?:verdim|vermistim)|(?:bugun |dun )?$ad borc $PARA (?:verdim)|$ad (?:bana|benden) $PARA (?:borclu|borc aldi|borcu var)|$ad(?: (?:nin|nun|in|un))? bana $PARA borcu var").matchEntire(t)
@@ -134,6 +145,10 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
             val (k, x) = borclar().entries.firstOrNull { sade(it.key) == sade(kim) || sade(it.key) == m.groupValues[1] } ?: return "Öyle bir borç yazmamışım."
             ekle("borc", x.negate(), k)
             return "Tamam, $k ile ödeştiniz."
+        }
+        Regex("(\\w{2,20})(?: (?:nin|nun|in|un|ye|ya|e|a))? (?:bana (?:ne kadar|kac lira) borclu|bana borcu (?:ne kadar|kac lira|var mi)|borcu (?:ne kadar|kac lira)|(?:ne kadar |kac lira )?borcum (?:ne kadar|kac lira|var mi))").matchEntire(t)?.takeIf { it.groupValues[1] !in setOf("kime", "benim", "kac", "toplam", "bana") }?.let { m ->
+            val (k, x) = bul(soz, m.groupValues[1]) ?: return "Aranızda yazdığım bir borç yok."
+            return if (x.signum() > 0) "$k sana ${para(x)} borçlu." else "$k adlı kişiye ${para(x.negate())} borcun var."
         }
         if (Regex("(?:kimlere|kime|kimin|kim bana|kim|kimler|kimler bana) (?:bana )?(?:ne kadar )?(?:borcum|borcu|borclu\\w*|borc)(?: (?:var|verdim|aldim))?|(?:benim )?(?:borclarim|borc listesi|borclar|alacaklarim)(?: (?:ne|neler|ne kadar|goster|soyle))?|(?:ne kadar |kac lira )?borcum (?:var|ne kadar|kac lira)(?: mi)?").matches(t)) {
             return borcYaz(if (Regex("\\b(?:borcum|borclarim)\\b").containsMatchIn(t)) -1 else if (Regex("\\bbana\\b|alacak").containsMatchIn(t)) 1 else 0).ifEmpty { "Yazdığım bir borç yok. \"Ali'ye 50 lira borç verdim\" dersen aklımda tutarım." }.trimEnd('.') + "."

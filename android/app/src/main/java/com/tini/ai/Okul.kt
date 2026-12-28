@@ -16,9 +16,9 @@ data class OkulIsi(val gun: LocalDate, val ad: String, val saat: LocalTime? = nu
  */
 class Okul(
     /** Her satır bir ders: "1 matematik"; baştaki sayı gün, sıra derslerin sırası. */
-    private val dersler: Notlar,
+    internal val dersler: Notlar,
     /** Her satır bir iş: "2027-01-08 matematik sınavı", "2027-01-08T14:30 dişçi", her yıl yinelenen "0000-03-05 annemin doğum günü". */
-    private val takvim: Notlar,
+    internal val takvim: Notlar,
     private val hatirlaticilar: Hatirlaticilar,
     private val simdi: () -> LocalDateTime = LocalDateTime::now,
 ) {
