@@ -180,6 +180,16 @@ class OkulTest {
         dersler.l = listOf("0 40 14:00 14:50 15:40", "4 matematik", "4 tarih", "4 fizik"); der("kaç ders kaldı", "1 dersin kaldı: fizik")
     }
 
+    @Test fun odev_kolay_yazilir() {
+        is_("matematik ödevi sayfa 45 yarına", "2026-12-25 matematik sayfa 45 ödevi"); is_("yarına matematik ödevim var sayfa 45-48", "2026-12-25 matematik sayfa 45-48 ödevi")
+        is_("ingilizce ödevi cumaya kadar", "2026-12-25 ingilizce ödevi"); is_("ödev ekle kimya deney raporu pazartesi", "2026-12-28 kimya deney raporu ödevi")
+        is_("proje ödevini 5 ocağa kadar yapmam lazım", "2027-01-05 proje ödevi"); is_("Pazartesiye tarih ödevi verildi", "2026-12-28 tarih ödevi")
+        dersler.l = listOf("5 fizik"); is_("fizik ödevim var", "2026-12-25 fizik ödevi")
+        takvim.l = emptyList(); der("biyoloji ödevim var", "Hangi güne", "Biyoloji ödevi cumaya"); der("ödevimi yaptım", "Eline sağlık")
+        for (s in listOf("kompozisyon ödevi nasıl yazılır yarına", "ödev yapmak istemiyorum yarın", "bana ödev yaz", "yarına sunum konusu bul", "matematik ödevimi yapar mısın")) assertNull(s, eller.yap(s))
+        assertTrue(takvim.l.isEmpty())
+    }
+
     @Test fun hali_saha_ve_disci_yazilir() {
         is_("Cumartesi saat 3te halı saha var", "2026-12-26T15:00 halı saha"); is_("yarın saat 5te dişçi var", "2026-12-25T17:00 dişçi")
         for (x in listOf("yarın maç var", "yarın saat 8de maç var")) assertNull(x, eller.yap(x))

@@ -565,7 +565,7 @@ class Eller(
             val duyulur = hatirlaticilar.ekle(simdi().plusMinutes(dk.toLong()), Okul.MOLA_BITTI)
             return cevap("Mola başladı. $dk dakika sonra çağırırım." + if (duyulur) "" else BILDIRIM_YOK)
         }
-        if (!pomodoro && !Regex("(?:.* )?\\d+ (?:bucuk )?(?:dakika|dk|saat)\\w*(?: boyunca)?(?: \\w+){0,3} calis(?:acagim|acaz|icam|ayim|iyorum|ip mola\\w*.*)").matches(t)) return null
+        if (!pomodoro && !Regex("(?:.* )?\\d+ (?:bucuk )?(?:dakika|dk|saat)\\w*(?: boyunca)?(?: \\w+){0,3} (?:calis(?:acagim|acaz|icam|ayim|iyorum|ip mola\\w*.*)|(?:ders )?calisma(?:si)? baslat\\w*)").matches(t)) return null
         val sn = if (pomodoro) 1500 else Zaman.sureBul(t) ?: return null
         val duyulur = hatirlaticilar.ekle(simdi().plusSeconds(sn.toLong()), "mola zamanı, eline sağlık")
         return cevap("Kolay gelsin! ${Zaman.sureYaz(sn)} sonra mola vermeni söylerim." + if (duyulur) "" else BILDIRIM_YOK)
@@ -592,6 +592,13 @@ class Eller(
     private fun sayacSuresi(t: String): ElSonucu? {
         val sn = Zaman.sureBul(t) ?: return null
         return yapildi(telefon.sayacKur(sn, "Tini"), if ("haber ver" in t) "Tamam, ${Zaman.sureYaz(sn)} sonra haber veririm." else "${Zaman.sureYaz(sn)} için sayacı başlattım.", ALARM_YOK)
+    }
+
+    /** Bilgi tabloları ilk kullanımda kurulur; yavaş telefonda bu ilk soruyu bekletmesin diye açılışta arkada yapılır. Hiçbir şey değiştirmez. */
+    fun isin() {
+        val t = "tini isiniyor mu acaba"
+        dersSorusu(t, t); Metinler.bil(t); Deyimler.bil(t); Ogretmen.bil(t); Merak.bil(t, simdi().toLocalDate()) { 0 }; Yasam.bil(t); Mutfak.bil(t); Oneri.bil(t, emptyList()) { 0 }
+        DersNotu.ilgili(t, Ansiklopedi.TERIM)
     }
 
     private fun dersSorusu(soz: String, t: String): ElSonucu? = (Matematik.coz(soz, t) ?: Matematik.sayiYazisi(soz, t) ?: DilBilgisi.bil(soz, t) ?: Bilgiler.bil(t) ?: Ansiklopedi.bil(t) ?: Bilgiler.aylar(t, simdi().toLocalDate()) ?: Bilgiler.takvim(t, simdi().toLocalDate()) ?: Sozler.yaziOyunu(soz.trim()))?.let(::cevap)
@@ -780,7 +787,7 @@ class Eller(
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:tarih|inkilap)(?: (?:dersi|sorusu|sorulari|soru|calis\\w*|sor\\w*|sinavi|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, Bilgiler::tarihSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:turkce|yazim|(?:zit|es) anlam\\w*|dil bilgisi)(?: (?:dersi|sorusu|sorulari|soru|sor\\w*|sinavi|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, DilBilgisi::turkceSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:(?:genel kultur|bilgi)(?: (?:yarismasi|sorusu|sorulari|soru|oyna\\w*|oyunu|sor\\w*|yap\\w*))+|(?:bir )?soru(?:lar)? sor\\w*)(?: misin| mi)?").matches(t) -> sinav("", 0, Bilgiler::genelSoru)
-        Regex("(?:hadi |gel |bir |bi |benimle )*oyun (?:oyna\\w*|ac\\w*|oynat\\w*)(?: misin| mi)?|hangi oyunlar\\w*(?: .*)?|(?:canim )?(?:cok )?sikil(?:dim|iyorum|iyor)|canim (?:cok )?sikiliyor").matches(t) -> sor("Oynayalım mı? XOX, kelime türetme, ben kimim, taş kâğıt makas, sayı tahmin, çarpım tablosu, adam asmaca, genel kültür, edebiyat, coğrafya, başkent, plaka, element, İngilizce kelime ya da bilmece: hangisi?", serbest = true) { _, c ->
+        Regex("(?:hadi |gel |bir |bi |benimle )*oyun (?:oyna\\w*|ac\\w*|oynat\\w*)(?: misin| mi)?|hangi oyunlar\\w*(?: .*)?|(?:canim )?(?:cok )?sikil(?:dim|iyorum|iyor)(?: ne yap\\w*)?|canim (?:cok )?sikiliyor").matches(t) -> sor("Oynayalım mı? XOX, kelime türetme, ben kimim, taş kâğıt makas, sayı tahmin, çarpım tablosu, adam asmaca, genel kültür, edebiyat, coğrafya, başkent, plaka, element, İngilizce kelime ya da bilmece: hangisi?", serbest = true) { _, c ->
             when {
                 Regex("\\btas\\b|\\bkagit\\b|\\bmakas\\b").containsMatchIn(c) -> oyun("tas kagit makas")
                 Regex("\\bx ?o ?x\\b|uc tas").containsMatchIn(c) -> oyun("xox")
