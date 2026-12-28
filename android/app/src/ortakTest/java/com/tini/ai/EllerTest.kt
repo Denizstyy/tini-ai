@@ -596,4 +596,18 @@ class EllerTest {
         der("kilo vermek istiyorum", "diyet listesi vermem"); der("bir elma kaç kalori", "95"); der("kaç kalori pilav", "130"); der("acıktım", "yumurta"); der("sunum nasıl hazırlanır", "ana fikrini"); der("ödevimi yap", "fotoğrafını"); der("matematik nasıl çalışılır", "yanlışlarını")
         for (x in listOf("kalbim kırıldı", "babam kaç kalori", "elma aldım", "boyum uzasın istiyorum")) assertNull(x, eller.yap(x))
     }
+
+    @Test fun son_harf_ve_ben_kimim_oyunlari() {
+        der("kelime türetme oynayalım", "Sıra sende"); der("bilmiyorum", "Ben söyleyeyim"); der("yeter", "0 kelime")
+        der("kelime türetme oynayalım", "Sıra sende"); val harf = Regex("\"(.)\" ile").find((eller.yap("pas") as ElSonucu.Cevap).metin)!!.groupValues[1].lowercase(java.util.Locale.forLanguageTag("tr"))
+        der((if (harf == "a") "b" else "a") + "zzz", "olmaz"); der(harf + "zka", "Güzel"); der(harf + "zka", "söylenmişti"); der("yeter", "1 kelime")
+        assertEquals("dağ", SozOyunu.kelime(" Dağ! ")); assertEquals('a', SozOyunu.sonHarf("dağ")); assertTrue(SozOyunu.uyar("kuş", "saat") && SozOyunu.uyar("arı", "iğne") && !SozOyunu.uyar("elma", "kedi")); assertNull(SozOyunu.kelime("iki kelime"))
+        // Her kelimenin sonundan yeni bir kelime çıkar; aynı kelime iki kez söylenmez.
+        for (k in SozOyunu.KELIMELER) assertTrue(k, SozOyunu.sonraki(k, setOf(k)) { 0 } != null)
+        assertEquals(SozOyunu.KELIMELER.size, SozOyunu.KELIMELER.toSet().size); assertNull(SozOyunu.sonraki("elma", SozOyunu.KELIMELER.toSet()) { 0 })
+        for (s in SozOyunu.KIMIM) { assertEquals(s.toString(), 4, s.size); assertTrue(s[0], SozOyunu.bildi(s[0], com.tini.ai.sade(s[0]))) }
+        assertTrue(SozOyunu.bildi("fil", "filsin") && SozOyunu.bildi("ay", "ay mi") && SozOyunu.bildi("mimar sinan", "sinan") && !SozOyunu.bildi("ay", "ayi"))
+        der("ben kimim oynayalım", "1. ipucu"); der("zzz", "2. ipucu"); der("bilmiyorum", "3. ipucu"); der("zzz", "Olmadı, cevap")
+        der("ben kimim oynayalım", "1. ipucu"); der("saat kaç", "Saat")
+    }
 }

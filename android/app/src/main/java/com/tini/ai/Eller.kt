@@ -756,6 +756,9 @@ class Eller(
     private fun oyunSec(t: String): ElSonucu? = when {
         Regex("(?:hadi |gel |bir |bi )*(?:x ?o ?x|sos|uc tas|tic tac toe|iks o iks)(?: (?:oyna\\w*|oyunu|ac|yap\\w*))*(?: misin| mi)?").matches(t) -> xox("Sen ❌, ben ⭕. ", Xox.BOS)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:fen|fen bilimleri|biyoloji|fizik)(?: (?:dersi|sorusu|sorulari|soru|sor\\w*|sinavi|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, Ogretmen::fenSorusu)
+        Regex("(?:hadi |gel |bir |bi )*(?:kelime (?:turetme|zinciri|oyunu)|son harf(?:ten kelime)?|kelimeden kelime)(?: (?:oyna\\w*|oyunu|ac|yap\\w*))*(?: misin| mi)?").matches(t) ->
+            SozOyunu.KELIMELER[eglence.sec(SozOyunu.KELIMELER.size) - 1].let { zincir("Son harfle yeni kelime bulacağız. Ben başlıyorum: $it.", it, setOf(it), 0) }
+        Regex("(?:hadi |gel |bir |bi )*(?:ben kimim|bil bakalim(?: ben kimim)?|20 soru|yirmi soru|ipucu)(?: (?:oyna\\w*|oyunu|sor\\w*|yap\\w*))*(?: misin| mi)?").matches(t) && t != "ipucu" -> kimim("", SozOyunu.KIMIM[eglence.sec(SozOyunu.KIMIM.size) - 1], 1)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*matematik yarismasi(?: yap\\w*)?").matches(t) -> carpim("", 0)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:\\d{1,2} soruluk |karisik )?(?:test|yarisma|sinav) (?:yap\\w*|hazirla\\w*)(?: misin| mi)?").matches(t) -> oyunSec("genel kultur sorusu sor")
         Regex("(?:hadi |gel |bir )*tas kagit makas(?: (?:oyna\\w*|yap\\w*|var misin))?(?: misin| mi)?").matches(t) -> tasKagit("Taş, kâğıt, makas! Sen ne seçtin?")
@@ -773,11 +776,13 @@ class Eller(
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:tarih|inkilap)(?: (?:dersi|sorusu|sorulari|soru|calis\\w*|sor\\w*|sinavi|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, Bilgiler::tarihSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:turkce|yazim|(?:zit|es) anlam\\w*|dil bilgisi)(?: (?:dersi|sorusu|sorulari|soru|sor\\w*|sinavi|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, DilBilgisi::turkceSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:(?:genel kultur|bilgi)(?: (?:yarismasi|sorusu|sorulari|soru|oyna\\w*|oyunu|sor\\w*|yap\\w*))+|(?:bir )?soru(?:lar)? sor\\w*)(?: misin| mi)?").matches(t) -> sinav("", 0, Bilgiler::genelSoru)
-        Regex("(?:hadi |gel |bir |bi |benimle )*oyun (?:oyna\\w*|ac\\w*|oynat\\w*)(?: misin| mi)?|hangi oyunlar\\w*(?: .*)?|(?:canim )?(?:cok )?sikil(?:dim|iyorum|iyor)|canim (?:cok )?sikiliyor").matches(t) -> sor("Oynayalım mı? XOX, taş kâğıt makas, sayı tahmin, çarpım tablosu, adam asmaca, genel kültür, edebiyat, coğrafya, başkent, plaka, element, İngilizce kelime ya da bilmece: hangisi?", serbest = true) { _, c ->
+        Regex("(?:hadi |gel |bir |bi |benimle )*oyun (?:oyna\\w*|ac\\w*|oynat\\w*)(?: misin| mi)?|hangi oyunlar\\w*(?: .*)?|(?:canim )?(?:cok )?sikil(?:dim|iyorum|iyor)|canim (?:cok )?sikiliyor").matches(t) -> sor("Oynayalım mı? XOX, kelime türetme, ben kimim, taş kâğıt makas, sayı tahmin, çarpım tablosu, adam asmaca, genel kültür, edebiyat, coğrafya, başkent, plaka, element, İngilizce kelime ya da bilmece: hangisi?", serbest = true) { _, c ->
             when {
                 Regex("\\btas\\b|\\bkagit\\b|\\bmakas\\b").containsMatchIn(c) -> oyun("tas kagit makas")
                 Regex("\\bx ?o ?x\\b|uc tas").containsMatchIn(c) -> oyun("xox")
                 Regex("\\bfen\\b").containsMatchIn(c) -> oyun("fen sorusu sor")
+                "turet" in c || "zincir" in c || "son harf" in c -> oyun("kelime turetme")
+                "kimim" in c || "ipucu" in c -> oyun("ben kimim")
                 "tahmin" in c || Regex("\\bsayi\\b").containsMatchIn(c) -> oyun("sayi tahmin")
                 "carpim" in c || "matematik" in c -> oyun("carpim tablosu sor")
                 "asmaca" in c -> eglen("adam asmaca")
@@ -811,7 +816,7 @@ class Eller(
     private fun xox(once: String, tahta: String): ElSonucu = sor("$once\n${Xox.ciz(tahta)}\nHangi kare? 1 ile 9 arası bir sayı söyle.", serbest = true) { _, c ->
         val yer = Regex("(?:\\w+ )?([1-9])(?: \\w+)?").matchEntire(c)?.groupValues?.get(1)?.toInt()?.minus(1)
         if (yer == null) {
-            if (Regex("(?:yeter|bitir|pes|dur|birak)\\w*(?: artik| ediyorum| ettim)?").matches(c)) cevap("Tamam, bıraktık. İyi oynadın!") else null
+            if (BIRAK.matches(c)) cevap("Tamam, bıraktık. İyi oynadın!") else null
         } else if (tahta[yer] != '.') xox("Orası dolu. ", tahta) else {
             val sen = Xox.koy(tahta, yer, 'x')
             if (Xox.kazanan(sen) == 'x') cevap("${Xox.ciz(sen)}\nKazandın, tebrikler! Bir daha istersen \"xox\" de.")
@@ -824,10 +829,42 @@ class Eller(
         }
     }
 
+    /** Son harf oyunu. Kelimenin sözlükte olup olmadığına bakılmaz; harf, tekrar ve biçim denetlenir. */
+    private fun zincir(metin: String, son: String, denen: Set<String>, tur: Int): ElSonucu {
+        val harf = SozOyunu.sonHarf(son).toString().uppercase(TR)
+        return sor("$metin Sıra sende: \"$harf\" ile başlayan bir kelime söyle.", serbest = true) { soz, c ->
+            val k = SozOyunu.kelime(soz)
+            when {
+                BIRAK.matches(c) -> cevap("Tamam, bıraktık. $tur kelime buldun, iyi oynadın!")
+                Regex("bil(?:mi|emi|eme)\\w*|bulama\\w*|gec|pas").matches(c) -> (SozOyunu.sonraki(son, denen) { eglence.sec(it) - 1 })
+                    ?.let { zincir("Ben söyleyeyim: $it.", it, denen + it, tur) } ?: cevap("Ben de bulamadım, berabere! $tur kelime buldun.")
+                k == null || KOMUT.containsMatchIn(c) -> null
+                k in denen -> zincir("$k söylenmişti.", son, denen, tur)
+                !SozOyunu.uyar(son, k) -> zincir("$k olmaz.", son, denen, tur)
+                else -> (SozOyunu.sonraki(k, denen + k) { eglence.sec(it) - 1 })
+                    ?.let { zincir("Güzel! Ben de $it diyorum.", it, denen + k + it, tur + 1) } ?: cevap("Aklıma kelime gelmedi, sen kazandın! ${tur + 1} kelime buldun.")
+            }
+        }
+    }
+
+    /** Üç ipucu verir; [ipucu] kaçıncıda olduğudur. */
+    private fun kimim(once: String, s: List<String>, ipucu: Int): ElSonucu {
+        val ad = s[0].split(' ').joinToString(" ") { it.replaceFirstChar { h -> h.titlecase(TR) } }
+        return sor("$once$ipucu. ipucu: ${s[ipucu]} Ben kimim?", serbest = true) { soz, c ->
+            when {
+                SozOyunu.bildi(s[0], c) -> cevap("Bildin, ben $ad! ${if (ipucu == 1) "Hem de ilk ipucunda." else "$ipucu ipucunda buldun."} Bir daha istersen \"ben kimim\" de.")
+                BIRAK.matches(c) -> cevap("Tamam, bıraktık. Cevap: $ad.")
+                Regex("bil(?:mi|emi|eme)\\w*|bulama\\w*|gec|pas|(?:bir |baska |yeni )*ipucu(?: daha)?(?: ver\\w*)?").matches(c) || (SozOyunu.kelime(soz) != null || c.split(' ').size <= 3) && !KOMUT.containsMatchIn(c) ->
+                    if (ipucu == 3) cevap("Olmadı, cevap: $ad. Bir daha istersen \"ben kimim\" de.") else kimim(if (Regex("bil|bulama|gec|pas|ipucu").containsMatchIn(c)) "" else "Değil. ", s, ipucu + 1)
+                else -> null
+            }
+        }
+    }
+
     /** Altı yanlışta biter. [denen]: söylenmiş harfler. */
     private fun asmaca(once: String, kelime: String, denen: Set<Char>): ElSonucu {
         val hak = 6 - denen.count { it !in kelime }
-        if (hak <= 0) return cevap("${once}Hakkın bitti, kelime \"$kelime\" idi. Bir daha oynayalım mı?")
+        if (hak <= 0) return cevap("${once}Hakkın bitti, kelime \"$kelime\" idi. Bir daha istersen \"adam asmaca\" de.")
         if (kelime.all { it in denen }) return cevap("${once}Buldun: $kelime! Bir daha istersen \"adam asmaca\" de.")
         val acik = kelime.map { if (it in denen) it else '_' }.joinToString(" ")
         return sor("$once$acik (${kelime.length} harf). $hak yanlış hakkın var, bir harf söyle.", serbest = true) { soz, c ->
@@ -1558,6 +1595,7 @@ class Eller(
             "var", "yagmur", "kar", "soguk", "sicak", "soyle", "soyler", "misin", "bana", "tini", "acaba", "disarida", "disarisi", "disari", "mont", "hirka", "kazak", "kaban", "ceket", "giyeyim", "giymeli", "soguk", "sicak", "yagmurlu", "orada", "burada", "oralarda", "buralarda", "icin", "ne", "peki", "ya", "da", "de",
             "hafta", "sonu", "aksam", "sabah", "bu", "gece", "lutfen", "bak", "bakar", "ogren", "|", "la", "dir", "olur", "cok", "gibi", "sonra", "alayim", "almali", "miyim", "lazim", "gerek", "gerekir", "peki", "musun", "sicaklik", "disari",
         )
+        private val BIRAK = Regex("(?:yeter|bitir|pes|dur|birak)\\w*(?: artik| ediyorum| ettim)?")
         private val SEHIR_DE = setOf("nigde")
         private val ACILMAZ = setOf("isik", "isigi", "kapi", "kapiyi", "konu", "konuyu", "pencere", "sohbet", "sohbeti", "televizyon", "televizyonu", "klima", "klimayi", "beni", "onu", "bunu", "sunu", "arayi", "yolu", "karnim")
 

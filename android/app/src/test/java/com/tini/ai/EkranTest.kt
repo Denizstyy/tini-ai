@@ -354,6 +354,9 @@ class EkranTest : EkranDenemesi() {
                 dokun(v, "Kopyala")
                 assertEquals("Sonuç 144.", app.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text)
                 assertTrue("Sesli oku" in yazilar(v))
+                dokun(v, "Paylaş"); val i = shadowOf(app).nextStartedActivity ?: shadowOf(x).nextStartedActivity
+                @Suppress("DEPRECATION") val ic = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!; assertEquals("Sonuç 144.", ic.getStringExtra(Intent.EXTRA_TEXT))
+                dokun(v, "Soruyu düzenle"); assertTrue(yazilar(v), "Gönder" in yazilar(v)); cek(v, "25-duzenle")
                 app.uyari.value = "Bu resmi açamadım."; bekle(); cek(v, "23-uyari")
                 assertTrue("Bu resmi açamadım." in yazilar(v)); dokun(v, "Tamam"); assertEquals(null, app.uyari.value)
                 app.sohbet.yaz("Bugün çok yoruldum"); sonuna { !app.sohbet.mesgul }; bekle(); cek(v, "24-yeniden-dene")
