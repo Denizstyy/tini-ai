@@ -457,7 +457,7 @@ internal object Matematik {
         return null
     }
 
-    private val SEKIL_SOZU = ("bir bu yaricapi yaricap yaricapli capi cap capli olan daire dairenin daire cember cemberin kare karenin kup kupun dikdortgen dikdortgenin ucgen ucgenin dik kenari kenar kenarli kenarlari kenarlar uzunlugu uzunluklari " +
+    private val SEKIL_SOZU = ("yuzey koni koninin yamuk yamugun ust alt paralelkenar paralelkenarin toplam bir bu yaricapi yaricap yaricapli capi cap capli olan daire dairenin daire cember cemberin kare karenin kup kupun dikdortgen dikdortgenin ucgen ucgenin dik kenari kenar kenarli kenarlari kenarlar uzunlugu uzunluklari " +
         "taban tabani yukseklik yuksekligi yuksekligi hipotenus hipotenusu alani alan alanini cevresi cevre cevresini hacmi hacim hacmini kac kactir nedir ne bul hesapla ve ile cm santim santimetre m metre cikar eder kisa uzun kenarinin " +
         "kure kurenin silindir silindirin eni boyu en boy dikdortgenler prizmasinin prizmasi prizma genisligi derinligi").split(' ').toSet()
 
@@ -476,15 +476,25 @@ internal object Matematik {
         val cevre = var_("cevre")
         val hacim = var_("hac")
         if (listOf(alan, cevre, hacim, var_("hipotenus")).count { it } != 1) return null
-        val r = if (var_("yaricap")) n[0] else if (var_("cap")) n[0] / 2 else null
+        // "Yüksekliği 10 yarıçapı 3": yarıçap, adının ardından gelen sayıdır.
+        val cap = Regex("\\b(yari)?cap\\w* (\\d+(?:[.,]\\d+)?)").find(t)
+        val capSayi = cap?.groupValues?.get(2)?.replace(',', '.')?.toDouble() ?: n[0]
+        val r = if (var_("yaricap")) capSayi else if (var_("cap")) capSayi / 2 else null
+        val oteki = n.toMutableList().also { it.remove(capSayi) }.firstOrNull() ?: 0.0
         return when {
+            var_("hipotenus") && Regex("hipotenus\\w* \\d").containsMatchIn(t) -> null
             var_("hipotenus") -> if (n.size == 2) "Hipotenüs ${uzunluk(sqrt(n[0] * n[0] + n[1] * n[1]))}." else null
-            r != null && var_("silindir") && hacim && n.size == 2 -> hacim(PI * r * r * n[1])
+            r != null && var_("silindir") && hacim && n.size == 2 -> hacim(PI * r * r * oteki)
+            r != null && var_("silindir") && alan && var_("yuzey") && n.size == 2 -> alan(2 * PI * r * (r + oteki))
+            r != null && var_("koni") && hacim && n.size == 2 -> hacim(PI * r * r * oteki / 3)
+            var_("yamu") && alan && n.size == 3 && Regex("(?:.*taban\\w*.*){2}yuksekli\\w*.*").matches(t) -> alan((n[0] + n[1]) / 2 * n[2])
+            var_("paralelkenar") && alan && n.size == 2 && var_("yukseklig") -> alan(n[0] * n[1])
             r != null && n.size == 1 && var_("kure") -> if (hacim) hacim(4.0 / 3 * PI * r * r * r) else if (alan) alan(4 * PI * r * r) else null
             r != null && n.size == 1 && (var_("daire") || var_("cember")) -> if (alan) alan(PI * r * r) + " Pi 3 alınırsa ${yaz(3 * r * r)}." else if (cevre) cevre(2 * PI * r) + " Pi 3 alınırsa ${yaz(6 * r)}." else null
             var_("kare") && n.size == 1 -> if (alan) alan(n[0] * n[0]) else if (cevre) cevre(4 * n[0]) else null
             var_("kup") && n.size == 1 -> if (hacim) hacim(n[0] * n[0] * n[0]) else if (alan) alan(6 * n[0] * n[0]) else null
             var_("prizma") && hacim && n.size == 3 -> hacim(n[0] * n[1] * n[2])
+            var_("prizma") && alan && var_("yuzey") && n.size == 3 -> alan(2 * (n[0] * n[1] + n[1] * n[2] + n[0] * n[2]))
             var_("dikdortgen") && !var_("prizma") && n.size == 2 -> if (alan) alan(n[0] * n[1]) else if (cevre) cevre(2 * (n[0] + n[1])) else null
             var_("ucgen") && alan && n.size == 2 && (var_("taban") || "dik" in sozler) -> alan(n[0] * n[1] / 2)
             var_("ucgen") && cevre && n.size == 3 -> if (n.sorted().let { it[0] + it[1] <= it[2] }) "Kenarları böyle olan bir üçgen olmaz." else cevre(n.sum())

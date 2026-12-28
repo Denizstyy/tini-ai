@@ -871,6 +871,15 @@ class EllerTest {
         for (s in listOf("harika 5!", "E=mc²", "8.30 - 9.10 matematik", "30 - 40 yaş arası")) assertNull(s, eller.yap(s))
     }
 
+    @Test fun sekiller_ve_sohbet() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("yüksekliği 10 yarıçapı 3 olan silindirin hacmi", "282,74"); der("yarıçapı 3 yüksekliği 7 olan koninin hacmi", "65,97"); der("hipotenüsü 10 bir dik kenarı 6 olan üçgenin diğer kenarı", "kenar 8."); der("alt tabanı 10 üst tabanı 6 yüksekliği 4 olan yamuğun alanı", "32"); der("kenarı 4 olan küpün yüzey alanı", "96")
+        der("köpeğim hasta", "veteriner"); der("ateşim 38,5", "büyüğüne"); der("dünya düz mü", "küre"); der("sır tutar mısın", "telefonunda")
+        // Anlatılan şey mesaj isteği değildir.
+        for (s in listOf("Ali bana mesaj atmadı", "Ali'ye mesaj attım", "anneme mesaj yazdım", "ona mesaj atıyorum")) assertNull(s, eller.yap(s))
+        eller.yap("anneme mesaj at geç kalacağım"); assertEquals("sms:111:geç kalacağım", t.olan.last())
+    }
+
     @Test fun bozuk_sozler_hata_vermez() {
         // Rastgele bozulmuş sözler: ne anlaşılırsa anlaşılsın, kurallardan hata çıkmaz.
         val r = kotlin.random.Random(3)

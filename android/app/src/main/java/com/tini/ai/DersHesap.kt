@@ -275,6 +275,10 @@ internal object DersHesap {
         }
         Regex("$s$ek (?:ile|ve) $s$ek (?:arasindaki )?farki?$SON").matchEntire(r)?.let { return "Farkı ${ondalik(abs(d(it.groupValues[1]) - d(it.groupValues[2])))}." }
         Regex("$s$ek $s daha$SON(?: eder)?").matchEntire(r)?.let { return "Sonuç ${ondalik(d(it.groupValues[1]) + d(it.groupValues[2]))}." }
+        Regex("hipotenus\\w* $s (?:ve |olan )?(?:bir |diger )?(?:dik )?kenar\\w* $s (?:olan )?(?:dik )?(?:ucgen\\w* )?(?:diger|oteki|obur|bilinmeyen|ucuncu) (?:dik )?kenar\\w*$SON").matchEntire(r)?.let { m ->
+            val (c, a) = d(m.groupValues[1]) to d(m.groupValues[2])
+            return if (a >= c) "Hipotenüs en uzun kenardır; $a ondan küçük olmalı.".replace(".0 ", " ") else "Diğer kenar ${ondalik(sqrt(c * c - a * a))}. a² + b² = c²."
+        }
         Regex("$s mod $s$SON").matchEntire(r)?.let { m -> val b = d(m.groupValues[2]).toLong(); return if (b == 0L || ',' in m.value) null else "Kalan ${d(m.groupValues[1]).toLong() % b}." }
         Regex("$s$ek $s (fazlasi|eksigi)$SON").matchEntire(r)?.let { val (a, b) = d(it.groupValues[1]) to d(it.groupValues[2]); return "Sonuç ${ondalik(if (it.groupValues[3] == "eksigi") a - b else a + b)}." }
         Regex("$s$ek (?:kare)?koku$SON").matchEntire(r)?.let { return "Karekökü ${ondalik(sqrt(d(it.groupValues[1])))}." }
