@@ -181,7 +181,7 @@ internal val YAPABILDIKLERIM = listOf(
     "Okul" to listOf("Pazartesi derslerim: matematik, tarih, İngilizce", "Yarın matematik sınavım var", "Matematikten 85 aldım", "Takdir alır mıyım?", "Bugün okula gitmedim", "Günlük hedefim 50 soru", "Bugün 40 soru çözdüm", "Haftalık raporum", "İstiklal Marşı'nı oku", "Kart ekle: Malazgirt = 1071", "Kartlarımdan sor", "3x + 5 = 20 çöz", "Büyük kelimesinin zıt anlamlısı ne?", "Türkçe sorusu sor", "25 dakika ders çalışacağım"),
     "Bilgi" to listOf("Mitoz nedir?", "Dairenin alanı nasıl bulunur?", "Suç ve Ceza kimin eseri?", "Ege bölgesinin illeri", "Go fiilinin 3. hâli", "Etekleri zil çalmak ne demek?", "Göz ile ilgili deyimler", "Deyim sorusu sor", "Edebiyattan soru sor", "Burnum kanıyor, ne yapmalıyım?"),
     "Günlük işler" to listOf("Yarın yedide uyandır", "Her gün dokuzda ilacımı hatırlat", "Listeye süt ve ekmek ekle", "Not al: kitabı geri ver", "Markete 50 lira harcadım", "Ali'ye 50 lira borç verdim", "Anahtarı çekmeceye koydum", "İlacımı içtim", "Yarın ne var?", "Dolar kaç lira?"),
-    "Oyun ve eğlence" to listOf("Oyun oynayalım", "XOX oynayalım", "Adam asmaca oynayalım", "Bilmece sor", "Fen sorusu sor", "İlginç bir bilgi söyle", "Zıpla"),
+    "Oyun ve eğlence" to listOf("Oyun oynayalım", "XOX oynayalım", "Kelime türetme oynayalım", "Ben kimim oynayalım", "Adam asmaca oynayalım", "Bilmece sor", "Fen sorusu sor", "İlginç bir bilgi söyle", "Zıpla"),
     "Telefon" to listOf("YouTube'da belgesel aç", "Sesi yüzde 30 yap", "Feneri aç", "Pilim kaç?", "En yakın eczane"),
     "Tini" to listOf("En sevdiğim renk mavi", "Kısa cevap ver", "Daha yavaş konuş", "Ekrana gel", "Gizlen", "Konuştuklarımız gizli mi?"),
 )
@@ -284,7 +284,7 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 itemsIndexed(mesajlar) { i, m -> MesajSatiri(m, i == degisen) { buyuk = it } }
-                if (ciziyor) item { CizimYeri() } else if (altSatir) item { CevapDugmeleri(mesajlar.last(), tekrarOlur, konusabilir) }
+                if (ciziyor) item { CizimYeri() } else if (altSatir) item { CevapDugmeleri(mesajlar.last(), tekrarOlur, konusabilir, mesajlar.lastOrNull { it.ben }?.takeIf { it.resim == null }?.metin) { metin = it } }
             }
         }
         if (bekleyenCizim != null && fircaHali != ModelHali.Hazir) {
@@ -475,11 +475,13 @@ private fun KodKutusu(kod: String) {
 private fun panoya(c: android.content.Context, metin: String) = c.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Tini", metin))
 
 /** Son cevabın altında: kopyala, sesli oku; cevap olmadıysa yeniden dene. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CevapDugmeleri(m: Mesaj, tekrarOlur: Boolean, konusabilir: Boolean) {
+private fun CevapDugmeleri(m: Mesaj, tekrarOlur: Boolean, konusabilir: Boolean, soru: String?, duzenle: (String) -> Unit) {
     val c = LocalContext.current
     val sohbet = c.tini.sohbet
-    Row {
+    // Büyük yazıda düğmeler alt satıra iner.
+    FlowRow {
         if (m.hata) {
             if (tekrarOlur) OutlinedButton(sohbet::yenidenDene) { Text("Yeniden dene") }
         } else {
@@ -487,6 +489,11 @@ private fun CevapDugmeleri(m: Mesaj, tekrarOlur: Boolean, konusabilir: Boolean) 
             TextButton({ panoya(c, kopyalik(m.metin)) }, contentPadding = bosluk) { Text("Kopyala") }
             if (konusabilir && m.metin.endsWith("…")) TextButton({ sohbet.yaz("Devam et") }, contentPadding = bosluk) { Text("Devam et") }
             if (konusabilir) TextButton({ sohbet.sesliOku(m.metin) }, contentPadding = bosluk) { Text("Sesli oku") }
+            TextButton({
+                val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, kopyalik(m.metin))
+                try { c.startActivity(Intent.createChooser(i, null)) } catch (e: android.content.ActivityNotFoundException) { /* Paylaşacak uygulama yok. */ }
+            }, contentPadding = bosluk) { Text("Paylaş") }
+            if (soru != null) TextButton({ duzenle(soru) }, contentPadding = bosluk) { Text("Soruyu düzenle") }
         }
     }
 }
