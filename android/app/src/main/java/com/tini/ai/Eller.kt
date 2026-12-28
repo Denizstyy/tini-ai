@@ -151,7 +151,7 @@ class Eller(
         val ekledi get() = eklenen.isNotEmpty() || once.indices.any { (sonra[it] - once[it].toSet()).isNotEmpty() }
         val alarm get() = cevap.startsWith("Alarmı ")
     }
-    private var onceki: Is? = null
+    @Volatile private var onceki: Is? = null
     /** Bir şey yazan ya da silen son iş; araya başka soru girse de "geri al" bunu bulur. */
     private var degisen: Is? = null
     private val depolar = listOfNotNull(notlar, hafiza, liste, okul?.dersler, okul?.takvim, karne?.dosya, gunluk?.dosya, kartlar, yanlislar)
@@ -186,6 +186,7 @@ class Eller(
             hatirla(Is(simdi(), o.ilk, o.soz, c, o.once, o.sonra, hatirlaticilar.hepsi() - eski.toSet(), emptyList()))
             return cevap(c)
         }
+        siradaki(soz, t, o)?.let { return it }
         if (o.degisti || o.alarm) Devam.duzelt(soz, t, o.soz)?.let { y ->
             // "5'te hatırlat" akşama kurulduysa "6 olsun" da akşam altıdır.
             val aksam = o.eklenen.size == 1 && o.eklenen[0].zaman.hour in 13..22 && "hatırlat" in y && !Regex("\\b(?:sabah|aksam|ogle\\w*|gece|dakika|saat sonra)\\b").containsMatchIn(t + " " + hazirla(y))
@@ -204,6 +205,36 @@ class Eller(
             cevir(o, geri = false)
         }
         return Devam.ac(soz, t, o.ilk, hazirla(o.ilk), o.cevap)?.let { yeni -> isle(yeni, false, anlat, null) }
+    }
+
+    /** Notlar, hatırlatıcılar ya da liste konuşulurken "ikincisini sil", "sonuncuyu sil", "hepsini sil". */
+    private fun siradaki(soz: String, t: String, o: Is): ElSonucu? {
+        val m = Regex("(?:(1|birinci|ilk|2|ikinci|3|ucuncu|4|dorduncu|5|besinci|son|sonuncu)(?:si|i|u|su)?(?:ni|yi|yu|nu)?(?: (?:inci|nci|uncu|ncu))?(?:si|yi|sini|yu)?|(hepsi)(?:ni)?) (?:sil|kaldir|iptal et)\\w*").matchEntire(t) ?: return null
+        val sira = when (m.groupValues[1]) { "" -> null; "1", "birinci", "ilk" -> 0; "2", "ikinci" -> 1; "3", "ucuncu" -> 2; "4", "dorduncu" -> 3; "5", "besinci" -> 4; else -> -1 }
+        val it2 = hazirla(o.ilk)
+        fun <T> sec(l: List<T>) = if (sira == null) l else listOfNotNull(if (sira == -1) l.lastOrNull() else l.getOrNull(sira))
+        fun yok(l: List<Any>) = cevap(if (l.isEmpty()) "Silecek bir şey yok." else "O kadar çok yok, ${l.size} tane var.")
+        val depo = when {
+            Regex("\\bhatirlat").containsMatchIn(it2) -> null
+            Regex("\\bliste").containsMatchIn(it2) || o.cevap.startsWith("Listeye ekledim") -> liste
+            Regex("\\bnot(?:lar\\w*|um|u)?\\b").containsMatchIn(it2) && Regex("^(?:Not|Hiç not|Son not)").containsMatchIn(o.cevap) -> notlar
+            else -> return null
+        }
+        return izle(soz, null) {
+            if (depo == null) {
+                val h = hatirlaticilar.hepsi().sortedBy { it.zaman }
+                sec(h).let { l -> if (l.isEmpty()) yok(h) else { l.forEach { hatirlaticilar.sil(it.no) }; cevap("Sildim: ${l.joinToString("; ") { it.metin }}. Vazgeçersen \"geri al\" de.") } }
+            } else {
+                val h = depo.oku()
+                sec(h).let { l -> if (l.isEmpty()) yok(h) else { depo.yaz(if (sira == null) emptyList() else h.toMutableList().apply { removeAt(if (sira == -1) lastIndex else sira) }); cevap("Sildim: ${l.joinToString("; ")}. Vazgeçersen \"geri al\" de.") } }
+            }
+        }
+    }
+
+    /** Son cevabın altına düğme olabilecek devam sözü: bir şey yazdıysa "Geri al", fıkra gibiyse "Bir tane daha". */
+    fun devamDugmesi(cevap: String): String? {
+        val o = onceki?.takeIf { it.cevap == cevap && it.an.plusMinutes(10) > simdi() } ?: return null
+        return if (o.degisti) "Geri al" else if (bekleyen == null && Devam.dahaOlur(hazirla(o.ilk))) "Bir tane daha" else null
     }
 
     private fun alarmiKapat() = acildi(telefon.alarmlar(), "Alarmlarını açtım. Kapatmayı oradan yapabilirsin, Android bana bırakmıyor.", ALARM_YOK)
@@ -229,12 +260,17 @@ class Eller(
     }
 
     /** İşi yapar ve sonra gelecek "onu geri al" gibi sözler için aklında tutar. [sorulan]: Tini'nin sorusunu doğuran iş. */
-    private fun isle(ham: String, resme: Boolean, anlat: (String) -> Unit, sorulan: Is?): ElSonucu? {
+    private fun isle(ham: String, resme: Boolean, anlat: (String) -> Unit, sorulan: Is?): ElSonucu? = izle(ham, sorulan) {
         val soz = ham.replace(UNUTTURMA, "hatırlat").replace(KALDIR, "uyandır").replace(BANA_DE, "$1 hatırlat").replace(HER_KAC) { "${it.groupValues[1]} ${it.groupValues[2]} bir" }.let { if (UYARI.containsMatchIn(it)) it.replace(UYAR, "hatırlat") else it }
+        yapHazir(soz, resme, anlat)
+    }
+
+    /** [is_] neyi değiştirdiyse geri alınabilsin diye önünü ve sonunu saklar. */
+    private fun izle(ham: String, sorulan: Is?, is_: () -> ElSonucu?): ElSonucu? {
         val once = depolar.map { it.oku() }
         val hOnce = hatirlaticilar.hepsi()
         val eskisi = onceki
-        val r = yapHazir(soz, resme, anlat)
+        val r = is_()
         // Sorunun cevabı tam söz olarak işlendiyse ("Ne ekleyeyim?" → "listeye süt ekle") aklında o kalır.
         if (r is ElSonucu.Cevap && onceki !== eskisi && onceki?.cevap == r.metin) return r
         if (r !is ElSonucu.Cevap) { onceki = null; return r }

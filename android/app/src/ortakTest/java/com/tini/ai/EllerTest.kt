@@ -806,6 +806,21 @@ class EllerTest {
         der("genel kültür sorusu sor", "?"); assertFalse((e.yap("devam") as ElSonucu.Cevap).metin.startsWith("Olmadı")); der("yeter", "doğru"); assertNull(e.yap("yok ben iyiyim"))
     }
 
+    @Test fun siradakini_sil_ve_biraz_daha() {
+        val an = LocalDateTime.of(2026, 12, 24, 15, 5); val yok = "http://127.0.0.1:1"
+        val tel = SahteTelefon(); val hat = BellekHatirlatici(); val nt = BellekNot(); val ls = BellekNot(); var son: String? = null
+        val e = Eller(tel, Internet(yok, yok, yok, yok, yok), nt, BellekNot(), hat, { Ayar() }, {}, sonSoz = { son }, liste = ls, karne = Karne(BellekNot()) { an }, gunluk = Gunluk(BellekNot()) { an }) { an }
+        fun der(soz: String, vararg gecen: String) = (e.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> son = c; gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("not al ekmek al"); der("not al süt al"); der("ikincisini sil", "süt al"); assertEquals(listOf("ekmek al"), nt.l); der("notlarım", "ekmek"); der("üçüncüsünü sil", "1 tane"); der("notlarım"); der("hepsini sil", "ekmek al"); assertEquals(0, nt.l.size)
+        assertEquals("Geri al", e.devamDugmesi(son!!)); der("geri al", "Geri aldım"); assertEquals(listOf("ekmek al"), nt.l); assertNull(e.devamDugmesi(son!!))
+        der("yarın 8'de ilacı hatırlat"); der("yarın 9'da çöpü hatırlat"); der("hatırlatıcılarım", "ilacı"); der("ilkini sil", "ilacı"); assertEquals(1, hat.l.size)
+        der("süt ekmek al listeye"); der("birincisini sil", "süt"); assertEquals(listOf("ekmek"), ls.l)
+        der("saat kaç", "15.05"); assertNull(e.yap("hepsini sil")); assertEquals(1, ls.l.size)
+        der("30 dakika spor yaptım", "30 dakika spor"); der("yanlış 40 dakika", "Düzelttim", "40"); der("spor yaptım 20 dakika", "60"); der("su içtim", "1 bardak"); der("bir bardak daha", "2 bardak")
+        der("naber"); der("iyi"); der("5 kilometre kaç metre", "5000"); der("peki 7 kilometre", "7000"); der("mitoz nedir", "Mitoz"); der("peki mayoz", "Mayoz"); der("sesi aç", "yüzde"); der("biraz daha", "yüzde"); der("çok oldu", "yüzde")
+        der("bir fıkra anlat"); assertEquals("Bir tane daha", e.devamDugmesi(son!!))
+    }
+
     @Test fun bozuk_sozler_hata_vermez() {
         // Rastgele bozulmuş sözler: ne anlaşılırsa anlaşılsın, kurallardan hata çıkmaz.
         val r = kotlin.random.Random(3)

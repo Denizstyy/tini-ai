@@ -549,6 +549,8 @@ private fun CevapDugmeleri(m: Mesaj, tekrarOlur: Boolean, konusabilir: Boolean, 
             if (tekrarOlur) OutlinedButton(sohbet::yenidenDene) { Text("Yeniden dene") }
         } else {
             val bosluk = androidx.compose.foundation.layout.PaddingValues(end = 20.dp)
+            val devam = remember(m) { sohbet.devamDugmesi(m) }
+            if (devam != null) TextButton({ sohbet.yaz(devam) }, contentPadding = bosluk) { Text(devam, fontWeight = FontWeight.Bold) }
             TextButton({ panoya(c, kopyalik(m.metin)) }, contentPadding = bosluk) { Text("Kopyala") }
             if (konusabilir && m.metin.endsWith("…")) TextButton({ sohbet.yaz("Devam et") }, contentPadding = bosluk) { Text("Devam et") }
             if (konusabilir) TextButton({ sohbet.sesliOku(m.metin) }, contentPadding = bosluk) { Text("Sesli oku") }
@@ -556,7 +558,7 @@ private fun CevapDugmeleri(m: Mesaj, tekrarOlur: Boolean, konusabilir: Boolean, 
                 val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, kopyalik(m.metin))
                 try { c.startActivity(Intent.createChooser(i, null)) } catch (e: android.content.ActivityNotFoundException) { /* Paylaşacak uygulama yok. */ }
             }, contentPadding = bosluk) { Text("Paylaş") }
-            if (soru != null) TextButton({ duzenle(soru) }, contentPadding = bosluk) { Text("Soruyu düzenle") }
+            if (soru != null && devam == null) TextButton({ duzenle(soru) }, contentPadding = bosluk) { Text("Soruyu düzenle") }
         }
     }
 }
