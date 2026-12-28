@@ -727,6 +727,25 @@ class EllerTest {
         der("yarın sabah alarm kurma", "kurmuyorum"); der("nasıl yedek alırım", "Ayarlar"); der("nasılsın iyi misin", "?")
     }
 
+    @Test fun yazim_hatalari_ve_kisaltmalar() {
+        for ((yanlis, dogru) in listOf(
+            "yarn 7 de uyandr" to "yarın 7 de uyandır", "saat kaaaç" to "saat kaç", "saaaat kaç" to "saat kaç", "knk hava nasl" to "hava nasıl", "bugn hva nasıl?" to "bugün hava nasıl?", "5 dk sonra hatrlat" to "5 dakika sonra hatırlat", "naber knk" to "naber", "saat kaç oldu ya" to "saat kaç oldu",
+            "mat ödevi var" to "matematik ödevi var", "abi yarın sınav var mı" to "yarın sınav var mı", "fenri aç" to "feneri aç",
+        )) assertEquals(dogru, Yazim.duzelt(yanlis))
+        for (x in listOf("kıyma nasıl pişirilir", "fener ne zaman icat edildi", "bu program ne işe yarar", "XIII. Louis kimdir", "şah mat", "Antalya'ya gidelim", "Bangladeş'in başkenti Dakka", "www.meb.gov.tr", "peki ya", "abim geldi", "La Casa de Papel", "saat kaç"))
+            assertEquals(x, Yazim.duzelt(x))
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        olur("yarn 7 de uyandr", "alarm:7:0"); olur("fenri aç", "fener:true"); olur("alarm 7 30", "alarm:7:30"); olur("7 ye alarm", "alarm:7:0"); der("not al yarn süt al", "yarn süt al")
+    }
+
+    @Test fun net_ve_sozle_islem() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("40 soruda 30 doğru 8 yanlış kaç net", "28 net", "27,33"); der("lgs 15 doğru 3 yanlış kaç net", "14 net"); der("40 soruda 12 yanlış 3 boş kaç net", "25 doğru", "22 net"); der("20 soruda 5 yanlışım var kaç puan", "75"); der("10 soruda 20 doğru kaç net", "tutmuyor")
+        assertNull(eller.yap("netlerim düşük")); assertNull(eller.yap("pastayı 8 e böl"))
+        der("144'ü 12'ye böl", "12"); der("12 ile 13'ü çarp", "156"); der("5 ve 7 yi topla", "12"); der("50'den 18 çıkar", "32"); der("45'in 3 katı", "135"); der("60 ta 45 yüzde kaç", "75"); der("5 i 0 a böl", "Sıfıra")
+        der("süt ekmek yumurta al listeye", "süt, ekmek, yumurta"); assertEquals(listOf("süt", "ekmek", "yumurta"), liste.l)
+    }
+
     @Test fun gunluk_dolunca_onemli_kayitlar_kalir() {
         val kalan = listOf("2026-01-01 hedef 100 soru", "2026-01-01 borc 50 Ali", "2026-01-01 para 500", "2026-01-01 yok 1 özürsüz", "2026-01-01 kitap 1 Nutuk", "2026-01-01 gunce 1 bugün maç yaptık", "2026-01-01 gunce 1 bugün maç yaptık")
         val gun = LocalDate.of(2026, 1, 2)

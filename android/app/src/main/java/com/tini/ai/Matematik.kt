@@ -16,6 +16,26 @@ internal object Matematik {
     private fun roma(sayi: Int): String { var n = sayi; return buildString { for ((d, h) in ROMA) while (n >= d) { append(h); n -= d } } }
     private val TABAN = mapOf("ikilik" to 2, "2lik" to 2, "2 lik" to 2, "sekizlik" to 8, "8lik" to 8, "8 lik" to 8, "on altilik" to 16, "onaltilik" to 16, "16lik" to 16, "16 lik" to 16)
 
+    /** "30 doğru 8 yanlış kaç net", "20 soruda 5 yanlışım var kaç puan". LGS'de üç, öbür sınavlarda dört yanlış bir doğruyu götürür. */
+    fun net(t: String): String? {
+        if (!Regex("\\b(?:net\\w*|kac puan|puanim)\\b").containsMatchIn(t)) return null
+        fun say(ne: String) = Regex("\\b(\\d{1,3}) (?:tane |adet )?(?:$ne)").find(t)?.groupValues?.get(1)?.toInt()
+        val soru = say("soru")
+        val yanlis = say("yanlis") ?: if (say("dogru") != null && Regex("\\b(?:hic yanlis|yanlis(?:im)? yok)\\b").containsMatchIn(t)) 0 else null
+        val bos = say("bos")
+        val dogru = say("dogru") ?: if (soru != null && yanlis != null) soru - yanlis - (bos ?: 0) else return null
+        if (dogru < 0 || soru != null && dogru + (yanlis ?: 0) + (bos ?: 0) > soru) return "Bu sayılar tutmuyor: doğru, yanlış ve boşların toplamı soru sayısını geçmemeli."
+        if ("puan" in t) {
+            val hepsi = soru ?: return null
+            if (hepsi == 0) return null
+            return "$hepsi soruda $dogru doğru, 100 üzerinden ${yaz(dogru * 100.0 / hepsi)} eder. Yanlışlar doğruyu götürmüyorsa ve sorular eşit puansa böyle."
+        }
+        val y = yanlis ?: if (soru != null) soru - dogru - (bos ?: 0) else return null
+        val lgs = Regex("\\b(?:lgs|bursluluk|iokbs|(?:3|uc) yanlis (?:1|bir) dogru\\w*|[5-8] ?(?:inci |nci )?sinif)\\b").containsMatchIn(t)
+        val n = dogru - y / if (lgs) 3.0 else 4.0
+        return "$dogru doğru $y yanlış: ${yaz(n)} net. " + if (lgs) "Üç yanlış bir doğruyu götürür diye hesapladım." else "Dört yanlış bir doğruyu götürür diye hesapladım; LGS'de üç yanlış götürür, orada ${yaz(dogru - y / 3.0)} net olur."
+    }
+
     /** "Roma rakamıyla 14", "XIV kaç", "14 ikilik tabanda kaç", "1010 ikilik kaç". */
     fun sayiYazisi(soz: String, t: String): String? {
         val r = Sayilar.rakamla(t)
@@ -393,6 +413,11 @@ internal object Matematik {
         if (n.size == 2 && Regex("(?:yuzde|%) ?(?:si|i|u) olan sayi$SORU").matches(soz.replace(Regex("\\s+"), " "))) {
             val (o, a) = n.map { it.replace(',', '.').toDouble() }
             if (o > 0) return "O sayı ${yaz(a * 100 / o)}."
+        }
+        // "60'ta 45 yüzde kaç", "45 60'ın yüzde kaçı" ile aynıdır.
+        Regex("(\\d{1,6}) (?:ta|te|da|de|soruda|uzerinden) (\\d{1,6})(?: (?:dogru|puan))? yuzde kac(?: eder| yapar)?").matchEntire(t)?.let { m ->
+            val b = m.groupValues[1].toDouble()
+            if (b > 0) return "Yüzde ${yaz(m.groupValues[2].toDouble() / b * 100)}."
         }
         // "20, 80'in yüzde kaçı", "80 lira 100 lira üzerinden yüzde kaç".
         if (n.size == 2) {
