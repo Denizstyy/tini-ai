@@ -863,6 +863,14 @@ class EllerTest {
         assertEquals("1250000 ve 3.5, 192.168.1.100, 8.30", binlik("1.250.000 ve 3.5, 192.168.1.100, 8.30")); assertEquals("okul 8.30 - 15.10", islemYazisi("okul 8.30 - 15.10"))
     }
 
+    @Test fun tarih_saat_ve_yuzde_hesaplari() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("2+2=5", "sonucu 4"); der("7 + 5 = 12 mi", "doğru"); der("200 - %25", "Sonuç 150"); der("100 + %10", "110"); der("5!", "120"); der("50 nin 20 si yüzde kaç", "40"); der("80 den 100 e yüzde kaç artmış", "25"); der("100 liradan 80 liraya yüzde kaç indi", "20 azalmış"); der("3 düzine yumurta", "36")
+        der("25 Mayıs 2027 ile 12 Ekim 2027 arası kaç gün", "140 gün"); der("20 Aralık ile 5 Ocak arası kaç gün", "16 gün"); der("31.02.2027 hangi gün", "yok"); der("29 Ekim 1923 hangi gündü", "Pazartesi"); der("05.06.2027 hangi gün", "Cumartesi"); der("5 Haziran 2028 hangi gün", "Pazartesi")
+        der("saat 14.30 - 15.45 arası kaç dakika", "75"); der("23:30 dan 07:15 e kadar kaç saat", "7 saat 45"); der("saat 11.45 den 38 dakika sonra saat kaç", "12.23"); der("6 hafta sonra hangi tarih", "4 Şubat")
+        for (s in listOf("harika 5!", "E=mc²", "8.30 - 9.10 matematik", "30 - 40 yaş arası")) assertNull(s, eller.yap(s))
+    }
+
     @Test fun bozuk_sozler_hata_vermez() {
         // Rastgele bozulmuş sözler: ne anlaşılırsa anlaşılsın, kurallardan hata çıkmaz.
         val r = kotlin.random.Random(3)

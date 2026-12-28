@@ -10,7 +10,7 @@ internal object DersHesap {
     fun bil(soz: String, t: String): String? {
         if (t.length > 130) return null
         val r = Sayilar.rakamla(t)
-        return islem(soz) ?: esitsizlik(soz) ?: ikiBilinmeyen(soz) ?: noktalar(soz, t) ?: turev(soz) ?: kimya(soz, r) ?: veri(r) ?: gunluk(soz, r) ?: dizi(r) ?: siralama(r) ?: fizik(r)
+        return isaretli(soz) ?: islem(soz) ?: esitsizlik(soz) ?: ikiBilinmeyen(soz) ?: noktalar(soz, t) ?: turev(soz) ?: kimya(soz, r) ?: veri(r) ?: gunluk(soz, r) ?: dizi(r) ?: siralama(r) ?: fizik(r)
     }
 
     private fun d(s: String) = s.replace(',', '.').toDouble()
@@ -20,6 +20,58 @@ internal object DersHesap {
     private val SORU = kotlin.text.Regex("\\s*(?:kaçtır|kaç eder|kaç|eder|nedir|sonucu|hesapla|çöz(?:er misin)?|çözümü|=|\\?)+\\s*$")
 
     private fun yalin(soz: String): String = binlik(soz).lowercase(TR).trim().trimEnd('.', '?', ' ').replace(SORU, "").replace('−', '-').replace('–', '-').replace('×', '*').replace('·', '*').replace('÷', '/')
+
+    private val AYLAR = listOf("ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık")
+    private val DEGER = "(-?\\d{1,9}(?:[.,]\\d{1,4})?)"
+
+    /** "2+2=5", "200 - %25", "5!", "14.30 - 15.45 arası kaç dakika", "05.06.2027 hangi gün": işareti silinince anlamı değişen sözler. */
+    private fun isaretli(soz: String): String? {
+        if (soz.length > 70 || soz.none { it.isDigit() }) return null
+        val s = binlik(soz).lowercase(TR).trim().trimEnd('?', ' ').replace('−', '-').replace('–', '-')
+        fun k(x: String) = kotlin.text.Regex(x).matchEntire(s)
+        k("([\\d.,+\\-*/x×÷() ]+)=\\s*$DEGER(?:\\s*(?:mi|mı|mu|mü|doğru mu|eder mi))?")?.let { m ->
+            val sol = m.groupValues[1].replace(',', '.').replace(kotlin.text.Regex("(?<=[\\d)])\\s*[x×]\\s*(?=[\\d(])"), "*").replace('÷', '/')
+            if ('x' in sol || !kotlin.text.Regex("\\d[ )]*[-+*/]").containsMatchIn(sol)) return null
+            val x = try { Hesap(sol).coz() } catch (e: IllegalArgumentException) { return null }
+            return if (!x.isFinite()) "Sıfıra bölünmez ki." else if (abs(x - d(m.groupValues[2])) < 1e-6) "Evet, doğru." else "Hayır, sonucu ${ondalik(x)}."
+        }
+        (k("$DEGER\\s*([-+])\\s*(?:%\\s*|yüzde\\s+)$DEGER(?:\\s*(?:kaç|kaç eder|eder|=))*") ?: k("$DEGER\\s*([-+])\\s*$DEGER\\s*%(?:\\s*(?:kaç|kaç eder|eder|=))*"))?.let { m ->
+            val (a, i, y) = m.destructured
+            return "Sonuç ${ondalik(d(a) * (1 + (if (i == "-") -1 else 1) * d(y) / 100))}. ${ondalik(d(a))} sayısının yüzde ${ondalik(d(y))} kadarı ${ondalik(d(a) * d(y) / 100)}."
+        }
+        k("(\\d{1,2})\\s?!(?:\\s*(?:kaç|kaç eder|eder|nedir|=))*")?.let { m -> return "${m.groupValues[1]} faktöriyel ${fakt(m.groupValues[1].toInt())}." }
+        k("(?:saat )?(\\d{1,2})[.:](\\d{2})\\s*(?:-|ile|ve|['’]?(?:den|dan|ten|tan))\\s*(\\d{1,2})[.:](\\d{2})(?:['’]?\\s?(?:e|a|ye|ya))?\\s*(?:arası|arasında|arasındaki süre|kadar)?\\s*(?:kaç (dakika|saat)|ne kadar(?: süre)?)(?: (?:var|eder|sürer|geçer))?")?.let { m ->
+            val (a, b, c, e) = m.groupValues.subList(1, 5).map(String::toInt)
+            if (a > 23 || c > 23 || b > 59 || e > 59) return null
+            val dk = ((c * 60 + e) - (a * 60 + b)).mod(1440)
+            return if (dk < 60) "$dk dakika." else "${dk / 60} saat${if (dk % 60 > 0) " ${dk % 60} dakika" else ""}, yani $dk dakika."
+        }
+        k("(\\d{1,2})[./](\\d{1,2})[./](\\d{4})\\s*(?:tarihi )?(?:hangi gün|günlerden ne|haftanın hangi günü|ne günü)(?:ydü|ydi|dü)?(?: .{0,12})?")?.let { m ->
+            val (g, a, y) = m.groupValues.drop(1).map(String::toInt)
+            val gun = try { java.time.LocalDate.of(y, a, g) } catch (e: java.time.DateTimeException) { return "Böyle bir tarih yok." }
+            return gun.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy, EEEE.", TR))
+        }
+        val ay = "ocak|ocağ|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|aralığ"
+        k("(\\d{1,2}) ($ay)\\p{L}{0,4}(?: (\\d{4}))?['’]?\\p{L}{0,3} (?:ile |ve |- )?(\\d{1,2}) ($ay)\\p{L}{0,4}(?: (\\d{4}))?['’]?\\p{L}{0,3} (?:arası|arasında|arasındaki|kadar|arasi)?\\s*(?:kaç (?:gün|hafta)|ne kadar)(?: (?:var|eder|sürer|fark var))?")?.let { m ->
+            val (g1, a1, y1, g2, a2, y2) = m.destructured
+            fun ayNo(x: String) = AYLAR.indexOfFirst { it.startsWith(x.dropLast(1)) } + 1
+            val yil = java.time.LocalDate.now().year
+            return try {
+                val ilk = java.time.LocalDate.of((y1.ifEmpty { y2 }).ifEmpty { "$yil" }.toInt(), ayNo(a1), g1.toInt())
+                val son = java.time.LocalDate.of((y2.ifEmpty { y1 }).ifEmpty { "$yil" }.toInt(), ayNo(a2), g2.toInt()).let { if (it < ilk && y2.isEmpty()) it.plusYears(1) else it }
+                val gun = abs(java.time.temporal.ChronoUnit.DAYS.between(ilk, son))
+                "$gun gün var" + if (gun >= 14) ": ${gun / 7} hafta${if (gun % 7 > 0) " ${gun % 7} gün" else ""}." else "."
+            } catch (e: java.time.DateTimeException) { "Böyle bir tarih yok." }
+        }
+        k("(?:saat )?(\\d{1,2})[.:](\\d{2})\\s*['’]?(?:den|dan|ten|tan)? (?:(\\d{1,2}) saat ?)?(?:(\\d{1,3}) (?:dakika|dk) ?)?(sonra|önce)(?:si|sı)? (?:saat )?kaç(?: (?:olur|eder|oluyor))?")?.let { m ->
+            val (a, b, st, dk, yon) = m.destructured
+            if (a.toInt() > 23 || b.toInt() > 59 || st.isEmpty() && dk.isEmpty()) return null
+            val top = (a.toInt() * 60 + b.toInt() + (if (yon == "önce") -1 else 1) * (st.ifEmpty { "0" }.toInt() * 60 + dk.ifEmpty { "0" }.toInt())).mod(1440)
+            return "Saat %d.%02d.".format(top / 60, top % 60)
+        }
+        k("(\\d{1,5}) düzine(?: \\p{L}+)?(?: (?:kaç|kaç tane|kaç eder|eder|kaç adet|ne kadar))*")?.let { return "${it.groupValues[1].toLong() * 12} tane; bir düzine 12'dir." }
+        return null
+    }
 
     /** Üs, kök ve parantezli işlem: "5² + 3", "(3+5)x2-4", "√144", "2^5". */
     private fun islem(soz: String): String? {
@@ -233,6 +285,14 @@ internal object DersHesap {
             return if (k == 0L) null else if (n % k == 0L) "Her birine ${n / k} düşer." else "Her birine ${n / k} düşer, ${n % k} artar."
         }
         Regex("(?:tanesi|kilosu|adedi) $s ?(?:lira|tl)(?:dan|den) (\\d{1,5}) (?:tane |adet |kilo )?\\w+").matchEntire(r)?.let { return "${ondalik(d(it.groupValues[1]) * d(it.groupValues[2]))} lira." }
+        (Regex("$s$ek $s ?(?:i|u|si|su)? (?:yuzde kac(?:i|idir|tir)?|yuzde kaci(?: eder| yapar)?)").matchEntire(r)?.let { it.groupValues[1] to it.groupValues[2] } ?: Regex("$s,? $s ?(?:in|un|nin|nun) yuzde kac(?:i|idir)(?: eder)?").matchEntire(r)?.let { it.groupValues[2] to it.groupValues[1] })?.let { (tam, parca) ->
+            return if (d(tam) == 0.0) null else "Yüzde ${yaz(d(parca) / d(tam) * 100)}."
+        }
+        Regex("$s ?(?:lira|tl)? ?(?:den|dan|ten|tan) $s ?(?:lira|tl)? ?(?:e|a|ye|ya) (?:(?:cikti|cikan|cikmis|indi|inen|dustu|dusen|dusmus) )?(?:\\w+ )?yuzde kac (?:art|azal|zam|in|dus|yuksel|ucuz|pahali)\\w*(?: .{0,15})?").matchEntire(r)?.let { m ->
+            val (a, b) = d(m.groupValues[1]) to d(m.groupValues[2])
+            return if (a == 0.0) null else "Yüzde ${yaz(abs(b - a) / a * 100)} ${if (b >= a) "artmış" else "azalmış"}. Fark ${ondalik(abs(b - a))}, ilk değere bölünür."
+        }
+        Regex("%$s ?(?:i|u|si|su|sini|ini)? $s$ek").matchEntire(r)?.let { return "Sonuç ${ondalik(d(it.groupValues[1]) * d(it.groupValues[2]) / 100)}." }
         Regex("$s$ek %$s$ek$SON").matchEntire(r)?.let { return "Sonuç ${ondalik(d(it.groupValues[1]) * d(it.groupValues[2]) / 100)}." }
         return null
     }

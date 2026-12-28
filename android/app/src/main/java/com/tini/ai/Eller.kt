@@ -578,7 +578,12 @@ class Eller(
         if (Regex("(bugun )?(gunlerden ne|ayin kaci|hangi gun(deyiz)?|tarih ne|ne gunu)|(bugunun )?tarihi? (ne|kac)").matches(t)) {
             return cevap("Bugün ${gunYaz(z.toLocalDate())}.")
         }
-        Regex("(\\d{1,4}) gun (sonra|once)(?:si|sinin)? (?:gunlerden ne|ayin kaci|hangi gun|tarih ne|ne gun).*").matchEntire(t)?.let { m ->
+        Regex("(\\d{1,3}) (hafta|ay|yil) (sonra|once)(?:si|sinin)? (?:bugun )?(?:gunlerden ne|ayin kaci|hangi gun|hangi tarih|tarih ne|ne gun)\\w*(?: .{0,12})?").matchEntire(t)?.let { m ->
+            val n = m.groupValues[1].toLong() * if (m.groupValues[3] == "once") -1 else 1
+            val gun = simdi().toLocalDate().let { when (m.groupValues[2]) { "hafta" -> it.plusWeeks(n); "ay" -> it.plusMonths(n); else -> it.plusYears(n) } }
+            return cevap(gun.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy, EEEE.", TR)))
+        }
+        Regex("(\\d{1,4}) gun (sonra|once)(?:si|sinin)? (?:gunlerden ne|ayin kaci|hangi gun|hangi tarih|tarih ne|ne gun).*").matchEntire(t)?.let { m ->
             val n = m.groupValues[1].toLong().let { if (m.groupValues[2] == "once") -it else it }
             return cevap("${m.groupValues[1]} gün ${if (n < 0) "önce" else "sonra"}: ${gunYaz(z.toLocalDate().plusDays(n))}.")
         }
