@@ -5,7 +5,7 @@ internal object Oneri {
     /** [okunan]: listesinde olan kitaplar bir daha önerilmez. */
     fun bil(t: String, okunan: List<String>, sec: (Int) -> Int): String? {
         if (t.split(' ').size > 12) return null
-        return kitapFilm(t, okunan, sec) ?: eglencelik(t, sec) ?: gaz(t, sec) ?: secim(t, sec) ?: kalip(t) ?: sinav(t)
+        return kitapFilm(t, okunan, sec) ?: eglencelik(t, sec) ?: gaz(t, sec) ?: secim(t, sec) ?: HazirSoz.bil(t, sec) ?: kalip(t) ?: ingilizceKalip(t) ?: sinav(t)
     }
 
     private const val ONER = "(?:oner\\w*|onerir|onerisi(?: (?:ver|yap)\\w*)?|onerileri|tavsiye(?: (?:et|ver)\\w*)?|soyle\\w*)(?: (?:misin|bana))?"
@@ -55,6 +55,67 @@ internal object Oneri {
         val c = satir.second.getOrNull(i)?.takeIf { it != "-" } ?: return null
         return "${DILLER[i]}: $c"
     }
+
+    /** "How are you ne demek": sözün Türkçesi. */
+    private fun ingilizceKalip(t: String): String? {
+        val m = Regex("(?:ingilizce )?([a-z ]{2,40}?) (?:ne demek(?:tir)?|turkcesi(?: ne)?|ne anlama gel\\w*|anlami(?: ne)?)").matchEntire(t) ?: return null
+        val soz = m.groupValues[1].trim()
+        return INGILIZCE[soz]?.let { "Türkçesi: $it" }
+    }
+
+    private val INGILIZCE = """
+        how are you=Nasılsın?
+        i love you=Seni seviyorum.
+        thank you,thanks=Teşekkür ederim.
+        you are welcome,you re welcome=Rica ederim.
+        good morning=Günaydın.
+        good night=İyi geceler (yatarken söylenir).
+        good evening=İyi akşamlar.
+        good afternoon=İyi günler, tünaydın.
+        good luck=Bol şans.
+        see you,see you later=Görüşürüz.
+        what s your name,what is your name=Adın ne?
+        nice to meet you=Tanıştığımıza memnun oldum.
+        how old are you=Kaç yaşındasın?
+        where are you from=Nerelisin?
+        what s up,whats up,sup=Ne haber? (arkadaşça)
+        i m fine,i am fine=İyiyim.
+        i miss you,miss you=Seni özledim.
+        i don t know,idk=Bilmiyorum.
+        i don t understand=Anlamıyorum.
+        excuse me=Affedersiniz, bakar mısınız?
+        i m sorry,i am sorry=Özür dilerim.
+        never mind,nevermind=Boş ver, önemi yok.
+        of course=Elbette.
+        take care=Kendine iyi bak.
+        happy birthday=Doğum günün kutlu olsun.
+        let s go=Hadi gidelim.
+        come on=Hadi ama! (yüreklendirirken ya da sitem ederken)
+        shut up=Kapa çeneni; kaba bir sözdür.
+        by the way,btw=Bu arada, aklıma gelmişken.
+        as soon as possible,asap=En kısa zamanda.
+        lol=Çok güldüm (laughing out loud).
+        omg=Aman Tanrım! (oh my God)
+        brb=Hemen dönerim (be right back).
+        afk=Klavye başında değil, uzakta (away from keyboard); oyunlarda kullanılır.
+        gg=İyi oyundu (good game); maç bitince yazılır.
+        noob=Acemi; oyunlarda küçümsemek için söylenir.
+        crush=Hoşlanılan kişi.
+        cringe=Utandırıcı, yapmacık bulunan şey.
+        trust me=Bana güven.
+        well done=Aferin, iyi iş.
+        good job=İyi iş çıkardın.
+        no problem=Sorun değil.
+        what do you mean=Ne demek istiyorsun?
+        can you help me=Bana yardım eder misin?
+        i m hungry=Karnım aç.
+        i m tired=Yorgunum.
+        have a nice day=İyi günler dilerim.
+        break a leg=Bol şans! Söz olarak "bacağını kır" ama sahneye çıkacaklara şans dilemek için söylenir.
+        piece of cake=Çocuk oyuncağı, çok kolay iş.
+        it s raining cats and dogs,raining cats and dogs=Bardaktan boşanırcasına yağıyor.
+        once upon a time=Bir varmış bir yokmuş.
+    """.trimIndent().lines().flatMap { s -> s.substringBefore('=').split(',').map { it to s.substringAfter('=') } }.toMap()
 
     private fun sinav(t: String): String? = SINAV.firstOrNull { it.first.matches(t) }?.second
 

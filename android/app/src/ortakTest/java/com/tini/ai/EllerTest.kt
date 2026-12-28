@@ -842,6 +842,14 @@ class EllerTest {
         for (s in listOf("3x² > 12", "a>b", "<3", "benim gücüm 5 kişiye yeter", "hızım 5 km", "saat 5 < 6")) assertNull(s, eller.yap(s))
     }
 
+    @Test fun hazir_sozler() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        for (s in listOf("anneme doğum günü mesajı yaz", "özür mesajı yaz", "öğretmenime teşekkür mesajı yaz", "instagram bio yaz", "kedime isim öner", "köpeğim için isim bul", "slayt konusu öner", "kompozisyon konusu ver")) assertTrue(s, eller.yap(s) is ElSonucu.Cevap)
+        assertEquals(3, listOf("özür mesajı yaz", "başka yaz", "başka bir tane yaz").map { (eller.yap(it) as ElSonucu.Cevap).metin }.toSet().size)
+        der("şifremi hatırla 1234", "parola yöneticisi"); der("matematik ödevimi yap", "fotoğrafını"); der("market listesi yap", "Listeye"); der("how are you ne demek", "Nasılsın"); der("gg ne demek", "İyi oyundu"); der("html nedir", "iskelet"); der("bit ve byte farkı", "8 bit")
+        for (s in listOf("bana isim öner", "kediye isim bulduk", "baban ne demek", "şiir yaz")) assertNull(s, eller.yap(s))
+    }
+
     @Test fun bozuk_sozler_hata_vermez() {
         // Rastgele bozulmuş sözler: ne anlaşılırsa anlaşılsın, kurallardan hata çıkmaz.
         val r = kotlin.random.Random(3)

@@ -14,7 +14,7 @@ internal object Devam {
     fun dahaOlur(ilkT: String) = TEKRARLANIR.containsMatchIn(ilkT)
 
     private fun birDaha(t: String, ilk: String, ilkT: String): String? =
-        if (dahaOlur(ilkT) && Regex("(?:(?:hadi|haydi|bana|peki) )*(?:(?:bir|1|bi) (?:tane )?daha|(?:bir )?baska(?:si|sini)?|(?:bir )?baskasi(?:ni)?|yine|yeniden|sonraki|siradaki|yenisi(?:ni)?)(?: (?:anlat|sor|soyle|ver|at|oner|oku|sec|olsun|var mi|yok mu))?(?: misin)?").matches(t)) ilk else null
+        if (dahaOlur(ilkT) && Regex("(?:(?:hadi|haydi|bana|peki) )*(?:(?:bir|1|bi) (?:tane )?daha|(?:bir )?baska(?:si|sini| (?:bir )?tane)?|(?:bir )?baskasi(?:ni)?|yine|yeniden|sonraki|siradaki|yenisi(?:ni)?)(?: (?:anlat|sor|soyle|ver|at|oner|oku|sec|yaz|bul|olsun|var mi|yok mu))?(?: misin)?").matches(t)) ilk else null
 
     private fun listeye(soz: String, t: String, cevap: String): String? {
         if (!Regex("^(?:Listeye ekledim|Listeden çıkardım|Alışveriş listen)").containsMatchIn(cevap)) return null
@@ -119,7 +119,7 @@ internal object Devam {
         "\\b(?:dolar|euro|avro|sterlin|altin)\\w* (?:kac|ne kadar)" to "X kaç", "\\bkalori" to "X kaç kalori", "\\bnedir$|\\bne demek$" to "X nedir", "\\bnasil yapilir|\\btarifi" to "X nasıl yapılır", "\\bgunlerden ne|\\bayin kaci" to "X günlerden ne", "\\bkac gun (?:var|kaldi)" to "X kaç gün var",
     ).map { (k, v) -> Regex(k) to v }
 
-    private val TEKRARLANIR = Regex("\\b(?:fikra\\w*|bilmece\\w*|atasoz\\w*|deyim\\w*|saka|ilginc|enteresan|bilgi|masal\\w*|hikaye|siir|zar|yazi tura|yazi mi tura mi|rastgele|renk|sifre|parola|kelime ogret|oner\\w*|tarih testi|soru sor|sayi (?:tut|sec|soyle)|bir sey ogret|guzel soz|ozlu soz|tekerleme)\\b")
+    private val TEKRARLANIR = Regex("\\b(?:mesaji|sozu|yazisi|sozleri|bio|biyografi)\\b|\\b(?:fikra\\w*|bilmece\\w*|atasoz\\w*|deyim\\w*|saka|ilginc|enteresan|bilgi|masal\\w*|hikaye|siir|zar|yazi tura|yazi mi tura mi|rastgele|renk|sifre|parola|kelime ogret|oner\\w*|tarih testi|soru sor|sayi (?:tut|sec|soyle)|bir sey ogret|guzel soz|ozlu soz|tekerleme)\\b")
 
     private val SAYI = Regex("\\d+(?:[.:,]\\d+)?")
     private const val AYLAR = "ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık"

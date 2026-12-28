@@ -6,6 +6,32 @@ package com.tini.ai
  */
 internal object LiseNotu {
     val NOTLAR: Map<String, String> = """
+        degisken,programlamada degisken=Programlamada değişken, içine değer konan adlı bir kutudur: "puan = 5" dersen puan 5'i tutar, sonra değişebilir. Matematikte ise değeri bilinmeyen harftir.
+        dongu,programlamada dongu=Döngü, aynı işi tekrar yaptıran komuttur. "for" belli sayıda, "while" bir koşul doğru oldukça döner. Koşul hiç bitmezse sonsuz döngü olur.
+        html=HTML, web sayfalarının iskeletini yazma dilidir: başlık, paragraf, resim ve bağlantılar etiketlerle belirtilir. Örneğin <h1>Merhaba</h1> bir başlık yazar.
+        css=CSS, web sayfasının görünüşünü belirler: renk, yazı tipi, boşluk, yerleşim. HTML iskeletse CSS kıyafettir.
+        python ogret,python ogrenmek istiyorum,python dersi,python nasil ogrenilir=İlk Python dersi: print("Merhaba") ekrana yazar. ad = input("Adın ne? ") sorup cevabı saklar. print(3 + 4) toplar. if puan > 50: koşula bakar. for i in range(5): beş kez döner. Sırayla bunları dene; takıldığını bana sor.
+        javascript=JavaScript, web sayfalarını hareketli yapan programlama dilidir: düğmeye basınca ne olacağını o söyler. Java ile adı benzer ama ayrı dildir.
+        python=Python, okunması kolay bir programlama dilidir; başlangıç için çok uygundur. Örnek: print("Merhaba") ekrana Merhaba yazar. Veri, yapay zekâ ve web işlerinde kullanılır.
+        isletim sistemi=İşletim sistemi, donanımla uygulamalar arasında duran ana yazılımdır: Android, iOS, Windows, macOS, Linux gibi.
+        islemci,cpu=İşlemci (CPU), cihazın hesap yapan beynidir; komutları sırayla çalıştırır. Hızı gigahertz (GHz) ile ölçülür.
+        ram,ram bellek=RAM, çalışan uygulamaların geçici belleğidir: hızlıdır ama cihaz kapanınca silinir. Dosyalar ise depolamada kalıcı durur.
+        internet=İnternet, dünyadaki bilgisayar ağlarını birbirine bağlayan büyük ağdır. Web siteleri, e-posta ve oyunlar bu ağın üstünde çalışır.
+        ip adresi,ip=IP adresi, ağdaki her cihazın numarasıdır; veriler bu adrese bakılarak gönderilir. Örneğin 192.168.1.10 gibi yazılır.
+        bilgisayar virusu=Bilgisayar virüsü, dosyalara bulaşıp kendini kopyalayan kötü yazılımdır. Tanımadığın dosyayı açma, uygulamayı resmî mağazadan indir, güncellemeleri yap.
+        bulut depolama,bulut bilisim=Bulut depolama, dosyalarını internetteki sunucularda saklamaktır: Google Drive gibi. Telefonun bozulsa da dosyalar durur; güçlü parola ve iki adımlı doğrulama kullan.
+        veri tabani,veritabani=Veri tabanı, bilgilerin düzenli tablolar hâlinde saklandığı ve hızla arandığı sistemdir. Okulun not sistemi bir veri tabanı kullanır.
+        siber zorbalik=Siber zorbalık, birini internette bilerek ve tekrar tekrar incitmektir. Cevap verme, ekran görüntüsü al, engelle, şikâyet et ve güvendiğin bir büyüğe anlat. Suç sayılabilir.
+        telif hakki=Telif hakkı, bir eseri (yazı, müzik, resim, kod) üretenin onun nasıl kullanılacağına karar verme hakkıdır. Ödevde alıntı yaparsan kaynağını yaz.
+        excel=Excel, hesap tablosu programıdır: hücrelere sayı yazar, formülle toplar, grafik çizersin. Formüller = ile başlar.
+        excelde toplama nasil yapilir,excelde toplama,excel toplama formulu=Boş hücreye =TOPLA(A1:A10) yaz (İngilizce Excel'de =SUM(A1:A10)). Ortalama için =ORTALAMA(A1:A10). İki hücre için =A1+B1 yeter.
+        qr kod,karekod=QR kod, kareler içine yazı ya da adres saklayan işarettir; kamerayla okunur. Tanımadığın yerdeki kodu okutmadan önce açılan adrese bak.
+        vpn=VPN, internet trafiğini şifreleyip başka bir sunucu üzerinden geçiren hizmettir. Ücretsiz VPN'ler verini satabilir, dikkatli seç.
+        blockchain,blokzincir=Blokzincir, kayıtların birbirine bağlı bloklar hâlinde birçok bilgisayarda birden tutulduğu defterdir; geçmiş kaydı değiştirmek çok zordur. Bitcoin bunu kullanır.
+        ikili sistem,ikilik sistem,ikili sayi sistemi=İkili sistem yalnız 0 ve 1 kullanır; her basamak 2'nin kuvvetidir. 101 = 4 + 0 + 1 = 5. Bilgisayarlar böyle sayar.
+        bit byte farki=Bit 0 ya da 1'dir, en küçük bilgidir; byte (bayt) 8 bittir ve yaklaşık bir harf tutar. İnternet hızı bitle, dosya boyutu baytla söylenir: 100 megabit hız saniyede yaklaşık 12 megabayt indirir.
+        yazilim donanim farki=Donanım, elle tutulan parçalardır (ekran, işlemci); yazılım, onlara ne yapacağını söyleyen programlardır.
+        iki adimli dogrulama=İki adımlı doğrulama, paroladan başka telefona gelen kod gibi ikinci bir kanıt ister. Parolan çalınsa bile hesabın korunur. Kodu kimseyle paylaşma.
         avrupa birligi,ab=Avrupa Birliği (AB), 27 Avrupa ülkesinin ekonomik ve siyasi birliğidir. Merkezi Brüksel'dir; çoğu üyesi avro kullanır. Türkiye aday ülkedir.
         nato=NATO, 1949'da kurulan savunma ittifakıdır: bir üyeye saldırı hepsine yapılmış sayılır. Türkiye 1952'de üye oldu. Merkezi Brüksel'dedir.
         birlesmis milletler,bm=Birleşmiş Milletler (BM), barışı korumak için 1945'te kuruldu. 193 üyesi var, merkezi New York'ta. Türkiye kurucu üyelerdendir.
