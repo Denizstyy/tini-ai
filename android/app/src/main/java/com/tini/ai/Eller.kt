@@ -757,6 +757,9 @@ class Eller(
     private fun oyunSec(t: String): ElSonucu? = when {
         Regex("(?:hadi |gel |bir |bi )*(?:x ?o ?x|sos|uc tas|tic tac toe|iks o iks)(?: (?:oyna\\w*|oyunu|ac|yap\\w*))*(?: misin| mi)?").matches(t) -> xox("Sen ❌, ben ⭕. ", Xox.BOS)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:fen|fen bilimleri|biyoloji|fizik)(?: (?:dersi|sorusu|sorulari|soru|sor\\w*|sinavi|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, Ogretmen::fenSorusu)
+        Regex("(?:hadi |gel |benimle |bana |biraz |bir |bi )*(?:ingilizce (?:konusma )?(?:pratigi|pratik|konusalim|konusma|sohbet|sohbeti|konus)|(?:hadi )?let s (?:talk|speak|practice)(?: in)?(?: english)?)(?: (?:yap\\w*|e[dt]\\w*|istiyorum))*(?: misin| mi)?").matches(t) ->
+            cevap(Zihin.PRATIK + PRATIK_SORU[eglence.sec(PRATIK_SORU.size) - 1] + "\n\nİngilizce yaz, yanlışını düzeltirim. Nasıl denir diye Türkçe de sorabilirsin. Bitirmek için \"yeter\" de.")
+        t == "yeter" || Regex("(?:ingilizce )?pratigi? (?:bitir|birak)\\w*").matches(t) -> cevap("Tamam, burada bırakalım. İstediğin zaman yine buradayım.")
         Regex("(?:hadi |gel |bir |bi )*(?:kelime (?:turetme|zinciri|oyunu)|son harf(?:ten kelime)?|kelimeden kelime)(?: (?:oyna\\w*|oyunu|ac|yap\\w*))*(?: misin| mi)?").matches(t) ->
             SozOyunu.KELIMELER[eglence.sec(SozOyunu.KELIMELER.size) - 1].let { zincir("Son harfle yeni kelime bulacağız. Ben başlıyorum: $it.", it, setOf(it), 0) }
         Regex("(?:hadi |gel |bir |bi )*(?:ben kimim|bil bakalim(?: ben kimim)?|20 soru|yirmi soru|ipucu)(?: (?:oyna\\w*|oyunu|sor\\w*|yap\\w*))*(?: misin| mi)?").matches(t) && t != "ipucu" -> kimim("", SozOyunu.KIMIM[eglence.sec(SozOyunu.KIMIM.size) - 1], 1)
@@ -1602,6 +1605,7 @@ class Eller(
             "var", "yagmur", "kar", "soguk", "sicak", "soyle", "soyler", "misin", "bana", "tini", "acaba", "disarida", "disarisi", "disari", "mont", "hirka", "kazak", "kaban", "ceket", "giyeyim", "giymeli", "soguk", "sicak", "yagmurlu", "orada", "burada", "oralarda", "buralarda", "icin", "ne", "peki", "ya", "da", "de",
             "hafta", "sonu", "aksam", "sabah", "bu", "gece", "lutfen", "bak", "bakar", "ogren", "|", "la", "dir", "olur", "cok", "gibi", "sonra", "alayim", "almali", "miyim", "lazim", "gerek", "gerekir", "peki", "musun", "sicaklik", "disari",
         )
+        private val PRATIK_SORU = listOf("How was your day?", "What is your favorite food?", "What do you do on weekends?", "Do you have any pets?", "What is your favorite game?", "Tell me about your best friend.", "What did you do yesterday?", "Where do you want to travel?")
         private val BIRAK = Regex("(?:yeter|bitir|pes|dur|birak)\\w*(?: artik| ediyorum| ettim)?")
         private val SEHIR_DE = setOf("nigde")
         private val ACILMAZ = setOf("isik", "isigi", "kapi", "kapiyi", "konu", "konuyu", "pencere", "sohbet", "sohbeti", "televizyon", "televizyonu", "klima", "klimayi", "beni", "onu", "bunu", "sunu", "arayi", "yolu", "karnim")
