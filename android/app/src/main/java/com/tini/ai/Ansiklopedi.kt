@@ -349,7 +349,7 @@ internal object Ansiklopedi {
         Olgu("(?:gunde )?kac saat uyumaliyim|(?:gunde )?kac saat uyumak (?:lazim|gerekir|gerek)|(?:gencler|ergenler|cocuklar) kac saat uyumali", "6-12 yaş için 9-12 saat, 13-18 yaş için 8-10 saat, yetişkinler için en az 7 saat uyku önerilir."),
         Olgu("(?:gunde )?(?:kac bardak|kac litre|ne kadar) su (?:icmeliyim|icmek (?:lazim|gerekir)|icilmeli|icmeli)", "Çoğu insana günde 6-8 bardak yeter; sıcakta ve sporda daha çok iç. Susamayı beklememek iyi olur."),
         Olgu("ataturk (?:kac yasinda|kacinda) (?:oldu|vefat etti|hayatini kaybetti)", "Atatürk 1881'de doğdu, 10 Kasım 1938'de 57 yaşında hayatını kaybetti."),
-        Olgu("ucgen(?:in|de)? ic acilar(?:i|inin)?(?: toplami)?(?: (?:kac|ne|kac derece|nedir))?", "Üçgenin iç açılarının toplamı 180 derecedir; dış açılarınınki 360."),
+        Olgu("(?:(?:1|bir) )?ucgen(?:in|de)? ic acilar(?:i|inin)?(?: toplami)?(?: (?:kac|ne|kac derece|nedir))?", "Üçgenin iç açılarının toplamı 180 derecedir; dış açılarınınki 360."),
         Olgu("(?:dortgen|kare|dikdortgen)(?:in|nin|de)? ic acilar(?:i|inin)?(?: toplami)?(?: (?:kac|ne|kac derece|nedir))?", "Dörtgenin iç açılarının toplamı 360 derecedir."),
         Olgu("(?:ilk )?asal sayilar(?:i)? (?:say|sirala|yaz|soyle|neler|hangileri|nelerdir)", "50'ye kadar asal sayılar: 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47."),
         Olgu("ataturk(?:un|)? (?:dogum yeri|nerede dog(?:du|mus\\w*)|nereli|nerelidir|hangi sehirde dog\\w*)$NE?(?: neresi\\w*)?", "Atatürk 1881'de Selanik'te doğdu."),

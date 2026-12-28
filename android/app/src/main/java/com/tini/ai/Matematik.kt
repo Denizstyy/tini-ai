@@ -459,7 +459,7 @@ internal object Matematik {
 
     private val SEKIL_SOZU = ("yuzey koni koninin yamuk yamugun ust alt paralelkenar paralelkenarin toplam bir bu yaricapi yaricap yaricapli capi cap capli olan daire dairenin daire cember cemberin kare karenin kup kupun dikdortgen dikdortgenin ucgen ucgenin dik kenari kenar kenarli kenarlari kenarlar uzunlugu uzunluklari " +
         "taban tabani yukseklik yuksekligi yuksekligi hipotenus hipotenusu alani alan alanini cevresi cevre cevresini hacmi hacim hacmini kac kactir nedir ne bul hesapla ve ile cm santim santimetre m metre cikar eder kisa uzun kenarinin " +
-        "kure kurenin silindir silindirin eni boyu en boy dikdortgenler prizmasinin prizmasi prizma genisligi derinligi").split(' ').toSet()
+        "kure kurenin silindir silindirin eni boyu en boy dikdortgenler prizmasinin prizmasi prizma genisligi derinligi e a ye ya").split(' ').toSet()
 
     /** Yalnız ölçüleri söylenmiş tek şekil; içinde başka söz geçen problemi zihne bırakır. */
     private fun sekil(t: String): String? {
