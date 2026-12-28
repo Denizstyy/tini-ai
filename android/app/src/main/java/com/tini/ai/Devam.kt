@@ -11,8 +11,10 @@ internal object Devam {
         return birDaha(t, ilk, ilkT) ?: listeye(soz, t, cevap) ?: dahaCok(t, ilk, ilkT) ?: hesapla(t, cevap) ?: acKapat(t, ilkT) ?: borcOdendi(t, cevap) ?: sorulaniSil(t, ilkT) ?: yarim(soz, t, ilk, ilkT, cevap) ?: peki(soz, t, ilkT, cevap)
     }
 
+    fun dahaOlur(ilkT: String) = TEKRARLANIR.containsMatchIn(ilkT)
+
     private fun birDaha(t: String, ilk: String, ilkT: String): String? =
-        if (TEKRARLANIR.containsMatchIn(ilkT) && Regex("(?:(?:hadi|haydi|bana|peki) )*(?:(?:bir|1|bi) (?:tane )?daha|(?:bir )?baska(?:si|sini)?|(?:bir )?baskasi(?:ni)?|yine|yeniden|sonraki|siradaki|yenisi(?:ni)?)(?: (?:anlat|sor|soyle|ver|at|oner|oku|sec|olsun|var mi|yok mu))?(?: misin)?").matches(t)) ilk else null
+        if (dahaOlur(ilkT) && Regex("(?:(?:hadi|haydi|bana|peki) )*(?:(?:bir|1|bi) (?:tane )?daha|(?:bir )?baska(?:si|sini)?|(?:bir )?baskasi(?:ni)?|yine|yeniden|sonraki|siradaki|yenisi(?:ni)?)(?: (?:anlat|sor|soyle|ver|at|oner|oku|sec|olsun|var mi|yok mu))?(?: misin)?").matches(t)) ilk else null
 
     private fun listeye(soz: String, t: String, cevap: String): String? {
         if (!Regex("^(?:Listeye ekledim|Listeden çıkardım|Alışveriş listen)").containsMatchIn(cevap)) return null
@@ -41,6 +43,23 @@ internal object Devam {
 
     /** Eksiği tamamlanan sözler: "kaç kaldı", "bitti", "yok babamı". */
     private fun yarim(soz: String, t: String, ilk: String, ilkT: String, cevap: String): String? {
+        Regex("(?:(\\d{1,3}|bir) )?(bardak|sayfa|soru) daha").matchEntire(t)?.let { m ->
+            val n = m.groupValues[1].let { if (it.isEmpty() || it == "bir") "1" else it }
+            when (m.groupValues[2]) {
+                "bardak" -> if ("su ictim" in ilkT) return "$n bardak su içtim"
+                "sayfa" -> if (Regex("\\bsayfa\\b").containsMatchIn(ilkT) && Regex("\\boku\\w*").containsMatchIn(ilkT)) return "$n sayfa kitap okudum"
+                else -> if ("soru cozdum" in ilkT) return "$n soru çözdüm"
+            }
+        }
+        if (Regex("(?:onu |sayaci )?(?:iptal|iptal et|durdur|kapat|bitir)").matches(t) && "sayacı başlattım" in cevap) return "sayacı kapat"
+        if (Regex("(?:bir )?(sonraki|siradaki|onceki)(?:ni|si|ne)?(?: (?:gec|ac|cal|sarki|sarkiya gec))*|gec|degistir").matches(t) && Regex("\\b(?:sarki|muzi[kg]|parca)\\w*").containsMatchIn(ilkT)) return if ("onceki" in t) "önceki şarkı" else "sonraki şarkı"
+        // "Sesi aç" sonrası "biraz daha", "çok oldu".
+        Regex("^(?:tini )?(?:muzigin |medya |telefonun )?sesi (?:biraz |az )?(ac|yukselt|artir|kis|azalt)\\w*(?: misin)?$").find(ilkT)?.let { m ->
+            val ac = m.groupValues[1] in setOf("ac", "yukselt", "artir")
+            if (Regex("(?:biraz |az |bi tik |bir tik )?daha(?: (?:ac|kis|artir|azalt))?|yetmedi|biraz daha").matches(t)) return if ("kis" in t || "azalt" in t || !ac && !t.endsWith(" ac")) "sesi kıs" else "sesi aç"
+            if (Regex("(?:cok|fazla|biraz fazla|cok fazla) (?:oldu|actin|kistin|yuksek|az)|fazla").matches(t)) return if (ac) "sesi kıs" else "sesi aç"
+        }
+        Regex("(.+?) (?:ne zaman|nerede|kac yilinda|hangi yil) (?:dogdu|oldu|olmus|dogmus)").matchEntire(ilkT)?.let { m -> if (Regex("(?:peki )?(?:nerede|ne zaman|kac yilinda|kac yasinda) (?:dogdu|oldu|dogmus|olmus)").matches(t)) return "${m.groupValues[1]} ${t.removePrefix("peki ")}" }
         if ("edefin" in cevap && Regex("(?:ne kadar|kac(?: soru| sayfa| dakika)?) (?:kaldi|var)").matches(t)) return "hedefime ne kadar kaldı"
         Regex("(\\d{1,3}) (dakika|saat) ((?:\\w+ ){0,2})calisacagim").matchEntire(ilkT)?.let { m -> if (Regex("bitti|bitirdim|tamamladim|tamam bitti|calistim").matches(t)) return "${m.groupValues[1]} ${m.groupValues[2]} ${m.groupValues[3]}çalıştım" }
         Regex("^(?:yok|hayır|pardon|yanlış)[\\s,]+(\\p{L}{2,20}(?:\\s\\p{L}{2,20})?)$", RegexOption.IGNORE_CASE).find(soz.trim().trimEnd('.', '!'))?.let { m ->
@@ -88,6 +107,7 @@ internal object Devam {
         val m = Regex("^(?:peki(?:\\s+ya)?|ya|e\\s+peki|peki\\s+o\\s+zaman)[\\s,]+(.{2,40}?)[\\s?.!]*$", RegexOption.IGNORE_CASE).find(soz.trim()) ?: Regex("^(.{2,40}?)[\\s,]+peki[\\s?.!]*$", RegexOption.IGNORE_CASE).find(soz.trim()) ?: return null
         val x = m.groupValues[1].trim()
         if (sade(x).split(' ').size > 3 || Regex("^(?:tamam|olur|oldu|sen|ben|neden|niye|nasil|ne|sonra|simdi|anladim|o|bu|tesekkur\\w*|sag ol|hayir|evet)\\b").containsMatchIn(sade(x))) return null
+        Regex("\\d+(?:[.,]\\d+)? (\\w+) kac (\\w+)").matchEntire(ilkT)?.let { m -> if (Regex("\\d+(?:[.,]\\d+)?(?: \\w+)?").matches(sade(x))) return if (' ' in x) "$x kaç ${m.groupValues[2]}" else "$x ${m.groupValues[1]} kaç ${m.groupValues[2]}" }
         return KONU.firstOrNull { it.first.containsMatchIn(ilkT) }?.second?.replace("X", x) ?: if (cevap.startsWith("İngilizcesi")) "$x ingilizce" else null
     }
 
@@ -96,7 +116,7 @@ internal object Devam {
         "\\bes anlam" to "X eş anlamlısı", "\\bzit anlam" to "X zıt anlamlısı", "\\bkac hece" to "X kaç hece", "\\bkac harf" to "X kaç harfli",
         "\\bingilizce" to "X ingilizce", "\\bhava\\b|\\byagmur|\\bsemsiye|\\bne giy" to "X hava nasıl",
         "\\b(?:derslerim|hangi ders|ne dersim|dersim var|dersler)\\b" to "X derslerim ne", "\\bortalama" to "X ortalamam kaç", "\\bsinavim ne zaman|\\bsinavi ne zaman" to "X sınavım ne zaman",
-        "\\b(?:dolar|euro|avro|sterlin|altin)\\w* (?:kac|ne kadar)" to "X kaç", "\\bnasil yapilir|\\btarifi" to "X nasıl yapılır", "\\bgunlerden ne|\\bayin kaci" to "X günlerden ne", "\\bkac gun (?:var|kaldi)" to "X kaç gün var",
+        "\\b(?:dolar|euro|avro|sterlin|altin)\\w* (?:kac|ne kadar)" to "X kaç", "\\bkalori" to "X kaç kalori", "\\bnedir$|\\bne demek$" to "X nedir", "\\bnasil yapilir|\\btarifi" to "X nasıl yapılır", "\\bgunlerden ne|\\bayin kaci" to "X günlerden ne", "\\bkac gun (?:var|kaldi)" to "X kaç gün var",
     ).map { (k, v) -> Regex(k) to v }
 
     private val TEKRARLANIR = Regex("\\b(?:fikra\\w*|bilmece\\w*|atasoz\\w*|deyim\\w*|saka|ilginc|enteresan|bilgi|masal\\w*|hikaye|siir|zar|yazi tura|yazi mi tura mi|rastgele|renk|sifre|parola|kelime ogret|oner\\w*|tarih testi|soru sor|sayi (?:tut|sec|soyle)|bir sey ogret|guzel soz|ozlu soz|tekerleme)\\b")
@@ -120,6 +140,8 @@ internal object Devam {
         val duz = soz.lowercase(TR).replace(Regex("\\b\\d{1,4}['’]?\\p{L}{0,2}\\s+değil"), "").let { if (it.any(Char::isDigit)) it else s }
         val gun = Regex("(?<!\\p{L})(?:$GUNLER)(?=[yn]?[ae]?(?!\\p{L}))", RegexOption.IGNORE_CASE)
         val sayi = Regex("(\\d{1,4}(?:[.:,]\\d{1,2})?)(?:['’]?[ae]?)?(?:\\s+($AYLAR|buçuk|bucuk)(?!\\p{L}))?", RegexOption.IGNORE_CASE)
+        // "Yanlış, 40 dakika": birim önceki sözde de geçiyordu.
+        val eskiSozler = sade(once).split(' ')
         val yeniGun = gun.findAll(soz).toList()
         val yeniSayi = sayi.findAll(duz).toList()
         if (yeniGun.size == 1 && yeniSayi.isEmpty() && kalan.size <= 2) {
@@ -127,7 +149,7 @@ internal object Devam {
             return once.replaceRange(eski.range, yeniGun[0].value.lowercase(TR))
         }
         val y = yeniSayi.singleOrNull() ?: return null
-        if (yeniGun.isNotEmpty() || kalan.any { k -> k.none(Char::isDigit) && k !in EKLER && AYLAR.split('|').none { sade(it) == k } && k != "bucuk" }) return null
+        if (yeniGun.isNotEmpty() || kalan.any { k -> k.none(Char::isDigit) && k !in EKLER && k !in eskiSozler && AYLAR.split('|').none { sade(it) == k } && k != "bucuk" }) return null
         val ay = y.groupValues[2].takeIf { it.isNotEmpty() && !it.startsWith("bu") }
         val eskiler = Regex("(\\d{1,4}(?:[.:,]\\d{1,2})?)(\\s+(?:$AYLAR|buçuk))?(?=\\D|$)", RegexOption.IGNORE_CASE).findAll(once).toList()
         val eski = if (ay != null) eskiler.singleOrNull { it.groupValues[2].isNotBlank() && !it.groupValues[2].trim().startsWith("bu") } else eskiler.singleOrNull()

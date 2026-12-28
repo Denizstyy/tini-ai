@@ -110,6 +110,8 @@ internal object Sozler {
         Regex("saka(?:ydi| yaptim| yapiyorum)(?: ya)?").matches(t) -> "Hah, az kalsın inanıyordum!"
         Regex("beni duyuyor musun|(?:orada|burada) misin|ses deneme.*").matches(t) -> "Buradayım, duyuyorum!"
         Regex("(?:cok )?(?:aptal|salak|gerizekali|kotu|ise yaramaz)(?:s[iu]n)?(?: m[iu]s[iu]n)?(?: tini)?|seni sevmiyorum").matches(t) -> "Olsun, öğreniyorum. Neyi yanlış yaptığımı söylersen düzeltmeye çalışırım."
+        soruVardi && Regex("(?:cok |fena degil |idare eder )?(?:iyi|super|harika|bomba|mukemmel|fena degil|idare eder|eh iste|soyle boyle)(?:yim)?(?: (?:sen|senden|ya sen))?").matches(t) -> if (Regex("fena|idare|eh iste|soyle").containsMatchIn(t)) "Gün daha bitmedi, belki güzelleşir. Anlatmak istersen dinlerim." else "Buna sevindim!"
+        Regex("(?:tesekkur\\w*(?: ederim)?|sag ol|sagol) (?:sen )?(?:cok )?(?:iyisin|tatlisin|harikasin|yardimci oldun|ise yaradi)").matches(t) -> "Ne demek, sen de çok iyisin!"
         Regex("(?:ben de )?(?:cok )?iyiyim(?: tesekkur\\w*(?: ederim)?)?(?: (?:sen(?: nasilsin)?|ya sen))?").matches(t) -> if ("sen" in t.split(' ')) "Ben de iyiyim, sorduğun için sağ ol!" else "Buna sevindim!"
         Regex("(?:benimle )?(?:arkadas|dost) (?:olalim mi|olur musun|miyiz)").matches(t) -> "Olduk bile!"
         Regex("kac dil (?:biliyorsun|konusuyorsun)|hangi dilleri (?:biliyorsun|konusuyorsun)").matches(t) -> "En iyi Türkçe konuşurum. İngilizceyi ve başka dilleri de anlar, çevirmeye çalışırım; sesim Türkçedir."

@@ -158,6 +158,9 @@ class Sohbet(
     /** Üstünde değişiklik istenebilecek çizimin tarifi. Tini'nin son iki sözünden biri çizim değilse sohbet başka yere gitmiştir. */
     val sonCizim: String? get() = _mesajlar.value.filter { !it.ben && !it.hata }.takeLast(2).mapNotNull { it.tarif }.lastOrNull()
 
+    /** Son cevabın altındaki devam düğmesinin sözü: "Geri al" ya da "Bir tane daha". */
+    fun devamDugmesi(m: Mesaj): String? = if (m.ben || m.hata) null else eller.devamDugmesi(m.metin)
+
     /** Tini'nin sohbetteki son sözü. */
     val sonSoz: String? get() = _mesajlar.value.lastOrNull { !it.ben && !it.hata }?.metin
 

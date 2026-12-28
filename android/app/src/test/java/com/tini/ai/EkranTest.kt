@@ -389,6 +389,23 @@ class EkranTest : EkranDenemesi() {
         }
     }
 
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun kayittan_sonra_geri_al_dugmesi() {
+        sohbetli()
+        ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java)).use { a ->
+            bekle()
+            a.onActivity { x ->
+                val v = x.window.decorView
+                fun yaz(soz: String) { app.sohbet.yaz(soz); sonuna { !app.sohbet.mesgul }; bekle() }
+                yaz("Matematikten 80 aldım"); cek(v, "26-geri-al")
+                assertTrue(yazilar(v), "Geri al" in yazilar(v)); dokun(v, "Geri al"); sonuna { !app.sohbet.mesgul }; bekle()
+                assertTrue(yazilar(v), "Geri aldım" in yazilar(v)); assertEquals(null, app.sohbet.devamDugmesi(app.sohbet.mesajlar.value.last()))
+                yaz("Bir fıkra anlat"); dokun(v, "Bir tane daha"); sonuna { !app.sohbet.mesgul }; bekle()
+                assertEquals("Bir tane daha", app.sohbet.mesajlar.value.last { it.ben }.metin); assertTrue(!app.sohbet.mesajlar.value.last().hata)
+                yaz("12 kere 12"); assertTrue(yazilar(v), "Bir tane daha" !in yazilar(v).substringAfter("Sonuç 144."))
+            }
+        }
+    }
+
     @Test @Config(sdk = [35]) fun sinama_modelsiz_de_cokmez() {
         val l = ArrayList<String>()
         app.sinama().calistir { l += it }

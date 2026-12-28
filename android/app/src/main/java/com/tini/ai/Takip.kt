@@ -142,6 +142,14 @@ internal class Takip(private val kayit: Gunluk, private val simdi: () -> LocalDa
     }
 
     private fun spor(t: String): String? {
+        (Regex("(?:(?:bugun|dun|ben) )*(\\d{1,3}) dakika(?:lik)? (spor|antrenman|egzersiz|kosu|yuruyus|yuzme|basketbol|futbol|voleybol|bisiklet) (?:yaptim|oynadim|surdum)").matchEntire(t)?.let { it.groupValues[1] to it.groupValues[2] }
+            ?: Regex("(?:(?:bugun|dun|ben) )*(spor|antrenman|egzersiz|kosu|yuruyus) yaptim (\\d{1,3}) dakika").matchEntire(t)?.let { it.groupValues[2] to it.groupValues[1] })?.let { (n, ne) ->
+            if (n.toInt() == 0) return null
+            val ad = when (ne) { "kosu" -> "dakika koşu"; "yuruyus" -> "dakika yürüyüş"; else -> "dakika spor" }
+            val g = gun(t)
+            kayit.ekle("spor", BigDecimal(n), ad, g)
+            return "Helal olsun, yazdım! ${if (g == bugun()) "Bugün" else "Dün"} ${toplam("spor", g..g) { it.ne == ad }} $ad oldu."
+        }
         Regex("(?:(?:bugun|dun|ben) )*(\\d{1,5}) (?:tane )?(sinav|mekik|barfiks|squat|adim|dakika kosu|dakika yuruyus|kilometre|km)(?: (?:cektim|yaptim|attim|yurudum|kostum))").matchEntire(t)?.let { m ->
             val (n, ne) = m.destructured
             // "3 sınav yaptım" okuldaki sınav olabilir; şınav "çekilir".
@@ -151,8 +159,8 @@ internal class Takip(private val kayit: Gunluk, private val simdi: () -> LocalDa
             kayit.ekle("spor", BigDecimal(n), ad, g)
             return "Helal olsun, yazdım! ${if (g == bugun()) "Bugün" else "Dün"} ${toplam("spor", g..g) { it.ne == ad }} $ad oldu."
         }
-        val ne = Regex("${ARA}kac (?:tane )?(sinav cek|mekik cek|barfiks cek|squat yap|adim at|kilometre (?:kos|yuru)|km (?:kos|yuru))(?:tim|tum|dum|dim)(?: $ZAMAN)?").matchEntire(t)?.groupValues?.get(1) ?: return null
-        val ad = SPOR.getValue(ne.substringBefore(' '))
+        val ne = Regex("${ARA}kac (?:tane )?(dakika spor yap|sinav cek|mekik cek|barfiks cek|squat yap|adim at|kilometre (?:kos|yuru)|km (?:kos|yuru))(?:tim|tum|dum|dim)(?: $ZAMAN)?").matchEntire(t)?.groupValues?.get(1) ?: return null
+        val ad = if (ne.startsWith("dakika")) "dakika spor" else SPOR.getValue(ne.substringBefore(' '))
         val (zaman, aralik) = kayit.ara(t, "bugun")
         val n = toplam("spor", aralik) { it.ne == ad }
         return if (n == 0) "$zaman yazdığım $ad yok." else "$zaman $n $ad yazmışım."
