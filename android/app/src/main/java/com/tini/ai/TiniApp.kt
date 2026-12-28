@@ -169,7 +169,7 @@ class TiniApp : Application() {
             kapsam, { ayarlar.simdi }, eller, zihin, ses::ver, SohbetDosyasi(File(filesDir, "sohbet.json")), ressam, ::resimleriSil,
             bitti = ses::kullanildi, unutuldu = motor::unut, arsiv = arsiv,
         )
-        kapsam.launch(Dispatchers.IO) { arsiv.yenile() }
+        kapsam.launch(Dispatchers.IO) { arsiv.yenile(); eller.isin() }
         resimleriTemizle() // Uygulama yarıda kapandıysa kalanlar.
         kapsam.launch {
             // Fırça inince beklettiği isteği çizer; konuşma sürüyorsa bitmesini bekler.

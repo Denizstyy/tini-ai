@@ -30,8 +30,8 @@ android {
         applicationId = "com.tini.ai"
         minSdk = 26
         targetSdk = 37
-        versionCode = 42
-        versionName = "1.38.0"
+        versionCode = 43
+        versionName = "1.39.0"
         ndk.abiFilters += abi
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -76,6 +76,8 @@ android {
             it.maxHeapSize = "3g"
             // Gerçek modelle deneme (GercekModelTest): sherpa-onnx'in bilgisayar kitaplıkları.
             System.getenv("TINI_JNI")?.let { yol -> it.systemProperty("java.library.path", yol) }
+            // Kalıp eleme her denemede gerçek sonuçla karşılaştırılır (Regex.kt).
+            if (System.getenv("TINI_DENETLEME") == null) it.systemProperty("tini.denetle", "1")
             it.forkEvery = 1
             it.maxParallelForks = 2
         }

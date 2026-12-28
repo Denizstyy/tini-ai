@@ -54,7 +54,7 @@ class Okul(
 
     private fun hatirlatmalar(i: OkulIsi) = setOf(hatirlatma(i), hatirlatma(i, BIR_SAAT))
 
-    fun yap(soz: String, t: String): String? = takvimeYaz(soz, t) ?: dersEkle(soz, t) ?: ertelendi(t) ?: canta(t) ?: neCalisayim(t) ?: okulVarMi(t) ?: dersNe(t) ?: simdikiDers(t) ?: dersSaati(t) ?: gundem(t) ?: dogumGunu(soz, t) ?: programSor(t) ?: programYaz(soz, t) ?: isSor(t) ?: isYaz(soz, t)
+    fun yap(soz: String, t: String): String? = takvimeYaz(soz, t) ?: dersEkle(soz, t) ?: ertelendi(t) ?: canta(t) ?: neCalisayim(t) ?: okulVarMi(t) ?: dersNe(t) ?: simdikiDers(t) ?: dersSaati(t) ?: gundem(t) ?: dogumGunu(soz, t) ?: programSor(t) ?: programYaz(soz, t) ?: isSor(t) ?: odevYaz(soz, t) ?: isYaz(soz, t) ?: odevBitti(t)
 
     /** "Matematik sınavım 8 ocağa ertelendi", "fizik ödevi cumaya alındı": günü değişir, hatırlatması da. */
     private fun ertelendi(t: String): String? {
@@ -76,7 +76,7 @@ class Okul(
 
     /** "Çantama ne koyayım", "yarın hangi kitapları götüreyim": sıradaki okul gününün dersleri ve teslimleri. */
     private fun canta(t: String): String? {
-        val m = Regex("(?:($GUN_SOZU) )?(?:(?:okul )?cantam(?:a|i|da)? (?:(?:ne|neler|hangi \\w+) (?:koy|al|ol|hazirla|gerek|lazim)\\w*|hazirla\\w*)(?: (?:lazim|gerek|misin|bana yardim et))?|(?:okula )?hangi (?:kitap|defter)\\w* (?:getir|gotur|al|koy|lazim|gerek)\\w*(?: lazim| gerek)?|okula ne (?:gotur|getir)\\w*(?: lazim)?)").matchEntire(t) ?: return null
+        val m = Regex("(?:($GUN_SOZU) )?(?:(?:okul )?cantam(?:a|i|da)? (?:(?:ne|neler|hangi \\w+) (?:koy|al|ol|hazirla|gerek|lazim)\\w*|hazirla\\w*)(?: (?:lazim|gerek|misin|bana yardim et))?|(?:okula )?hangi (?:kitap|defter)\\w* (?:getir|gotur|al|koy|lazim|gerek)\\w*(?: lazim| gerek)?|(?:okula )?ne(?:ler)? (?:gotur|getir)\\w*(?: lazim| gerek)?)").matchEntire(t) ?: return null
         if (program().isEmpty()) return BOS
         val z = simdi()
         val bugun = z.toLocalDate()
@@ -339,6 +339,11 @@ class Okul(
         val (once, sonra) = m.destructured
         if (Regex("\\bhatirlat").containsMatchIn(t)) return null
         val bilinen = isler().filter { it.yillik }
+        Regex("(bugun|yarin) (?:kimin )?dogum gun(?:u|un)?(?: (?:kimin|olan var mi|var mi|kimlerin))?").matchEntire(t)?.takeIf { Regex("\\b(?:kim\\w*|var mi)\\b").containsMatchIn(t) }?.let { x ->
+            val g = simdi().toLocalDate().plusDays(if (x.groupValues[1] == "yarin") 1 else 0)
+            val l = bilinen.filter { it.gun == g }
+            return if (l.isEmpty()) "Bana söylediğin doğum günlerinden ${if (x.groupValues[1] == "yarin") "yarına" else "bugüne"} denk gelen yok." else l.joinToString(" ve ") { it.ad }.replaceFirstChar { it.titlecase(TR) } + "!"
+        }
         if (Regex("(?:(?:daha )?kac gun(?: (?:var|kaldi))?|ne zaman(?:di|ydi)?|hangi gun|ayin kaci|neler|kimin)").matches(sonra) || "gunleri" in t && sonra.isEmpty()) {
             val kim = once.split(' ').filter { it.isNotEmpty() && it !in SORU_SOZU && it !in setOf("dogum", "yaklasan") }
             val uyan = bilinen.filter { i -> val a = sade(i.ad).split(' '); if (kim.isEmpty() && "gunum" in t) i.ad.startsWith("senin ") else kim.all { k -> a.any { it == k || it.length >= 4 && k.length >= 4 && it.take(4) == k.take(4) } } }
@@ -517,6 +522,49 @@ class Okul(
         return yaz(gun, if (ders.isEmpty()) tur.ad else "$ders ${tur.eki}", saat, okul, if (!okul) "" else if (m.groupValues[1] in setOf("odev", "proje", "sunum")) " Kolay gelsin!" else " Başarılar!")
     }
 
+    /**
+     * "Matematik ödevi sayfa 45 yarına", "ingilizce ödevi cumaya kadar", "ödev ekle: kimya deney raporu pazartesi". Gün söylenmez ama ders
+     * programı biliniyorsa ödev o dersin sıradaki gününe yazılır.
+     */
+    private fun odevYaz(soz: String, t: String): String? {
+        if (!Regex("\\b(?:odev|proje|sunum)").containsMatchIn(t) || Regex("\\b(?:mi|ne|neden|hangi|kac|nasil|keske|eger|degil|yok|gecti|kotu|iyi|sen|senin|onun|sil|iptal|bitirdim|yaptim|bitti|yardim|konu\\w*|fikir\\w*|oneri\\w*|hakkinda|yazar|hazirla\\w*)\\b").containsMatchIn(t)) return null
+        val yerler = ODEV_YERI.findAll(soz).map { it.value.trim().lowercase(TR) }.toList()
+        val kisa = ODEV_YERI.replace(soz, " ")
+        val bugun = simdi().toLocalDate()
+        val soylenen = Zaman.gunBul(Sayilar.rakamla(sade(kisa)), bugun)
+        val w = Zaman.geriye(kisa).split(Regex("[\\s,;:]+")).filter { it.isNotEmpty() }
+        val ekle = w.any { sade(it) in EKLE }
+        val kalan = w.filter { sade(it).let { x -> x.isNotEmpty() && x !in EKLE && x !in ODEV_DOLGU } }
+        val yer = kalan.indexOfLast { ODEV.matches(sade(it)) }
+        if (yer < 0) return null
+        val m = ODEV.matchEntire(sade(kalan[yer])) ?: return null
+        val once = kalan.subList(0, yer).joinToString(" "); val sonra = kalan.subList(yer + 1, kalan.size).joinToString(" ")
+        // Dersi bilinmeyen söz ancak "ödev ekle" denince yazılır; "ödev yapmak zor yarına" ödev değildir.
+        val ders = sade(once).replace(Regex(" ?\\b(?:proje|performans|donem|grup)$"), "")
+        val ad = when {
+            (ders in DERSLER || ders.isEmpty() && once.isNotEmpty()) && sonra.isEmpty() -> once
+            once.isEmpty() && sonra.isEmpty() && (yerler.isNotEmpty() || ekle) && soylenen != null -> ""
+            ekle && kalan.size in 2..6 -> "$once $sonra".trim()
+            ders in DERSLER && ekle -> "$once $sonra"
+            else -> return null
+        }.lowercase(TR)
+        val gun = soylenen ?: siradaki(ders, bugun) ?: return if (ders in DERSLER && (yerler.isNotEmpty() || Regex("\\b(?:var|verdi|verildi)$").containsMatchIn(t))) "Hangi güne? \"$ad ${TURLER.getValue(m.groupValues[1]).eki} cumaya\" gibi söyle, yazayım.".replace("\"$ad", "\"" + ad.replaceFirstChar { it.titlecase(TR) }) else null
+        val tur = TURLER.getValue(m.groupValues[1])
+        val bas = listOf(ad, yerler.joinToString(" ")).filter { it.isNotEmpty() }.joinToString(" ")
+        return yaz(gun, if (bas.isEmpty()) tur.ad else "$bas ${tur.eki}", null, true, (if (soylenen == null) " Günü sen söylemedin, sıradaki $ad dersine yazdım." else "") + " Kolay gelsin!")
+    }
+
+    /** Ders programında [ders] dersinin olduğu ilk gün, bugün sayılmaz. */
+    private fun siradaki(ders: String, bugun: LocalDate): LocalDate? = program().let { p -> (1L..7L).map(bugun::plusDays).firstOrNull { g -> p[g.dayOfWeek].orEmpty().any { sade(it) == ders } } }
+
+    /** Tini'nin bilmediği bir ödev bitince de iki söz söylenir; bildiği ödevi [silinecek] bulur. */
+    private fun odevBitti(t: String): String? {
+        val m = Regex("(?:(?:tum|butun|sonunda|bugunku|bugun) )*(?:(.+?) )?odev(?:im|imi|ler|leri|lerim|lerimi|i)(?: (?:sonunda|bugun))? (?:bitirdim|yaptim|bitti|teslim ettim|tamamladim)").matchEntire(t) ?: return null
+        if (m.groupValues[1].let { it.isNotEmpty() && it !in DERSLER }) return null
+        val kalan = isler().filter { sade(it.ad).endsWith("odevi") || it.ad == "ödev" }
+        return "Eline sağlık! " + if (kalan.isEmpty()) "Şimdi biraz dinlenmeyi hak ettin." else "Bildiğim başka ödev: ${kalan.take(3).joinToString("; ") { isYaz(it) }}."
+    }
+
     private fun yaz(gun: LocalDate, ad: String, saat: LocalTime?, okul: Boolean, son: String = ""): String {
         if (saat != null && gun.atTime(saat) <= simdi()) return "O saat geçti bile. İleri bir zaman söyle."
         val yeni = OkulIsi(gun, ad, saat)
@@ -540,6 +588,11 @@ class Okul(
         private const val DERS_ADI = "sosyal bilgiler|gorsel sanatlar|turk edebiyati|inkilap tarihi|fen bilimleri|beden egitimi|din kulturu|bilgisayar|istatistik|matematik|ingilizce|" +
             "fransizca|psikoloji|sosyoloji|rehberlik|teknoloji|geometri|biyoloji|edebiyat|cografya|inkilap|almanca|felsefe|bilisim|kodlama|ekonomi|turkce|sosyal|" +
             "arapca|mantik|saglik|fizik|kimya|tarih|beden|resim|muzik|hukuk|spor|fen|din"
+        private val ODEV = Regex("(odev|proje|sunum)(?:im|m|imiz|miz|um|umuz|i|u|si|su|imi|umu|mi|ini|unu)?")
+        private val EKLE = setOf("ekle", "yaz", "kaydet")
+        private val ODEV_DOLGU = setOf("benim", "bir", "bizim", "kadar", "icin", "var", "verildi", "verdi", "verdiler", "ogretmen", "ogretmenim", "hoca", "hocamiz", "yapmam", "yapmaliyim", "yetistirmem", "yetistirmeliyim", "bitirmem", "teslim", "etmem", "lazim", "gerek", "gerekiyor", "yapacagim", "olarak", "gunu", "derse", "dersine", "dersi", "yeni", "tini", "lutfen")
+        /** Ödevin kitaptaki yeri: "sayfa 45-48", "45. sayfa", "3. test", "ünite 2". */
+        private val ODEV_YERI = Regex("(?<![\\p{L}\\d])(?:(?:sayfa|test|soru|sorular|ünite|unite|alıştırma|etkinlik)\\s+\\d{1,3}(?:\\s*-\\s*\\d{1,3})?(?![\\d.:])|\\d{1,3}(?:\\s*-\\s*\\d{1,3})?\\.?\\s+(?:sayfa|test|soru|ünite|alıştırma|etkinlik)(?!\\p{L}))", RegexOption.IGNORE_CASE)
         private const val SIRA = "birinci|ikinci|ucuncu|dorduncu|besinci|altinci|yedinci|sekizinci|dokuzuncu|onuncu"
         private const val GUN_SOZU = "bugun|yarin|obur gun|$GUN"
         private const val DERS_SORUSU = "(?:(?:$DERS_ADI)(?: ders\\w*)? var mi|(?:hangi|ne|kac|ilk|son) ders\\w*(?: var| ne| hangisi| neler)?|ders\\w*(?: ne| neler| var mi| nedir| hangileri| soyle\\w*)|dersler\\w*)"
