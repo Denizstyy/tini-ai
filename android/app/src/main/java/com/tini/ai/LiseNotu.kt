@@ -6,6 +6,21 @@ package com.tini.ai
  */
 internal object LiseNotu {
     val NOTLAR: Map<String, String> = """
+        avrupa birligi,ab=Avrupa Birliği (AB), 27 Avrupa ülkesinin ekonomik ve siyasi birliğidir. Merkezi Brüksel'dir; çoğu üyesi avro kullanır. Türkiye aday ülkedir.
+        nato=NATO, 1949'da kurulan savunma ittifakıdır: bir üyeye saldırı hepsine yapılmış sayılır. Türkiye 1952'de üye oldu. Merkezi Brüksel'dedir.
+        birlesmis milletler,bm=Birleşmiş Milletler (BM), barışı korumak için 1945'te kuruldu. 193 üyesi var, merkezi New York'ta. Türkiye kurucu üyelerdendir.
+        tbmm kac milletvekili,mecliste kac milletvekili,kac milletvekili,milletvekili sayisi=TBMM'de 600 milletvekili vardır; seçimler beş yılda bir yapılır.
+        cumhurbaskani kac yilda bir secilir,cumhurbaskani kac yilligina secilir=Türkiye'de cumhurbaşkanı halk oyuyla beş yıllığına seçilir.
+        anayasa=Anayasa, devletin temel yasasıdır: yönetimin nasıl işleyeceğini ve yurttaşların haklarını belirler. Hiçbir yasa anayasaya aykırı olamaz. Bugünkü anayasa 1982 tarihlidir.
+        yasama yurutme yargi,kuvvetler ayriligi,yasama yurutme ve yargi=Yasama yasa yapar (TBMM), yürütme ülkeyi yönetir (Cumhurbaşkanı), yargı yasaları uygular (bağımsız mahkemeler). Üçünün ayrı olmasına kuvvetler ayrılığı denir.
+        insan haklari=İnsan hakları, herkesin insan olduğu için doğuştan sahip olduğu haklardır: yaşama, özgürlük, eğitim, düşünce... Evrensel Bildirge 10 Aralık 1948'de kabul edildi.
+        arz talep,arz ve talep,arz talep farki=Talep, alıcıların almak istediği; arz, satıcıların satmak istediği miktardır. Talep artar ya da arz azalırsa fiyat genellikle yükselir.
+        ekvator nereden gecer,ekvator hangi ulkelerden gecer=Ekvator Güney Amerika'da Ekvador, Kolombiya ve Brezilya'dan; Afrika'da Gabon, Kongo, Uganda, Kenya ve Somali'den; Asya'da Endonezya'dan geçer.
+        en kucuk kita,dunyanin en kucuk kitasi=En küçük kıta Avustralya, yani Okyanusya'dır.
+        dunya gunese kac km,dunyanin gunese uzakligi,gunes dunyaya kac km,dunya ile gunes arasi kac km=Dünya ile Güneş arası ortalama 150 milyon kilometredir; ışık bu yolu yaklaşık 8 dakikada alır.
+        ay dunyaya uzakligi,ayin dunyaya uzakligi,ay dunyaya kac km,dunya ile ay arasi kac km=Ay, Dünya'dan ortalama 384 bin kilometre uzaktadır.
+        ayt kac dakika,ayt kac soru=AYT'de 160 soru için 180 dakika verilir. Kendi puan türünün iki testini, yani 80 soruyu çözersin. Yılın kesin bilgisi ÖSYM kılavuzundadır.
+        obp nasil hesaplanir,obp,okul puani nasil hesaplanir=OBP, diploma notunun 5 katıdır: 80 ile mezun olan 400 OBP alır. Yerleştirmede OBP'nin 0,12'si eklenir, yani 400 için 48 puan. Geçen yıl yerleşenlerde bu katkı yarıya iner.
         hucre zari=Hücre zarı hücreyi sarar, biçim verir ve madde giriş çıkışını denetler. Seçici geçirgendir: her maddeyi geçirmez. Yapısı akıcı mozaik modeldir; protein, yağ ve karbonhidrattan oluşur.
         hucre duvari=Hücre duvarı bitki, mantar ve bakteri hücrelerinde zarın dışındaki sert, tam geçirgen katmandır. Bitkide selülozdan yapılır, dayanıklılık sağlar. Hayvan hücresinde yoktur.
         cekirdek,hucre cekirdegi=Çekirdek hücreyi yönetir ve kalıtım maddesi DNA'yı taşır. Bakterilerde çekirdek yoktur, DNA sitoplazmada bulunur.

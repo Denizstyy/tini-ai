@@ -85,7 +85,7 @@ internal object Matematik {
         return null
     }
 
-    fun coz(soz: String, t: String): String? = alisveris(Sayilar.rakamla(t)) ?: problem(Sayilar.rakamla(t)) ?: denklem(soz) ?: kesir(soz, t) ?: ozel(t) ?: sayilar(t) ?: sekil(t)
+    fun coz(soz: String, t: String): String? = DersHesap.bil(soz, t) ?: alisveris(Sayilar.rakamla(t)) ?: problem(Sayilar.rakamla(t)) ?: denklem(soz) ?: kesir(soz, t) ?: ozel(t) ?: sayilar(t) ?: sekil(t)
 
     private fun kesirYaz(pay: Long, payda: Long): String {
         val b = obeb(abs(pay), abs(payda)).let { if (payda < 0) -it else it }
@@ -124,7 +124,7 @@ internal object Matematik {
 
     /** Trigonometri, logaritma, kombinasyon, sıralama, hız problemi. */
     private fun ozel(t: String): String? {
-        val r = Sayilar.rakamla(t)
+        val r = Sayilar.rakamla(t).replace(Regex("^log ?(\\d{1,2}) (\\d{1,9})(?= |$)"), "log $1 tabaninda $2").removePrefix("trigonometri ")
         val ond = "(\\d{1,6}(?:[.,]\\d{1,3})?)"
         fun d(s: String) = s.replace(',', '.').toDouble()
         // Hız birimleri: 3,6'ya bölünür ya da onunla çarpılır.
@@ -401,6 +401,10 @@ internal object Matematik {
         val son = "(?: (?:toplam )?(?:kac lira|kac para|ne kadar|ne eder|kac tl|kac eder|kaca gelir)(?: (?:eder|tutar|yapar|olur|tuttu))?)"
         val m = Regex("$s (?:tane|adet|kilo|paket|kisi|litre|metre) (?:tanesi |kilosu |adedi )?$s ?(?:lira|tl)(?:lik|dan|den)?(?: \\w+){0,2}$son").matchEntire(t)
             ?: Regex("(?:tanesi|kilosu|adedi|litresi) $s ?(?:lira|tl)(?:dan|den|ysa|ise)? (?:olan )?$s (?:tane |adet |kilo |litre )?(?:\\w+ ?){0,2}$son").matchEntire(t)
+        Regex("$s (kg|kilo|kilogram|litre|lt|metre|paket|tane|adet) (?:(\\w+) )?$s ?(?:lira|tl)(?: ?(?:ise|ysa|sa|eder|ediyorsa))? $s \\2(?: \\3)?$son").matchEntire(t)?.let { x ->
+            val (a, b, c) = listOf(1, 4, 5).map { x.groupValues[it].replace(',', '.').toDouble() }
+            if (a > 0) return "${yaz(b / a * c)} lira. Birimi ${yaz(b / a)} lira."
+        }
         if (m != null) return "${yaz(m.groupValues[1].replace(',', '.').toDouble() * m.groupValues[2].replace(',', '.').toDouble())} lira."
         Regex("(\\d{1,9}) ?(?:nin|in|un|nun) yuzde $s ?(?:si|i|u|su|sini?|ini?)?(?: (?:kac|ne kadar|kactir|kac eder|nedir))?").matchEntire(t)?.let { return "Sonuç ${yaz(it.groupValues[2].replace(',', '.').toDouble() * it.groupValues[1].toDouble() / 100)}." }
         Regex("(?:yuzde )$s ?(?:si|i|u|su)? (\\d{1,9}) ?(?:nin|in|un|nun)(?: (?:kac|ne kadar|kactir|kac eder))?").matchEntire(t)?.let { return "Sonuç ${yaz(it.groupValues[1].replace(',', '.').toDouble() * it.groupValues[2].toDouble() / 100)}." }
