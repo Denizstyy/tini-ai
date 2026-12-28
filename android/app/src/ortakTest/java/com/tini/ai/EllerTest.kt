@@ -623,4 +623,13 @@ class EllerTest {
         for (x in listOf("biri benden fotoğraf istiyor", "tanımadığım biri bana yazıyor")) der(x, "engelle")
         der("keşke ölsem", "112"); der("instagram hesabım çalındı", "iki adımlı"); der("telefonum çalındı", "IMEI"); der("şifremi unuttum", "Giriş ekranındaki"); der("kar tatili var mı", "valilik")
     }
+
+    @Test fun ders_sorulari_genisler() {
+        der("bir sayının karesi 49 ise sayı kaç", "7 ya da -7"); der("bir sayının 5 katı 45 ise bu sayı kaç", "Sayı 9."); der("x kare eksi 5x artı 6 sıfır", "x = 2 ya da x = 3"); der("x² - 5x + 6 = 0", "x = 2 ya da x = 3")
+        der("72 km/h kaç m/s", "20 m/s"); der("20 m/s kaç km/h", "72 kilometre"); der("3 saat 20 dakika kaç dakika", "200 dakika"); der("120 km yi 2 saatte giden aracın hızı", "saatte 60")
+        der("bir zar atıldığında çift gelme olasılığı", "1/2"); der("zar atınca 4'ten büyük gelme olasılığı", "1/3"); der("bir zarda 6 gelme olasılığı", "1/6"); der("iki para atılırsa ikisinin de yazı gelme olasılığı", "1/4"); der("bir para atılınca tura gelme olasılığı", "1/2")
+        assertNull(eller.yap("iki zar atılınca toplamın 7 olma olasılığı")); assertNull(eller.yap("bir para üç kez atılırsa tura gelme olasılığı"))
+        der("Newton'un ikinci yasası", "F = m × a"); der("fotosentez denklemi", "C₆H₁₂O₆"); der("Atatürk'ün ilkeleri", "Laiklik"); der("kafiye nedir", "zengin"); der("fotosentez", "karbondioksit")
+        der("TDK'ya göre şarj mı şarz mı", "\"şarj\""); der("Sabahattin Ali'nin eserleri", "Kürk Mantolu Madonna"); der("Yaban kimin", "Yakup Kadri"); der("bisiklet ingilizcesi", "bicycle"); der("ayı ne demek ingilizce", "bear")
+    }
 }

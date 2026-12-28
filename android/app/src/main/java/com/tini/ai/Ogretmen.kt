@@ -22,7 +22,24 @@ internal object Ogretmen {
         "read=okumak|write=yazmak|listen=dinlemek|speak=konuşmak|see=görmek|buy=satın almak|sell=satmak|give=vermek|take=almak|open=açmak|close=kapatmak|learn=öğrenmek|teach=öğretmek|play=oynamak|swim=yüzmek|think=düşünmek|know=bilmek|" +
         "forget=unutmak|remember=hatırlamak|help=yardım etmek/yardım|wait=beklemek|begin=başlamak|finish=bitirmek|win=kazanmak|lose=kaybetmek|laugh=gülmek|cry=ağlamak|believe=inanmak|choose=seçmek|morning=sabah|evening=akşam|night=gece|" +
         "today=bugün|tomorrow=yarın|yesterday=dün|week=hafta|month=ay|year=yıl|spring=ilkbahar/bahar|summer=yaz|autumn=sonbahar|winter=kış|question=soru|answer=cevap/yanıt|exam=sınav|homework=ödev|lesson=ders|knowledge=bilgi|health=sağlık|" +
-        "hospital=hastane|airport=havaalanı/havalimanı|bridge=köprü|library=kütüphane|weather=hava durumu/hava|environment=çevre|science=bilim|history=tarih|language=dil|dream=rüya/hayal|future=gelecek|experience=deneyim/tecrübe|success=başarı")
+        "hospital=hastane|airport=havaalanı/havalimanı|bridge=köprü|library=kütüphane|weather=hava durumu/hava|environment=çevre|science=bilim|history=tarih|language=dil|dream=rüya/hayal|future=gelecek|experience=deneyim/tecrübe|success=başarı" +
+        "|bicycle=bisiklet|car=araba|bus=otobüs|train=tren|plane=uçak|ship=gemi|ticket=bilet|road=yol|shop=dükkân/mağaza|market=pazar/market|money=para|clothes=giysi/kıyafet|shoe=ayakkabı" +
+        "|coat=palto/mont|shirt=gömlek|dress=elbise|bag=çanta|umbrella=şemsiye|key=anahtar|clock=saat|phone=telefon|computer=bilgisayar|screen=ekran|picture=resim|music=müzik|song=şarkı|game=oyun|ball=top" +
+        "|team=takım|player=oyuncu|race=yarış|rice=pirinç/pilav|meat=et|chicken=tavuk|soup=çorba|salt=tuz|sugar=şeker|honey=bal|butter=tereyağı|tea=çay|coffee=kahve|juice=meyve suyu|orange=portakal|banana=muz" +
+        "|grape=üzüm|strawberry=çilek|cherry=kiraz|watermelon=karpuz|lemon=limon|tomato=domates|potato=patates|onion=soğan|carrot=havuç|breakfast=kahvaltı|lunch=öğle yemeği|dinner=akşam yemeği|knife=bıçak" +
+        "|fork=çatal|spoon=kaşık|plate=tabak|glass=bardak/cam|rabbit=tavşan|bear=ayı|wolf=kurt|fox=tilki|lion=aslan|tiger=kaplan|elephant=fil|monkey=maymun|snake=yılan|frog=kurbağa|bee=arı|butterfly=kelebek" +
+        "|spider=örümcek|duck=ördek|goat=keçi|mouse=fare|turtle=kaplumbağa|island=ada|lake=göl|desert=çöl|beach=plaj/kumsal|earthquake=deprem|fire=ateş/yangın|stone=taş|sand=kum|gold=altın" +
+        "|silver=gümüş|iron=demir|wood=odun/tahta|paper=kâğıt|glue=yapıştırıcı|scissors=makas|ruler=cetvel|eraser=silgi|dictionary=sözlük|sentence=cümle|word=kelime/sözcük|letter=mektup/harf|number=sayı/numara" +
+        "|page=sayfa|story=hikâye/öykü|poem=şiir|newspaper=gazete|doctor=doktor|nurse=hemşire|engineer=mühendis|lawyer=avukat|farmer=çiftçi|cook=aşçı/pişirmek|driver=sürücü/şoför|soldier=asker" +
+        "|police officer=polis|neighbour=komşu|guest=misafir/konuk|king=kral|queen=kraliçe|arm=kol|leg=bacak|finger=parmak|nose=burun|tooth=diş|hair=saç|back=sırt|stomach=mide/karın|blood=kan|brain=beyin" +
+        "|bone=kemik|skin=deri/cilt|love=sevmek/aşk|like=beğenmek/sevmek|want=istemek|need=ihtiyacı olmak|make=yapmak|find=bulmak|bring=getirmek|send=göndermek|carry=taşımak|break=kırmak|build=inşa etmek" +
+        "|draw=çizmek|sing=şarkı söylemek|dance=dans etmek|jump=zıplamak|fly=uçmak|drive=araba sürmek|travel=seyahat etmek/yolculuk|visit=ziyaret etmek|meet=tanışmak/buluşmak|tell=anlatmak/söylemek" +
+        "|show=göstermek|try=denemek|use=kullanmak|wash=yıkamak|wear=giymek|wake up=uyanmak|study=ders çalışmak|work=çalışmak/iş|rich=zengin|poor=fakir/yoksul|full=dolu/tok|empty=boş|deep=derin|wide=geniş" +
+        "|narrow=dar|high=yüksek|low=alçak/düşük|thick=kalın|thin=ince|soft=yumuşak|hard=sert/zor|bright=parlak|dark=karanlık/koyu|safe=güvenli|sick=hasta|healthy=sağlıklı|polite=kibar/nazik|rude=kaba" +
+        "|honest=dürüst|funny=komik|boring=sıkıcı|interesting=ilginç|famous=ünlü|useful=yararlı/faydalı|early=erken|late=geç|always=her zaman/daima|never=asla/hiçbir zaman|sometimes=bazen|often=sık sık" +
+        "|because=çünkü|although=rağmen|between=arasında|under=altında|behind=arkasında|together=birlikte|again=tekrar/yine|pink=pembe|purple=mor|grey=gri|brown=kahverengi|peace=barış|war=savaş|freedom=özgürlük" +
+        "|law=yasa/kanun|right=hak/sağ/doğru|society=toplum|culture=kültür|development=gelişme|opportunity=fırsat|advantage=avantaj|solution=çözüm|problem=sorun/problem|advice=tavsiye/öğüt|decision=karar" +
+        "|reason=neden/sebep|result=sonuç|effect=etki|goal=hedef/amaç|skill=beceri|effort=çaba|habit=alışkanlık")
         .split('|').map { it.substringBefore('=') to it.substringAfter('=').split('/') }
 
     /** "Fransa'nın". */
@@ -38,7 +55,7 @@ internal object Ogretmen {
             iyeliksiz(m.groupValues[1]).firstNotNullOfOrNull { ad -> BASKENTLER.firstOrNull { sade(it.first) == ad } }?.let { (u, b) -> return "${nin(u)} başkenti $b." }
         }
         Regex("(.+?) hangi ulkenin baskenti(?:dir)?").matchEntire(t)?.let { m -> m.groupValues[1].replace("kanberra", "canberra").let { b -> BASKENTLER.firstOrNull { sade(it.second) == b } }?.let { (u, b) -> return "$b, ${nin(u)} başkenti." } }
-        val ing = (Regex("(?:ingilizce(?:de|si)? )(.+?) (?:ne demek|nasil denir|ne)").matchEntire(t) ?: Regex("(.+?) ingilizce(?:si|de|)(?: (?:ne|nedir|nasil|ne demek|nasil denir|ne denir|soyle))*").matchEntire(t))?.groupValues?.get(1)
+        val ing = (Regex("(?:ingilizce(?:de|si)? )(.+?) (?:ne demek|nasil denir|ne)").matchEntire(t) ?: Regex("(.+?) (?:ne demek )?ingilizce(?:si|de|)(?: (?:ne|nedir|nasil|ne demek|nasil denir|ne denir|soyle))*").matchEntire(t))?.groupValues?.get(1)
         if (ing != null) {
             iyeliksiz(ing).firstNotNullOfOrNull { ad -> KELIMELER.firstOrNull { (_, l) -> l.any { sade(it) == ad } } }?.let { (e, _) -> return "İngilizcesi \"$e\"." }
             if ("ingilizce" == t.substringBefore(' ')) turkcesi(ing)?.let { return it }
