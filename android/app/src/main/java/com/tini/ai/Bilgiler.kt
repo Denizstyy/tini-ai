@@ -53,7 +53,7 @@ internal object Bilgiler {
         Olay("turkiye(?:nin|de)? (?:kac (?:il|sehir)\\w*(?: var)?|il sayisi\\w*(?: kac)?)", "Türkiye'de 81 il var."), Olay("turkiyenin en (?:buyuk|kalabalik) (?:sehri|ili)(?: .*)?", "Türkiye'nin en kalabalık şehri İstanbul."), Olay("turkiyenin en yuksek dagi(?: .*)?", "Türkiye'nin en yüksek dağı Ağrı Dağı, 5137 metre."),
         Olay("(?:dunyanin )?en buyuk okyanus(?:u)?(?: .*)?", "En büyük okyanus Büyük Okyanus, yani Pasifik."), Olay("turkiyenin en (?:uzun nehri|buyuk golu)(?: .*)?", "En uzun nehrimiz Kızılırmak, en büyük gölümüz Van Gölü."),
         Olay("(?:dunyada )?kac kita\\w*(?: var)?|kitalar(?: (?:neler|say\\w*|hangileri))+", "Yedi kıta sayılır: Asya, Afrika, Kuzey Amerika, Güney Amerika, Antarktika, Avrupa, Avustralya."),
-        Olay("turkiyenin nufusu(?: (?:kac|ne kadar|nedir))?(?: milyon)?", "Yaklaşık 86 milyon (TÜİK, 2025 sonu)."), Olay("dunyanin cevresi(?: (?:kac|ne kadar))?(?: (?:km|kilometre))?", "Dünya'nın çevresi ekvatorda yaklaşık 40 bin kilometre."),
+        Olay("turkiyenin nufusu(?: (?:kac|ne kadar|nedir))?(?: milyon)?", "Yaklaşık 86 milyon (TÜİK, 2025 sonu)."), Olay("dunyanin nufusu(?: (?:kac|ne kadar|nedir))?(?: milyar)?", "8 milyarı geçti (Birleşmiş Milletler'e göre Kasım 2022'de)."), Olay("dunyanin cevresi(?: (?:kac|ne kadar))?(?: (?:km|kilometre))?", "Dünya'nın çevresi ekvatorda yaklaşık 40 bin kilometre."),
         Olay("(?:turk |turkce )?alfabe(?:de|sinde|mizde)? (?:de )?kac harf(?: var)?|turkcede kac harf var", "Türk alfabesinde 29 harf var: 8 ünlü, 21 ünsüz."),
         Olay("(?:sesli|unlu) harfler(?: (?:neler|hangileri|say|nedir))?|kac (?:sesli|unlu) harf var", "Sekiz ünlü var: a, e, ı, i, o, ö, u, ü. Kalınlar a, ı, o, u; inceler e, i, ö, ü."),
         Olay("(?:sessiz|unsuz) harfler(?: (?:neler|hangileri|say|nedir))?|kac (?:sessiz|unsuz) harf var", "Yirmi bir ünsüz var: b, c, ç, d, f, g, ğ, h, j, k, l, m, n, p, r, s, ş, t, v, y, z."),
@@ -74,7 +74,9 @@ internal object Bilgiler {
         element(t)?.let { return it }
         Regex("(.+?) (?:kimyasal )?formulu$NE").matchEntire(t)?.let { m -> (iyeliksiz(m.groupValues[1]) + m.groupValues[1].removeSuffix("yun")).firstNotNullOfOrNull { FORMUL[it] }?.let { return "Formülü $it." } }
         if (t.split(' ').size > 9) return null
-        OLGULAR.firstOrNull { it.soz.matches(t) }?.let { return it.cevap }
+        // "Türkiye'nin" sadeleşince "turkiye nin" olur; ekler birleştirilerek de bakılır.
+        val bitisik = t.replace(Regex("(?<=\\w{3}) (nin|nun|in|un|ni|nu|yi|yu|i|u|de|da|te|ta|deki|daki|ye|ya|e|a)\\b"), "$1")
+        OLGULAR.firstOrNull { it.soz.matches(t) || it.soz.matches(bitisik) }?.let { return it.cevap }
         if (NE_ZAMAN.containsMatchIn(t)) return OLAYLAR.firstOrNull { it.soz.containsMatchIn(t) }?.cevap
         return null
     }

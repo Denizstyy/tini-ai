@@ -544,4 +544,18 @@ class EllerTest {
         der("saat 8 e kadar ders çalışacağım", "20.00"); der("beni yarım saat sonra uyar", "30 dakika sonra")
         assertNull(eller.yap("maç başlayınca haber ver"))
     }
+
+    @Test fun merak_sorulari_ve_dunya() {
+        der("Zürafanın boynu neden uzun", "yapraklara"); der("gökyüzü neden mavi", "saçıl"); der("buz neden yüzer", "genleşir"); der("denizler neden tuzlu", "mineral"); der("uzayda ses duyulur mu", "duyulmaz"); der("gemiler neden batmaz", "yoğunluğu"); der("suda parmaklarımız neden buruşur", "damar")
+        der("Türkiye'nin en kalabalık şehri", "İstanbul"); der("Türkiye'de kaç il var", "81"); der("Güneş'e en yakın gezegen", "Merkür"); der("en kalabalık ülke", "Hindistan"); der("Japonya hangi kıtada", "Asya"); der("İtalya'nın bayrağı ne renk", "yeşil"); der("istanbul kaçta fethedildi", "1453")
+        der("15 mayıs doğumluyum burcum ne", "Boğa"); der("22 aralık burcu ne", "Oğlak"); der("20 mart burcu ne", "Balık"); der("21 mart burcu ne", "Koç"); der("3 mart 2011'de doğdum kaç gündür yaşıyorum", "5.775 gün"); der("çarpım tablosu 7", "7 x 8 = 56"); der("9'un çarpım tablosu", "9 x 9 = 81")
+        der("bir üçgenin iki açısı 50 ve 60 derece üçüncü açı kaç", "70 derece"); der("60'ı asal çarpanlarına ayır", "2 x 2 x 3 x 5"); der("bana 3 ingilizce kelime öğret", "; "); der("bugün çok sıkıldım bana ilginç bir şey anlat", ".")
+        for (x in listOf("annem neden kızdı", "gemi ne zaman kalkıyor", "kediler neden böyle", "denize gidelim mi", "ay neden gelmedin")) assertNull(x, eller.yap(x))
+    }
+
+    @Test fun sinav_takvimi_ve_telefon_dertleri() {
+        der("yks ne zaman", "19 Haziran 2027"); der("lgs'ye kaç gün var", "13 Haziran 2027"); der("ortak yazılılar ne zaman", "4 Ocak 2027"); der("okulun bitmesine kaç gün var", "25 Haziran"); der("yarına ne çalışmalıyım", ".")
+        der("telefonum ısındı ne yapayım", "Kılıfı"); der("pilim çabuk bitiyor", "parlaklığını"); der("hafızam doldu", "Depolama"); der("ekran görüntüsü nasıl alınır", "ses kısma"); der("zil sesimi değiştir", "zil sesini")
+        der("😂", "Gülmen"); der("😭😭", "dinliyorum"); der("❤️", "seviyorum"); der("hahaha", "."); der("çok yavaşsın", "telefonunun içinde"); der("???", "Buradayım"); assertNull(eller.yap("🚗"))
+    }
 }

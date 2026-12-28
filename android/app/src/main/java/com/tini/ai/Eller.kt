@@ -142,7 +142,7 @@ class Eller(
 
     private fun yapHazir(soz: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? {
         val t = hazirla(soz)
-        if (t.isEmpty()) return null
+        if (t.isEmpty()) return if (resme) null else Sozler.yuz(soz)?.let(::cevap)
         if (ACIL.containsMatchIn(t)) return ElSonucu.Cevap(ACIL_CEVAP)
         if (!resme) gunluk?.gunceYaz(soz)?.let { return cevap(it) }
         val b = bekleyen
@@ -265,7 +265,7 @@ class Eller(
     }
 
     private fun tek(soz: String, t: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? =
-        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: selam(t) ?: (Metinler.bil(t) ?: Deyimler.bil(t))?.let(::cevap) ?: Ogretmen.bil(t)?.let(::cevap) ?: (if (resme) null else dersSorusu(soz, t)) ?: saatTarih(t, resme) ?: ozet(t) ?: karneIsi(t) ?: gunluk?.yap(soz, t)?.let(::cevap) ?: (if (resme) null else Hatira(hafiza, simdi).yap(soz, t))?.let(::cevap) ?: kart(soz, t) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t, soz) ?: ertele(t) ?: hatirla(soz, t) ?: paylas(t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: calisma(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
+        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: selam(t) ?: (Metinler.bil(t) ?: Deyimler.bil(t))?.let(::cevap) ?: (Ogretmen.bil(t) ?: Merak.bil(t, simdi().toLocalDate()) { eglence.sec(it) - 1 })?.let(::cevap) ?: (if (resme) null else dersSorusu(soz, t)) ?: saatTarih(t, resme) ?: ozet(t) ?: karneIsi(t) ?: gunluk?.yap(soz, t)?.let(::cevap) ?: (if (resme) null else Hatira(hafiza, simdi).yap(soz, t))?.let(::cevap) ?: kart(soz, t) ?: (if ("ortak" in t) tatil(t) else null) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t, soz) ?: ertele(t) ?: hatirla(soz, t) ?: paylas(t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: calisma(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
             ?: durum(t) ?: birim(t) ?: gunes(t, anlat) ?: havaSor(soz, t, anlat) ?: doviz(t, anlat) ?: hesap(t) ?: harita(soz, t) ?: youtube(soz, t) ?: arama(soz, t, anlat)
             ?: numara(t) ?: mesaj(soz) ?: kisiAra(soz, t) ?: telefonAyari(t) ?: kamera(t) ?: ac(soz, t) ?: kapat(soz, t) ?: if (resme) null else guncel(soz, t, anlat) ?: bilgi(soz, t, anlat)
 
@@ -430,7 +430,7 @@ class Eller(
             return cevap("Hafta sonlarını saymazsak ilk tatil $ad: ${gunYaz(g)}. $n gün var.")
         }
         val kac = Regex("\\bkac (?:gun|hafta)\\b|\\bne kadar (?:var|kaldi)$").containsMatchIn(t)
-        if (!kac && !Regex("\\bne zaman( basliyor| bitiyor| baslayacak| bitecek| kapan\\w*)?$|\\b(?:hangi gun|(?:ayin )?kacinda)$").containsMatchIn(t) || t.split(' ').size > 8) return null
+        if (!kac && !Regex("\\bne zaman( basliyor| bitiyor| baslayacak| bitecek| kapan\\w*| yapilacak| olacak)?$|\\b(?:hangi gun|(?:ayin )?kacinda)$").containsMatchIn(t) || t.split(' ').size > 8) return null
         val bugun = simdi().toLocalDate()
         val g = TATILLER.filter { it.soz.containsMatchIn(t) }.flatMap { x -> x.gunler.map { x.ad to LocalDate.parse(it) } }.filter { it.second >= bugun }.minByOrNull { it.second } ?: (if (kac) null else OzelGunler.bul(t, bugun)) ?: return null
         val n = java.time.temporal.ChronoUnit.DAYS.between(bugun, g.second)
@@ -724,7 +724,7 @@ class Eller(
         Regex("(?:bana |bir |bi |baska )*(deyim|atasozu)(?: daha)?(?: (?:ver|soyle|oku|ogret)\\w*)?(?: misin)?").matchEntire(t)?.takeIf { t != "deyim" && t != "atasozu" }?.let { m -> return cevap(Deyimler.rastgele(m.groupValues[1] == "deyim") { eglence.sec(it) - 1 }) }
         if (Regex("(?:bana |bir |biraz )*(?:iltifat (?:et|eder|yap)\\w*|(?:guzel bir sey|iyi bir sey) soyle\\w*)(?: misin)?").matches(t)) return cevap(ILTIFAT[eglence.sec(ILTIFAT.size) - 1])
         if (Regex("(?:bana |bir |bi |biraz )*(?:(?:bu)?gunun sozu|motive et(?: beni)?|moral ver\\w*|guzel (?:bir )?soz|atasozu|motivasyon|ozlu soz|beni motive et)(?: (?:ver|soyle|oku|yap)\\w*)?(?: misin)?").matches(t)) return cevap(Eglence.SOZLER[eglence.sec(Eglence.SOZLER.size) - 1])
-        if (Regex("(?:bana |bir |bi )*(?:ilginc|enteresan|yeni)(?: bir)? (?:bilgi|sey)(?: daha)?(?: (?:ver|soyle|anlat|ogret)\\w*)?(?: misin)?|bunu biliyor muydun|(?:bana )?bir sey ogret").matches(t)) return cevap(Eglence.ILGINC[eglence.sec(Eglence.ILGINC.size) - 1])
+        if (Regex("(?:(?:bugun )?(?:cok )?(?:canim )?(?:sikildim|sikiliyor(?:um)?) )?(?:bana |bir |bi )*(?:ilginc|enteresan|yeni)(?: bir)? (?:bilgi|sey)(?: daha)?(?: (?:ver|soyle|anlat|ogret)\\w*)?(?: misin)?|bunu biliyor muydun|(?:bana )?bir sey ogret").matches(t)) return cevap(Eglence.ILGINC[eglence.sec(Eglence.ILGINC.size) - 1])
         if (Regex("(?:bana |bir |guclu |yeni |rastgele )*(?:sifre|parola)(?: (?:uret|yap|olustur|oner|sec|ver)\\w*)(?: misin)?").matches(t)) return cevap("${sifre()} Bunu bir yere yaz. Sohbette de görünür; işin bitince \"Yeni sohbet\"e dokunup onu Eski sohbetler'den sil.")
         Regex("(.+?)(?: arasindan| icinden) (?:birini |bir tane |bir )?sec\\w*(?: misin)?").matchEntire(t)?.let { m ->
             val asil = Regex("(?i)^(.+?)\\s+(?:arasından|içinden)\\s").find(soz.trim())?.groupValues?.get(1) ?: m.groupValues[1]
@@ -1341,6 +1341,8 @@ class Eller(
         if (Regex("(?:sessiz mod|sessiz moda? (?:al|gec|ac)\\w*|sessizde? kal\\w*)").matches(t)) return acildi(telefon.ayarSayfasi(AyarSayfasi.SES), "Ses ayarını açtım, sessize oradan al. Yalnız ben susayım dersen \"sesli cevap verme\" de.")
         if (Regex("(?:yazi(?:lar)?(?:yi|i| tipini| boyutunu)?|harfleri?) (?:buyut|kucult|daha buyuk yap)\\w*(?: misin)?|yazilar (?:cok )?kucuk").matches(t)) return acildi(telefon.ayarSayfasi(AyarSayfasi.EKRAN), "Ekran ayarını açtım. Yazı boyutunu oradan değiştirince benim yazım da büyür.")
         if (Regex("(?:kible|kabe) (?:ne taraf\\w*|nerede|hangi (?:yon|taraf)\\w*|yonu\\w*|bul\\w*|goster\\w*)|kibleyi (?:bul|goster)\\w*(?: misin)?").matches(t)) return acildi(telefon.adresAc("https://qiblafinder.withgoogle.com/"), "Google'ın kıble bulucusunu açtım. Telefonu düz tut, konum isterse izin ver.")
+        TELEFON_DERDI.firstOrNull { it.first.matches(t) }?.let { return cevap(it.second) }
+        if (Regex("zil ses(?:i|imi|ini) (?:degistir|ayarla|sec)\\w*(?: misin)?").matches(t)) return acildi(telefon.ayarSayfasi(AyarSayfasi.SES), "Ses ayarını açtım, zil sesini oradan seçebilirsin.")
         if (Regex("trafik (?:nasil|var mi|durumu)(?: .*)?").matches(t)) return acildi(telefon.adresAc("https://www.google.com/maps/@?api=1&map_action=map&layer=traffic"), "Haritada trafiği açtım. Kırmızı yollar sıkışık.")
         if (Regex("ses kaydi (?:al|yap|baslat|ac)\\w*(?: misin)?|sesimi kaydet\\w*(?: misin)?").matches(t)) return (uygulamaBul("ses kaydedici", telefon.uygulamalar()) ?: uygulamaBul("kaydedici", telefon.uygulamalar()))?.let { acildi(telefon.ac(it), "${it.ad} açıldı, kaydı oradan başlat.") } ?: cevap("Ses kaydedemem; telefonunun ses kayıt uygulamasının adını söylersen açarım.")
         if (Regex("(?:tini(?:yi|nin)? )?(?:uygulamayi guncelle\\w*|(?:tini(?:yi)? )?guncelle(?:me|n)?\\w*(?: var mi)?|yeni surum(?:un)? var mi)").matches(t)) return cevap("Ayarlar'ın en altındaki sürüme bak. Yeni sürüm olup olmadığına da oradan bakılır; çıkınca indirip kurabilirsin.")
@@ -1438,6 +1440,15 @@ class Eller(
         /** "Beni yarım saat sonra uyar". */
         private val UYAR = Regex("(?<=\\s)uyar(?:ır)?(?=\\s*(?:m[ıi]s[ıi]n)?\\s*[?.!]*$)", RegexOption.IGNORE_CASE)
         private val UYARI = Regex("^(?!.*(?:hatırlat|bitince|olunca|gelince)).*(?:sonra|dakikaya|saate|saat\\s+\\d+|\\d['’][dt][ae]).*\\suyar", RegexOption.IGNORE_CASE)
+        private const val NE_YAPAYIM = "(?: (?:ne yap\\w*|nasil \\w+|neden|niye|ne oldu|napabilirim))?"
+        private val TELEFON_DERDI = listOf(
+            "(?:telefon(?:um|umun|lar)?|cihaz\\w*) (?:cok |neden |niye )?(?:isin\\w*|sicak\\w*|yaniyor)$NE_YAPAYIM" to "Oyun, uzun video, hızlı şarj ve benim düşünmem telefonu ısıtır. Kılıfı çıkar, güneşten çek, biraz dinlendir; şarjdayken oyun oynama. Elini yakacak kadar ısınır ya da arka kapağı şişerse kapatıp servise göster.",
+            "(?:(?:telefonumun |telefonun )?(?:pil|sarj|batarya)\\w*) (?:cok |neden |niye )?(?:cabuk|hizli) (?:bit|azal|tuken)\\w*$NE_YAPAYIM" to "Ekran parlaklığını kıs, kullanmadığın konum ve Bluetooth'u kapat. Ayarlar'da Pil bölümü en çok harcayan uygulamayı gösterir. Uzun soru sormak ve resim çizdirmek de pili yorar.",
+            "(?:hafiza\\w*|depolama\\w*|telefonum\\w*)(?: alan\\w*)? (?:cok )?(?:doldu|dolu|yetmiyor|yetersiz|kalmadi)$NE_YAPAYIM" to "Ayarlar'da Depolama bölümüne bak; en çok yer kaplayanı orada görürsün. Çöp kutusundaki fotoğrafları, eski videoları ve kullanmadığın uygulamaları silmek en çok yeri açar.",
+            "ekran (?:goruntusu\\w*|resmi\\w*|fotografi\\w*) (?:nasil al\\w*|nasil cek\\w*)" to "Güç ve ses kısma düğmesine aynı anda kısaca bas. Çoğu Vivo'da üç parmağı ekranda aşağı kaydırmak da olur.",
+            "(?:wifi|wi fi|internet)(?:im|imiz)? (?:cok |neden |niye )?(?:yavas\\w*|kopuyor|cekmiyor|gitti)$NE_YAPAYIM" to "Modeme yaklaş, Wi-Fi'ı kapatıp aç. Düzelmezse modemin fişini çek, 30 saniye bekle, tak. Başka cihazda da yavaşsa sorun hattadır.",
+            "(?:telefonum|telefon) (?:cok |neden |niye )?(?:yavas\\w*|kasiyor|donuyor)$NE_YAPAYIM" to "Önce telefonu yeniden başlat. Depolamada yer aç, kullanmadığın uygulamaları kaldır, güncellemeleri yap. Ben düşünürken de telefon ağırlaşabilir.",
+        ).map { (k, v) -> Regex(k) to v }
         private val UNUTTURMA = Regex("(?<=\\s)unutturma(?:\\s+bana)?(?=\\s*[.!]*$)", RegexOption.IGNORE_CASE)
         private const val FIIL_EKI = "(?:[aeıiuü]?r|sana|sene|y?[ae]b[ıi]l[ıi]r)?(?:\\s+m[ıi]s[ıi]n)?"
         internal const val EN_COK_HAFIZA = 20
@@ -1466,13 +1477,17 @@ class Eller(
         private val TATILLER = listOf(
             Tatil("\\bramazan bayrami|(?<!cumhuriyet |zafer |cocuk |spor |ramazan |kurban )\\bbayram(?:a|i)?\\b", "Ramazan Bayramı'nın ilk günü", "2027-03-09"),
             Tatil("\\bkurban bayrami|(?<!cumhuriyet |zafer |cocuk |spor |ramazan |kurban )\\bbayram(?:a|i)?\\b", "Kurban Bayramı'nın ilk günü", "2027-05-16"),
+            // ÖSYM 2027 sınav takvimi; LGS tarihi MEB'in 2027 sınav uygulama takviminden.
+            Tatil("\\b(?:tyt|yks|universite sinavi)", "TYT, yani YKS'nin ilk günü", "2027-06-19"), Tatil("\\b(?:ayt|ydt)\\b", "AYT ve YDT", "2027-06-20"), Tatil("\\b(?:lgs|liselere gecis)", "LGS", "2027-06-13"),
+            Tatil("\\bortak (?:yazili|sinav)|\\byazili(?:lar)? haftasi|^(?:okul )?yazililar(?:i)?\\b", "Birinci dönemin ikinci ortak yazılılarının ilk günü (12 Ocak'a kadar sürüyor)", "2027-01-04"),
+            Tatil("\\bmsu\\b", "MSÜ", "2027-03-20"), Tatil("\\bkpss", "KPSS A Grubu genel yetenek-genel kültür sınavı", "2027-09-12"), Tatil("\\bdgs", "DGS", "2027-07-18"),
             Tatil("\\bmirac kandil", "Miraç Kandili", "2027-01-04", "2027-12-24"), Tatil("\\bberat kandil", "Berat Kandili", "2027-01-22"), Tatil("\\bkadir gecesi", "Kadir Gecesi", "2027-03-05"),
             Tatil("\\bmevli[dt] kandil", "Mevlid Kandili", "2027-08-13"), Tatil("\\bregaip? kandil|\\bregaib kandil", "Regaib Kandili", "2027-12-02"), Tatil("\\basure gunu", "Aşure Günü", "2027-06-15"),
             Tatil("(?:^|siradaki |ilk |en yakin )kandil(?: gecesi)? (?:ne zaman|hangi gun)", "Kandil", "2027-01-04", "2027-01-22", "2027-03-05", "2027-08-13", "2027-12-02"),
             Tatil("\\bramazan(?! bayram)|\\boruc\\w*", "Ramazan'ın ilk günü", "2027-02-08"),
             Tatil("\\b(?:yariyil|somestr|subat tatil|(?:on ?bes|15) tatil)", "Yarıyıl tatilinin ilk günü", "2027-01-25"),
             Tatil("\\bkarne", "Birinci dönemin son günü", "2027-01-22"), Tatil("\\bkarne", "Ders yılının son günü", "2027-06-25"),
-            Tatil("\\bara tatil", "Ara tatilin ilk günü", "2027-03-08"), Tatil("\\byaz tatili|\\byaz tatiline|\\bokul(?:lar)? ne zaman (?:kapan|bit)|\\bokul(?:lar)?(?:in)? (?:kapan|bit)\\w*", "Ders yılının son günü", "2027-06-25"),
+            Tatil("\\bara tatil", "Ara tatilin ilk günü", "2027-03-08"), Tatil("\\byaz tatili|\\byaz tatiline|\\bokul(?:lar)? ne zaman (?:kapan|bit)|\\bokul(?:lar)?(?: ?(?:in|un))? (?:kapan|bit)\\w*", "Ders yılının son günü", "2027-06-25"),
         )
         /** Kulak virgül koymaz: "ekmek süt yumurta" hepsi bilinen şeylerse ayrı ayrı yazılır. */
         private val MARKET = "ekmek sut yumurta peynir zeytin yogurt ayran su cay kahve seker tuz un pirinc bulgur makarna mercimek nohut fasulye domates salatalik biber patates sogan sarimsak limon elma armut muz portakal mandalina uzum karpuz kavun cilek havuc marul maydanoz ispanak kabak patlican tavuk balik kiyma sucuk salam sosis yag tereyagi zeytinyagi bal recel cikolata biskuvi cips kola gazoz soda deterjan sabun sampuan pecete simit ketcap mayonez salca".split(' ').toSet()
@@ -1489,7 +1504,7 @@ class Eller(
             "şu an gerçek bir insana ihtiyacın var. Lütfen hemen 112'yi ara ya da güvendiğin birine haber ver ve yalnız kalma."
         private val GUNCEL = Regex(
             "\\b(dolar|euro|avro|sterlin|altin|gram altin|ceyrek altin|bitcoin|borsa|benzin|mazot)\\w* (ne kadar|kac|kuru|fiyat|ne oldu)|\\bdoviz|" +
-                "\\b(son dakika|haberler\\w*( ne|de ne)?|gundem\\w*) |\\b(?:(?:hangi mac\\w*|kimin maci) var\\b|mac var mi\\b)|\\bmaclar(?:i)? (?:ne|neler|hangileri|kacta)|\\bmac\\w* (kac kac|sonucu|ne zaman|skoru|kim kazandi)|\\bkim kazandi|\\bpuan durumu|\\bkac kac (?:bitti)?|\\basgari ucret|^gram altin $|\\bteknik direktoru kim|^(?:turkiye(?:nin)? |su anki )?(?:cumhurbaskani|milli egitim bakani|bakan) kim |\\b(?:otobus|feribot|vapur|tren|ido|budo)\\w* saatleri|" +
+                "\\b(son dakika|haberler\\w*( ne|de ne)?|gundem\\w*) |\\b(?:(?:hangi mac\\w*|kimin maci) var\\b|mac var mi\\b)|\\bmaclar(?:i)? (?:ne|neler|hangileri|kacta)|\\bmac\\w* (kac kac|sonucu|ne zaman|skoru|kim kazandi)|\\bkim kazandi|\\bpuan durumu|\\bkac kac (?:bitti)?|\\basgari ucret|^(?!turkiye|dunya)\\w+(?: \\w{2,3})? nufusu (?:kac|ne kadar|$)|^gram altin $|\\bteknik direktoru kim|^(?:turkiye(?:nin)? |su anki )?(?:cumhurbaskani|milli egitim bakani|bakan) kim |\\b(?:otobus|feribot|vapur|tren|ido|budo)\\w* saatleri|" +
                 "\\b(vizyonda|deprem (oldu|mu oldu)|fiyati ne|fiyati kac|kac lira(?! (?:olur|eder|kalir|kaldi|harcadim|yapar))) ",
         )
         internal const val BILDIRIM_YOK = " Ama bildirim iznim yok, duymayabilirsin; Ayarlar'dan izin ver."

@@ -217,7 +217,7 @@ internal object Matematik {
                     val c = carpanlar(s)
                     return if (c.size == 1) "Evet, $s asal." else if (s == 1L) "Hayır, 1 asal sayılmaz." else "Hayır, $s asal değil: ${c[0]} ile bölünür."
                 }
-                if (s > 1 && Regex("${ek}asal carpan\\w*(?: ayir\\w*)?$SORU").matches(soz)) return "$s = ${carpanlar(s).joinToString(" x ")}."
+                if (s > 1 && Regex("(?:$ek|i |u |yi |yu )asal carpan\\w*(?: ayir\\w*)?$SORU").matches(soz)) return "$s = ${carpanlar(s).joinToString(" x ")}."
                 if (s <= 100_000 && Regex("$ek(?:tam |pozitif )*(?:bolen\\w*|carpanlari)$SORU").matches(soz)) return (1..s).filter { s % it == 0L }.let { l -> if (l.size > 40) null else "$s sayısının ${l.size} böleni var: ${l.joinToString()}." }
                 if (s <= 20 && Regex("${ek}faktoriyel\\w*$SORU").matches(soz)) return "$s faktöriyel ${(1..s).fold(1L, Long::times)}."
             }

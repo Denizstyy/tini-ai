@@ -144,6 +144,18 @@ internal object Sozler {
     }
 
     /** [gun]: o günün özeti, boşsa null. Günaydına bugün, iyi gecelere yarın eklenir. [sec]: 0 ile verilen sayı arasından seçer. */
+    /** Yalnız emoji ya da noktalama gönderildiyse. */
+    fun yuz(soz: String): String? = when {
+        soz.isBlank() || soz.any { it.isLetterOrDigit() } -> null
+        Regex("[😢😭😔😞☹🥺😿💔😩😫]").containsMatchIn(soz) -> "Canın mı sıkkın? Anlatmak istersen dinliyorum."
+        Regex("[😡😠🤬]").containsMatchIn(soz) -> "Kızmış görünüyorsun. Ne oldu?"
+        Regex("[❤💕💖💙💚💛💜🥰😍😘🧡]").containsMatchIn(soz) -> "Ben de seni seviyorum!"
+        Regex("[😂🤣😄😁😀😆😅😹🙂😊😃]").containsMatchIn(soz) -> "Gülmen bana da bulaştı!"
+        Regex("[👍👌🙏👏]").containsMatchIn(soz) -> "Ne demek!"
+        soz.trim().all { it in "?!. " } -> "Buradayım. Ne sormak istersin?"
+        else -> null
+    }
+
     fun selam(t: String, isim: String, z: LocalDateTime, sec: (Int) -> Int, gun: (LocalDate) -> String?): String? {
         val ad = if (isim.isBlank()) "" else " $isim"
         fun biri(vararg l: String) = l[sec(l.size)]
@@ -158,6 +170,8 @@ internal object Sozler {
             VEDA.matches(t) -> biri("Görüşürüz$ad!", "Hoşça kal$ad!", "Kendine iyi bak$ad!")
             AKSAM.matches(t) -> "Sana da$ad!"
             KIMSIN.matches(t) -> "Ben Tini! Telefonunda yaşayan küçük yardımcınım; internet olmadan da düşünürüm. \"Neler yapabilirsin\" dersen anlatırım."
+            Regex("(?:(?:ha|he|hi|ah){2,}h?|(?:cok )?komik(?:ti|sin|mis)?|guldum|jsjs\\w*|random)").matches(t) -> biri("Güldüysen ne mutlu bana!", "Hah! Bir tane daha istersen \"fıkra anlat\" de.")
+            Regex("(?:(?:tini |sen )?(?:cok |biraz |neden (?:bu kadar |cok )?|niye (?:bu kadar |cok )?)?(?:yavassin|yavas (?:cevap veriyorsun|dusunuyorsun|calisiyorsun))|(?:cevap )?neden (?:bu kadar )?(?:gec|uzun) (?:cevap veriyorsun|suruyor)|(?:biraz )?hizlan\\w*)").matches(t) -> "Haklısın. İnternete göndermeden, telefonunun içinde düşündüğüm için açık uçlu sorular zaman alıyor. Kısa ve net sorarsan hızlanırım; telefon sıcaksa ya da pil azsa daha da yavaşlarım."
             YAS.matches(t) -> "Ben bir programım, yaşım yok. Ama kendimi küçük hissediyorum!"
             SEVGI.matches(t) -> biri("Ben de seni$ad!", "Kuyruğumu sallıyorum şu an$ad!", "Ne güzel söyledin, iyi ki varsın$ad!")
             AFERIN.matches(t) -> biri("Teşekkür ederim$ad!", "Yaşasın! Sağ ol$ad.")
