@@ -30,14 +30,45 @@ fun sade(s: String): String {
 internal fun iyeliksiz(s: String): List<String> = listOf(s) + listOf("in", "un", "nin", "nun").flatMap { ek -> listOf(" $ek", ek).filter { s.endsWith(it) && s.length > it.length + 1 }.map { s.dropLast(it.length) } }
     .flatMap { k -> listOfNotNull(k, mapOf('b' to "p", 'g' to "k", 'd' to "t")[k.last()]?.let { k.dropLast(1) + it }) } // kitab-ın, ekmeğ-in
 
+private val ISARET = mapOf(
+    "times" to "×", "cdot" to "·", "div" to "÷", "pm" to "±", "mp" to "∓", "pi" to "π", "alpha" to "α", "beta" to "β", "gamma" to "γ", "theta" to "θ", "lambda" to "λ", "mu" to "μ", "omega" to "ω", "Omega" to "Ω", "Delta" to "Δ", "delta" to "δ", "sigma" to "σ", "rho" to "ρ",
+    "leq" to "≤", "le" to "≤", "geq" to "≥", "ge" to "≥", "neq" to "≠", "ne" to "≠", "approx" to "≈", "infty" to "∞", "rightarrow" to "→", "to" to "→", "Rightarrow" to "⇒", "implies" to "⇒", "degree" to "°", "circ" to "°", "angle" to "∠", "triangle" to "△",
+    "in" to "∈", "cup" to "∪", "cap" to "∩", "subset" to "⊂", "emptyset" to "∅", "sum" to "∑", "int" to "∫", "ldots" to "…", "dots" to "…", "cdots" to "…", "quad" to " ", "qquad" to " ", "left" to "", "right" to "", "displaystyle" to "", "sin" to "sin", "cos" to "cos", "tan" to "tan", "cot" to "cot", "log" to "log", "ln" to "ln",
+)
+private const val US = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+private const val ALT = "₀₁₂₃₄₅₆₇₈₉"
+
+/** Zihnin arada yazdığı LaTeX ("$\\frac{1}{2}$") düz yazıya döner: "1/2". Başka metne dokunmaz. */
+fun formulsuz(metin: String): String {
+    if ('\\' !in metin && !Regex("\\$[^$\\n]*[\\^_=][^$\\n]*\\$").containsMatchIn(metin)) return metin
+    var s = metin.replace(Regex("\\\\[\\[\\]()]"), "").replace("\\,", " ").replace("\\;", " ").replace("\\ ", " ").replace("\\%", "%").replace("\\{", "{").replace("\\}", "}")
+    s = s.replace(Regex("\\$\\$?([^$]*?(?:[\\^_=\\\\]|^\\s*[\\w+*/ ().-]+\\s*$)[^$]*?)\\$\\$?"), "$1").replace(Regex("\\$([\\w ]{1,12})\\$"), "$1")
+    fun par(x: String) = x.trim().let { if (Regex("[\\p{L}\\p{N}.,√π²³]+").matches(it)) it else "($it)" }
+    // İçten dışa: iç içe kesirler de açılır.
+    for (i in 0..5) {
+        val once = s
+        s = Regex("\\\\(?:text|mathrm|mathbf|textbf|mathit|operatorname|boxed|overline|vec)\\{([^{}]*)\\}").replace(s) { it.groupValues[1] }
+        s = Regex("\\\\[dt]?frac\\{([^{}]*)\\}\\s*\\{([^{}]*)\\}").replace(s) { "${par(it.groupValues[1])}/${par(it.groupValues[2])}" }
+        s = Regex("\\\\sqrt(?:\\[(\\d)\\])?\\{([^{}]*)\\}").replace(s) { (it.groupValues[1].toIntOrNull()?.let { k -> "${US[k]}" } ?: "") + "√" + par(it.groupValues[2]) }
+        s = Regex("\\^(?:\\{([^{}\\\\]*)\\}|(\\d|\\w))").replace(s) { m -> (m.groupValues[1] + m.groupValues[2]).let { u -> if (Regex("-?\\d+").matches(u)) u.map { if (it == '-') '⁻' else US[it - '0'] }.joinToString("") else "^${par(u)}" } }
+        s = Regex("_(?:\\{([^{}\\\\]*)\\}|(\\d))").replace(s) { m -> (m.groupValues[1] + m.groupValues[2]).let { u -> if (Regex("\\d+").matches(u)) u.map { ALT[it - '0'] }.joinToString("") else u } }
+        s = Regex("\\\\([A-Za-z]+)(?![A-Za-z{])").replace(s) { ISARET[it.groupValues[1]] ?: it.value }
+        if (s == once) break
+    }
+    return s.replace("^°", "°").replace("^{°}", "°")
+}
+
 /** Sesli okunacak yazı: emoji, kod ve işaretler çıkar. */
-fun okunur(metin: String): String = metin
+fun okunur(metin: String): String = formulsuz(metin)
+    .replace(Regex("(?<=[\\p{N}\\p{L})])\\s*[×·]\\s*(?=[\\p{N}\\p{L}(√])|(?<=\\d) ?\\* ?(?=\\d)"), " çarpı ").replace(Regex("\\s*÷\\s*"), " bölü ").replace(Regex("(?<=\\d)/(?=\\d{1,3}(?!\\d|/))(?<!/\\d{1,2}/)"), " bölü ")
+    .replace("√", " karekök ").replace("²", " kare ").replace("³", " küp ").replace("π", "pi").replace("≈", " yaklaşık ").replace(Regex("₍|₎"), "")
     .replace(Regex("```.*?```", RegexOption.DOT_MATCHES_ALL), " ")
     .replace(Regex("[^\\p{L}\\p{M}\\p{N}\\s.,;:!?'’\"()%+=/°-]"), " ")
     .replace(Regex("\\s+"), " ").replace(Regex(" (?=[.,;:!?])"), "").trim()
 
 /** Ekranda görünecek cevap: zihnin yıldızları koyu yazıya, madde işaretine ve başlığa döner. */
-fun bicimli(metin: String): AnnotatedString = buildAnnotatedString {
+fun bicimli(ham0: String): AnnotatedString = buildAnnotatedString {
+    val metin = formulsuz(ham0)
     val koyu = SpanStyle(fontWeight = FontWeight.Bold)
     metin.split('\n').forEachIndexed { i, ham ->
         if (i > 0) append('\n')

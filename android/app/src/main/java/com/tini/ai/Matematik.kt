@@ -38,7 +38,7 @@ internal object Matematik {
         return null
     }
 
-    fun coz(soz: String, t: String): String? = alisveris(Sayilar.rakamla(t)) ?: denklem(soz) ?: kesir(soz, t) ?: ozel(t) ?: sayilar(t) ?: sekil(t)
+    fun coz(soz: String, t: String): String? = alisveris(Sayilar.rakamla(t)) ?: problem(Sayilar.rakamla(t)) ?: denklem(soz) ?: kesir(soz, t) ?: ozel(t) ?: sayilar(t) ?: sekil(t)
 
     private fun kesirYaz(pay: Long, payda: Long): String {
         val b = obeb(abs(pay), abs(payda)).let { if (payda < 0) -it else it }
@@ -164,6 +164,27 @@ internal object Matematik {
         while (p * p <= k) if (k % p == 0L) { l += p; k /= p } else p++
         if (k > 1) l += k
         return l
+    }
+
+    /** Zihnin çözemediği iki kalıp: yaş problemi ve kümesteki ayaklar. */
+    private fun problem(t: String): String? {
+        val n = Regex("\\d+").findAll(t).map { it.value.toLong() }.toList()
+        if (n.size == 3 && Regex("\\d+ (?:\\w+ )*?\\w+ \\d+ yasinda.*\\bkac (?:yil|sene) sonra .*\\byasi.* \\d+ kati.*").containsMatchIn(t)) {
+            val (a, b, k) = n
+            if (a <= b || k < 2) return null
+            val pay = a - k * b
+            if (pay == 0L) return "Şimdiden $k katı: $k × $b = $a."
+            if (pay < 0 || pay % (k - 1) != 0L) return null
+            val x = pay / (k - 1)
+            return "$x yıl sonra. Yaşlar ${a + x} ve ${b + x} olur: $k × ${b + x} = ${a + x}. Denklemi: $a + x = $k · ($b + x)."
+        }
+        if (n.size == 2 && "ayak" in t && Regex("\\b(?:tavsan|tavuk|koyun|inek|kaz|ordek|keci)").containsMatchIn(t) && Regex("\\bkac\\b").containsMatchIn(t)) {
+            val (bas, ayak) = n.sorted()
+            if (ayak % 2 != 0L || ayak < 2 * bas || ayak > 4 * bas) return null
+            val dort = (ayak - 2 * bas) / 2
+            return "Dört ayaklı $dort, iki ayaklı ${bas - dort}. Hepsi iki ayaklı olsa ${2 * bas} ayak olurdu; fazla olan ${ayak - 2 * bas} ayak ikişer ikişer dört ayaklılara gider: ${ayak - 2 * bas} ÷ 2 = $dort."
+        }
+        return null
     }
 
     /** "3 tane 15 liralık simit kaç lira", "tanesi 15 liradan 3 simit ne eder", "yüzde 20'si 150'nin". */

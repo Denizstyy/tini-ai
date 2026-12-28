@@ -514,4 +514,10 @@ class EllerTest {
         der("bana iltifat et", "."); der("günün sözü", "."); der("bugünün sözü", "."); der("chatgpt misin", "Ben Tini'yim"); der("kaç saat uyumalıyım", "8-10"); der("yarına kadar 3 sayfa ödevim var", "Yazdım: 3 sayfa ödevi, yarın")
         for (x in listOf("arka kapıyı aç", "konuyu biraz aç", "deyim yerindeyse çok güzel", "gözlerim ağrıyor ne demek istiyor")) assertNull(x, eller.yap(x))
     }
+
+    @Test fun zihnin_yanildigi_ders_sorulari() {
+        der("Mevsimler nasıl oluşur kısaca", "23,5 derece"); der("Zincirleme isim tamlamasına örnek ver", "okul müdürünün odası"); der("Fiilimsi nedir, üç örnek ver", "Zarf-fiil"); der("sıfata örnek ver", "kırmızı araba"); der("cümlenin ögeleri nelerdir", "yüklem ile özne"); der("neden esneriz", "bulaşıyor")
+        der("Baba 42, oğul 12 yaşında. Kaç yıl sonra babanın yaşı oğlunun 3 katı olur?", "3 yıl sonra"); der("Kümeste 10 hayvan 28 ayak var, kaç tavşan var?", "Dört ayaklı 4, iki ayaklı 6"); der("Bir çiftlikte tavuk ve koyunların toplamı 20, ayak sayıları 56 ayak ise kaç koyun var", "Dört ayaklı 8")
+        for (x in listOf("ayağım ağrıyor 2 gündür kaç gün sürer", "bana örnek ol", "örnek ver")) assertNull(x, eller.yap(x))
+    }
 }

@@ -41,6 +41,15 @@ class ParcaTest {
         } finally { s.stop(0) }
     }
 
+    @Test fun latex_duz_yaziya_doner() {
+        for ((l, d) in listOf(
+            "Sonuç \$\\frac{1}{2} = \\frac{2}{4}\$ olur." to "Sonuç 1/2 = 2/4 olur.", "\$\\frac{3 \\times 2}{5 \\times 2} = \\frac{6}{10}\$" to "(3 × 2)/(5 × 2) = 6/10",
+            "\$x^2 + y^{10}\$" to "x² + y¹⁰", "\$\$\\sqrt{16} = 4\$\$" to "√16 = 4", "\\(a_1 \\cdot b\\)" to "a₁ · b", "\$30^\\circ\$" to "30°", "\$H_2O\$" to "H₂O", "\$\\text{Alan} = \\pi r^2\$" to "Alan = π r²",
+            "Kalem 5\$, defter 10\$ tuttu." to "Kalem 5\$, defter 10\$ tuttu.", "C:\\Belgeler\\yeni" to "C:\\Belgeler\\yeni", "a_b ve 2^3" to "a_b ve 2^3", "\$\\frac{\\frac{1}{2}}{3}\$" to "(1/2)/3",
+        )) assertEquals(l, d, bicimli(l).text)
+        assertEquals("1 bölü 2 artı", okunur("\$\\frac{1}{2}\$ artı")); assertEquals("3 çarpı 4 = 12", okunur("3 × 4 = 12")); assertEquals("x kare", okunur("\$x^2\$")); assertEquals("24/12/2026", okunur("24/12/2026"))
+    }
+
     @Test fun internet_sayfalari_okunur() {
         val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         fun ver(yol: String, govde: String) = s.createContext(yol) { x -> val b = govde.toByteArray(); x.sendResponseHeaders(200, b.size.toLong()); x.responseBody.use { it.write(b) } }
@@ -85,6 +94,18 @@ class ParcaTest {
         for (x in listOf("Dostluk hakkında giriş paragrafı yaz", "Öğretmenime özür mesajı hazırla", "Deniz hakkında şiir yazar mısın", "gezi için dilekçe yaz")) assertTrue(x, Zihin.metinIstendi(x))
         for (x in listOf("Bu şiiri kim yazdı", "Mesajı okudum", "Yazıyı beğendin mi", "Sonuç ne oldu")) assertTrue(x, !Zihin.metinIstendi(x))
         assertTrue("Fikir verme" in Zihin.istek("", emptyList(), "Dostluk hakkında bir paragraf yaz", null).toString())
+    }
+
+    @Test fun oneri_isteyince_soru_sormaz() {
+        for (x in listOf("Köpeğime isim bul", "Bana bir film öner", "Fen projesi için fikir ver", "Ne izleyeyim", "Hikayem için başlık bulur musun", "Bugün ne yesem?")) assertTrue(x, Zihin.oneriIstendi(x))
+        for (x in listOf("Öneri ne demek", "Dün film önerdim", "Bu filmi kim önerdi", "Ad durumu nedir", "Ne yiyorsun")) assertTrue(x, !Zihin.oneriIstendi(x))
+        assertTrue("beş öneriden" in Zihin.istek("", emptyList(), "Bana kitap öner", null).toString())
+    }
+
+    @Test fun problem_adim_adim_hesaplatilir() {
+        for (x in listOf("Ali'nin 24 cevizi var, üçte birini yedi, kaç cevizi kaldı?", "Bir kitap 180 sayfa. Her gün 12 sayfa okursam kaç günde biter?", "Beş kalem kırk lira ise sekiz kalem kaç lira?")) assertTrue(x, Zihin.problemMi(x))
+        for (x in listOf("Kaç kıta var?", "1923 yılında ne oldu, kısaca anlatır mısın bana", "Bugün 2 sınavım vardı çok yoruldum yarın da 3 tane var", "Kaç yaşındasın")) assertTrue(x, !Zihin.problemMi(x))
+        assertTrue("adım adım hesapla" in Zihin.istek("", emptyList(), "32 kişilik sınıfta 18 kız var, kaç erkek var?", null).toString())
     }
 
     @Test fun yildizlar_bicime_doner() {

@@ -52,13 +52,31 @@ internal object DilBilgisi {
         Terim("unsuz yumusamasi", "Ünsüz yumuşamasında sondaki p, ç, t, k ünlüyle başlayan ek alınca b, c, d, ğ olur: kitap, kitabı."),
         Terim("unsuz benzesmesi|unsuz sertlesmesi", "Ünsüz benzeşmesinde sert ünsüzle (f, s, t, k, ç, ş, h, p) biten sözcükten sonra c, d, g sertleşir: kitapçı, ağaçta."),
         Terim("kucuk unlu uyumu", "Küçük ünlü uyumunda düz ünlüden (a, e, ı, i) sonra düz, yuvarlak ünlüden (o, ö, u, ü) sonra dar yuvarlak (u, ü) ya da düz geniş (a, e) ünlü gelir."),
+        Terim("belirtili (?:isim |ad )?tamlamasi?", "Belirtili isim tamlamasında iki sözcük de ek alır: evin kapısı, Ali'nin kalemi."),
+        Terim("belirtisiz (?:isim |ad )?tamlamasi?", "Belirtisiz isim tamlamasında yalnız ikinci sözcük ek alır: okul kapısı, çay bardağı."),
+        Terim("takisiz (?:isim |ad )?tamlamasi?", "Takısız tamlamada iki sözcük de ek almaz; birinci, ikincinin neden yapıldığını ya da neye benzediğini söyler: tahta kaşık, demir kapı. Birçok kaynak bunu sıfat tamlaması sayar."),
+        Terim("zincirleme (?:isim |ad )?tamlamasi?", "Zincirleme isim tamlaması en az üç isimden kurulur: okul müdürünün odası, evin kapısının kolu."),
+        Terim("(?:isim|ad) tamlamasi", "İsim tamlaması, bir ismi başka bir isimle tamamlar. Belirtili: evin kapısı. Belirtisiz: okul çantası. Zincirleme: okul müdürünün odası."),
+        Terim("sifat tamlamasi", "Sıfat tamlaması, bir sıfat ile bir isimden kurulur: kırmızı elma, üç kişi, bu ev."),
+        Terim("fiilimsi(?:ler)?|eylemsi(?:ler)?", "Fiilimsi, fiilden türeyip isim, sıfat ya da zarf gibi kullanılan sözcüktür. İsim-fiil: okumak, gülüş, yazma. Sıfat-fiil: gelen misafir, okunacak kitap. Zarf-fiil: koşarak, gelince."),
+        Terim("isim fiil(?:ler)?|ad eylem", "İsim-fiil -ma, -ış, -mak ekleriyle kurulur: okuma, bakış, yazmak."),
+        Terim("sifat fiil(?:ler)?|ortac", "Sıfat-fiil -an, -ası, -mez, -ar, -dik, -ecek, -miş ekleriyle kurulur: koşan çocuk, tanıdık yüz, geçmiş gün."),
+        Terim("zarf fiil(?:ler)?|bagfiil|ulac", "Zarf-fiil fiile durum ya da zaman katar: koşarak geldi, gelince ara, gülüp geçti."),
+        Terim("cumlenin ogeleri|cumle ogeleri", "Temel ögeler yüklem ile öznedir; yardımcı ögeler nesne, dolaylı tümleç ve zarf tümlecidir. Önce yüklem bulunur, öbürleri ona sorulur."),
+        Terim("isim cumlesi", "İsim cümlesinde yüklem ek fiil almış bir isimdir: \"Hava çok güzeldi.\""), Terim("fiil cumlesi", "Fiil cümlesinde yüklem çekimli bir fiildir: \"Eve geldi.\""),
+        Terim("devrik cumle", "Devrik cümlede yüklem sonda değildir: \"Geldi bahar.\""), Terim("kurallı cumle|kurali cumle|kuralli cumle", "Kurallı cümlede yüklem sondadır: \"Bahar geldi.\""),
+        Terim("yan anlam", "Yan anlam, sözcüğün gerçek anlamına bağlı olarak kazandığı yeni anlamdır: masanın ayağı, şişenin ağzı."), Terim("gercek anlam|temel anlam", "Gerçek anlam, sözcük söylenince akla ilk gelen anlamdır: \"Ağzımı yıkadım.\""),
+        Terim("ek fiil|ek eylem", "Ek fiil ismi yüklem yapar ya da fiilin zamanını birleştirir: idi, imiş, ise, -dir. \"Güzeldi, geliyordu.\""),
         Terim("ozel isim|ozel ad", "Özel isim tek bir varlığın adıdır ve büyük harfle başlar: Ankara, Ayşe, Van Gölü. Gelen ekler kesme işaretiyle ayrılır."),
     )
 
+    private val ORNEK = Regex("(?:bana )?(.{3,30}?)(?: (?:nedir|ne demek))?(?: icin)?(?: (?:bir|iki|uc|bes|birkac|\\d))? ornek(?:ler)?(?: (?:ver|soyle|yaz)\\w*)?(?: misin)?")
     private const val KELIME = "(?:kelimesi|sozcugu)"
 
     fun bil(soz: String, t: String): String? {
         val s = soz.trim().trimEnd('.', '!', '?').lowercase(TR)
+        // "Zincirleme isim tamlamasına örnek ver": anlamların içinde örnek de var.
+        ORNEK.matchEntire(t)?.let { m -> val ad = m.groupValues[1]; listOf(ad, ad.dropLast(2), ad.dropLast(1)).firstNotNullOfOrNull { a -> TERIMLER.firstOrNull { it.soz.matches(a) } }?.let { return it.anlam } }
         if (t.split(' ').size > 9) return null
         return kural(t) ?: yazim(t) ?: anlam(t) ?: hece(s) ?: terim(t)
     }
@@ -113,7 +131,7 @@ internal object DilBilgisi {
     }
 
     private fun terim(t: String): String? {
-        val ad = Regex("(.+?)(?: (?:nedir|ne demek(?:tir)?|ne|neye denir|kime denir))").matchEntire(t)?.groupValues?.get(1) ?: return null
+        val ad = Regex("(.+?)(?: (?:nedir|ne demek(?:tir)?|ne|nelerdir|neler|neye denir|kime denir)(?: kisaca)?)").matchEntire(t)?.groupValues?.get(1) ?: return null
         return TERIMLER.firstOrNull { it.soz.matches(ad) }?.anlam
     }
 
