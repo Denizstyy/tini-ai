@@ -150,6 +150,23 @@ internal object Bilgiler {
 
     private val AY_ADI = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
     private val MEVSIM = mapOf("ilkbahar" to "Mart, Nisan, Mayıs", "yaz" to "Haziran, Temmuz, Ağustos", "sonbahar" to "Eylül, Ekim, Kasım", "kis" to "Aralık, Ocak, Şubat")
+    private const val AY_DONGUSU = 29.530588853
+    /** Yeni aydan bu yana geçen gün, akşam vakti; ortalama döngüyle, yarım gün kadar şaşabilir. */
+    internal fun ayYasi(g: java.time.LocalDate): Double = ((g.toEpochDay() + 0.75 - (java.time.LocalDate.of(2000, 1, 6).toEpochDay() + 0.76)) % AY_DONGUSU + AY_DONGUSU) % AY_DONGUSU
+    private fun ayEvresi(g: java.time.LocalDate): String {
+        val y = ayYasi(g)
+        val ad = when {
+            y < 1.5 || y > AY_DONGUSU - 1.5 -> "yeni ay; gökte neredeyse görünmez"
+            y < 6 -> "hilal, büyüyor"
+            y < 8.8 -> "ilk dördün; yarısı aydınlık"
+            y < 13.3 -> "şişkin ay, dolunaya doğru büyüyor"
+            y < 16.3 -> "dolunay"
+            y < 20.7 -> "şişkin ay, küçülüyor"
+            y < 23.6 -> "son dördün; yarısı aydınlık"
+            else -> "hilal, küçülüyor"
+        }
+        return "Ay bu gece: $ad."
+    }
     /** Aylar, mevsimler, artık yıl. */
     fun aylar(t: String, bugun: java.time.LocalDate): String? {
         fun ay(s: String) = AY_ADI.indexOfFirst { sade(it) == s }.takeIf { it >= 0 }
@@ -161,6 +178,14 @@ internal object Bilgiler {
         Regex("(\\w+)(?: ayi)? (?:kacinci ay|yilin kacinci ayi)(?:dir)?").matchEntire(t)?.let { m -> ay(m.groupValues[1])?.let { return "${AY_ADI[it]} yılın ${it + 1}. ayı." } }
         Regex("(?:yilin )?(\\d{1,2})\\.? ay(?:i)?(?: (?:hangisi|ne|hangi ay|nedir))+").matchEntire(t)?.let { m -> return AY_ADI.getOrNull(m.groupValues[1].toInt() - 1)?.let { "${m.groupValues[1]}. ay $it." } }
         Regex("(ilkbahar|yaz|sonbahar|kis)(?: mevsimi)? (?:aylari|hangi aylar\\w*)(?: (?:neler|ne|hangileri|hangisi))?").matchEntire(t)?.let { m -> return "${MEVSIM.getValue(m.groupValues[1])}." }
+        if (Regex("(?:simdi |su an(?:da)? )?hangi mevsim(?:deyiz|de)?|(?:su an(?:da)? |simdi )?mevsim(?:lerden)? ne").matches(t)) return MEVSIM.entries.first { AY_ADI[bugun.monthValue - 1] in it.value }.key.let { if (it == "kis") "Kış" else it.replaceFirstChar { h -> h.titlecase(TR) } } + " mevsimindeyiz."
+        if (Regex("(?:bugun |bu gece |su an(?:da)? )?(?:ay (?:hangi (?:evrede|evresinde|safhada)|evresi(?: (?:ne|nedir))?|ne durumda)|ayin (?:evresi|hangi evresindeyiz|hali|sekli)(?: (?:ne|nedir))?|dolunay (?:var mi|mi))(?: bugun| bu gece)?").matches(t)) return ayEvresi(bugun)
+        if (Regex("(?:bir sonraki |sonraki |siradaki )?dolunay (?:ne zaman|hangi gun|kac gun sonra)").matches(t)) {
+            fun uzak(g: java.time.LocalDate) = kotlin.math.abs(ayYasi(g) - AY_DONGUSU / 2)
+            // Bu geceki dolunay, gelecek ayınki az daha yakın düştü diye atlanmasın.
+            val d = (0L..30L).map { bugun.plusDays(it) }.first { uzak(it) < 1.5 }.let { ilk -> (0L..2L).map { ilk.plusDays(it) }.minBy(::uzak) }
+            return "Yaklaşık ${d.dayOfMonth} ${AY_ADI[d.monthValue - 1]}; bir gün oynayabilir."
+        }
         if (Regex("mevsimler(?: (?:neler|hangileri|say))?|kac mevsim var").matches(t)) return "Dört mevsim var: ilkbahar, yaz, sonbahar, kış."
         if (Regex("(?:bir sonraki |sonraki )?artik yil(?: ne zaman| hangi yil)").matches(t)) return "Sıradaki artık yıl ${(bugun.year..bugun.year + 8).first(::artik)}. O yıl Şubat 29 gün çeker."
         Regex("(\\d{4}) (?:kac gun(?: ceker)?)").matchEntire(t)?.let { m -> val y = m.groupValues[1].toInt(); return if (artik(y)) "$y artık yıl: 366 gün." else "$y artık yıl değil: 365 gün." }

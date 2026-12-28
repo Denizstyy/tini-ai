@@ -34,13 +34,13 @@ class Internet(
     fun ara(sorgu: String): List<Bulunan> = sonuclar(indir(aramaAdresi, "q=${kod(sorgu)}&kl=tr-tr"))
 
     /** Hava durumu cümlesi; şehir bulunamazsa null. [gun]: kaç gün sonrası (0-7). [yagis]: "yağacak mı" diye soruldu. */
-    fun hava(sehir: String, gun: Int = 0, yagis: Boolean = false): Pair<String, String>? {
+    fun hava(sehir: String, gun: Int = 0, yagis: Boolean = false, ruzgar: Boolean = false): Pair<String, String>? {
         val yer = (json("$yerAdresi?name=${kod(sehir)}&count=1&language=tr")["results"] as? JsonArray)?.firstOrNull()?.jsonObject ?: return null
         val ad = yer.yazi("name") ?: sehir
         val v = json(
             "$havaAdresi?latitude=${yer.yazi("latitude")}&longitude=${yer.yazi("longitude")}" +
                 "&current=temperature_2m,weather_code&timezone=auto&forecast_days=8" +
-                "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+                "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max",
         )
         val simdi = v["current"]!!.jsonObject
         val gunler = v["daily"]!!.jsonObject
@@ -58,6 +58,7 @@ class Internet(
         }
         b.append("en yüksek ${sayi("temperature_2m_max")}, en düşük ${sayi("temperature_2m_min")} derece")
         ihtimal?.let { b.append(", yağış ihtimali yüzde $it") }
+        sayi("wind_speed_10m_max")?.let { if (ruzgar || it >= 40) b.append(", rüzgâr en çok saatte $it kilometre${if (it >= 60) ", çok kuvvetli" else if (it >= 40) ", kuvvetli" else if (it < 20) ", hafif" else ""}") }
         return ad to b.append(".").toString()
     }
 
