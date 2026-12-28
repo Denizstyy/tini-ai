@@ -78,6 +78,25 @@ internal object Matematik {
     /** Trigonometri, logaritma, kombinasyon, sıralama, hız problemi. */
     private fun ozel(t: String): String? {
         val r = Sayilar.rakamla(t)
+        val ond = "(\\d{1,6}(?:[.,]\\d{1,3})?)"
+        fun d(s: String) = s.replace(',', '.').toDouble()
+        // Hız birimleri: 3,6'ya bölünür ya da onunla çarpılır.
+        Regex("$ond (?:km|kilometre)[ /](?:saat|h|sa)\\w*(?:[ /](?:kac|m|metre|bolu|s|sn|saniye\\w*|cevir\\w*|eder|hiz\\w*)){2,}").matchEntire(r)?.let { return "${yaz(d(it.groupValues[1]) / 3.6)} m/s. Saatte kilometreyi 3,6'ya bölersin." }
+        Regex("$ond (?:m|metre)[ /](?:s|sn|saniye)\\w*(?:[ /](?:kac|km|kilometre|bolu|h|sa|saat\\w*|cevir\\w*|eder|hiz\\w*)){2,}").matchEntire(r)?.let { return "Saatte ${yaz(d(it.groupValues[1]) * 3.6)} kilometre. Saniyede metreyi 3,6 ile çarparsın." }
+        Regex("(\\d{1,4}) (?:saat|sa) (\\d{1,3}) (?:dakika|dk) (?:toplam |toplamda )?(?:kac|ne kadar) (dakika|saniye)(?: eder| yapar)?").matchEntire(r)?.let { m ->
+            val dk = m.groupValues[1].toLong() * 60 + m.groupValues[2].toLong()
+            return if (m.groupValues[3] == "saniye") "${dk * 60} saniye eder." else "$dk dakika eder."
+        }
+        Regex("(?:hangi sayinin|bir sayinin|sayinin) (karesi|kupu|yarisi|(\\d{1,4}) kati) $ond(?: ?(?:ise|se|sa|dir|dur|tir|tur|eder))?(?: (?:bu|o))?(?: sayi)?(?: (?:kac\\w*|nedir))?").matchEntire(r)?.let { m ->
+            val x = d(m.groupValues[3])
+            return when (m.groupValues[1]) {
+                "karesi" -> kotlin.math.sqrt(x).let { k -> if (x == 0.0) "Sayı 0." else "Sayı ${yaz(k)} ya da -${yaz(k)}." }
+                "kupu" -> "Sayı ${yaz(Math.cbrt(x))}."
+                "yarisi" -> "Sayı ${yaz(x * 2)}."
+                else -> d(m.groupValues[2]).let { k -> if (k == 0.0) null else "Sayı ${yaz(x / k)}." }
+            }
+        }
+        olasilik(r)?.let { return it }
         Regex("(sin|sinus|cos|kosinus|tan|tanjant) (\\d{1,3})(?: derece)?$SORU").matchEntire(r)?.let { m ->
             val i = when (m.groupValues[1].first()) { 's' -> 0; 't' -> 2; else -> 1 }
             val d = m.groupValues[2].toInt()
@@ -110,7 +129,7 @@ internal object Matematik {
             if (Regex("(?:en )?(?:kucuk|kucugu) (?:hangisi|olan|sayi)(?: hangisi)?|hangisi (?:daha |en )?kucuk").matches(soz)) return "En küçüğü ${yaz(d.min())}."
         }
         // Yol, hız, zaman.
-        if (n.size == 2 && Regex("\\b(?:hiz\\w*|gid\\w*|yol\\w*|sur\\w*)\\b").containsMatchIn(r) && Regex("\\bkac\\b").containsMatchIn(r)) {
+        if (n.size == 2 && Regex("\\b(?:hiz\\w*|gid\\w*|yol\\w*|sur\\w*)\\b").containsMatchIn(r) && Regex("\\bkac\\b|\\bhizi(?: ne| nedir)?$").containsMatchIn(r)) {
             fun bul(birim: String) = Regex("(\\d+(?:[.,]\\d+)?) (?:$birim)").find(r)?.groupValues?.get(1)?.replace(',', '.')?.toDouble()
             val hiz = bul("km[ /](?:saat|sa|h)\\b|(?:km|kilometre)\\w* hiz\\w*")
             val yol = Regex("(\\d+(?:[.,]\\d+)?) (?:km|kilometre)(?![ /](?:saat|sa|h|hiz)\\b)(?!\\w* hiz)").find(r)?.groupValues?.get(1)?.replace(',', '.')?.toDouble()
@@ -125,7 +144,33 @@ internal object Matematik {
     fun yaz(d: Double): String = BigDecimal(d).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
 
     /** "3x + 5 = 20", "x² - 5x + 6 = 0": birinci ve ikinci derece. */
-    private fun denklem(soz: String): String? {
+    /** Bir zar ya da bir, iki, üç para atılınca. */
+    private fun olasilik(r: String): String? {
+        if (!Regex("\\bolasili\\w*|\\bihtimal\\w*").containsMatchIn(r) || r.length > 90) return null
+        fun kesir(a: Int, b: Int) = obeb(a.toLong(), b.toLong()).toInt().let { o -> if (a == b) "1" else if (a == 0) "0" else "${a / o}/${b / o}" }
+        if (Regex("\\bzar(?:da|i|in)?\\b").containsMatchIn(r) && !Regex("\\b(?:2|3|4|iki|uc|cift) zar\\b|toplam|ikisi|\\bkez\\b|\\bkere\\b|\\bdefa\\b").containsMatchIn(r)) {
+            val s = Regex("\\b([1-6]) ?(?:den|dan|ten|tan) (buyuk|kucuk)").find(r)
+            val l = when {
+                s != null -> (1..6).filter { if (s.groupValues[2] == "buyuk") it > s.groupValues[1].toInt() else it < s.groupValues[1].toInt() }
+                Regex("\\bcift\\b").containsMatchIn(r) -> listOf(2, 4, 6)
+                Regex("\\btek\\b").containsMatchIn(r) -> listOf(1, 3, 5)
+                Regex("\\basal\\b").containsMatchIn(r) -> listOf(2, 3, 5)
+                else -> Regex("\\b([1-6]) (?:gelme|gelmesi|atma|gelir)").find(r)?.let { listOf(it.groupValues[1].toInt()) } ?: return null
+            }
+            return "Olasılık ${kesir(l.size, 6)}: altı sonuçtan ${l.size} tanesi uygun (${l.joinToString(", ")})."
+        }
+        val n = Regex("\\b(?:(1|2|3|bir) )?(?:madeni |hilesiz )?para (?:\\w+ )?(?:at\\w*|havaya)").find(r)?.let { it.groupValues[1].toIntOrNull() ?: 1 } ?: return null
+        if (Regex("\\bkez\\b|\\bkere\\b|\\bdefa\\b|en az|en cok").containsMatchIn(r)) return null
+        return when {
+            n == 1 && Regex("\\b(?:yazi|tura)\\b").containsMatchIn(r) -> "Olasılık 1/2: iki sonuçtan biri uygun."
+            n > 1 && Regex("\\b(?:ikisi|ikisinin|ucu|ucunun|hepsi|hepsinin)\\b").containsMatchIn(r) && Regex("\\b(?:yazi|tura)\\b").containsMatchIn(r) -> (1 shl n).let { "Olasılık 1/$it: $it sonuçtan yalnız biri uygun." }
+            else -> null
+        }
+    }
+
+    private fun denklem(ham: String): String? {
+        // "x kare eksi 5x artı 6 sıfır": eşittir denmese de denklemdir.
+        val soz = if ('=' !in ham && Regex("(?i)\\bx\\b.*\\s(?:sıfır|0)\\s*\\??$").containsMatchIn(ham) && !Regex("eşittir", RegexOption.IGNORE_CASE).containsMatchIn(ham)) ham.trim().trimEnd('?').trim().replace(Regex("\\s(?:sıfır|0)$"), " = 0") else ham.replace(Regex("(?i)(eşittir|=)\\s*sıfır"), "= 0")
         if ('=' !in soz && !Regex("eşittir", RegexOption.IGNORE_CASE).containsMatchIn(soz) || soz.length > 80) return null
         val s = soz.lowercase(TR).replace("eşittir", "=").replace(Regex("(?<!\\p{L})artı(?!\\p{L})"), "+").replace(Regex("(?<!\\p{L})eksi(?!\\p{L})"), "-").replace(Regex("(?<!\\p{L})çarpı(?!\\p{L})"), "*").replace(Regex("(?<!\\p{L})bölü(?!\\p{L})"), "/").replace(Regex("x['’]?\\s*(?:in\\s+)?kare(?:si)?(?!\\p{L})"), "x^2").replace(Regex("(?<!\\p{L})x\\s+(?:kaç|kac|nedir|ne)\\p{L}*|(?<!\\p{L})(?:ise|kök\\p{L}*|kok\\p{L}*|denklem\\p{L}*|çöz\\p{L}*|coz\\p{L}*|misin|bul|tini)(?!\\p{L})|[?!:]"), " ")
             .replace("²", "^2").replace('−', '-').replace('×', '*').replace('·', '*').replace('÷', '/').replace(',', '.').replace(Regex("\\s+"), "").trimEnd('.')

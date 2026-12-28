@@ -91,7 +91,8 @@ internal object DilBilgisi {
         else -> null
     }
 
-    private fun yazim(t: String): String? {
+    private fun yazim(soz: String): String? {
+        val t = soz.replace(Regex("^(?:tdk(?: ?(?:ya|ye))?(?: gore)?|sence|acaba|dogrusu) "), "")
         val m = Regex("(.+?) (?:mi|mu) (.+?) (?:mi|mu)(?: (?:dogru|yazilir|dogrusu))*").matchEntire(t)
             ?: Regex("(.+?)(?: $KELIME)? (?:nasil yazil\\w+|dogru mu(?: yazil\\w+)?|(?:ayri|bitisik) mi(?: yazil\\w+)?|yazimi(?: nasil| nedir)?)").matchEntire(t) ?: return null
         val sorulan = m.groupValues.drop(1).filter { it.isNotEmpty() }

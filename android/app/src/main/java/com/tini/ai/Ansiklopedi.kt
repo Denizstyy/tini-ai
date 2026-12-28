@@ -50,6 +50,15 @@ internal object Ansiklopedi {
         yogunluk=Yoğunluk, birim hacimdeki madde miktarıdır: kütle bölü hacim. Suyunki santimetreküpte 1 gramdır.
         kutle=Kütle, madde miktarıdır; her yerde aynı kalır ve kilogramla ölçülür. Ağırlık ise yer çekimine göre değişir.
         agirlik=Ağırlık, cisme etki eden yer çekimi kuvvetidir. Newtonla ölçülür, Ay'da Dünya'dakinin yaklaşık altıda biridir.
+        newtonun birinci yasasi,newtonun birinci kanunu,newtonun 1 yasasi,eylemsizlik yasasi=Newton'un birinci yasası, eylemsizlik: net kuvvet sıfırsa duran cisim durur, hareketli cisim aynı hızla düz gider.
+        newtonun ikinci yasasi,newtonun ikinci kanunu,newtonun 2 yasasi,temel yasa=Newton'un ikinci yasası: net kuvvet = kütle × ivme, F = m × a. Kuvvet artınca ivme artar, kütle artınca azalır.
+        newtonun ucuncu yasasi,newtonun ucuncu kanunu,newtonun 3 yasasi,etki tepki yasasi=Newton'un üçüncü yasası, etki-tepki: her kuvvete eşit büyüklükte ve ters yönde bir tepki kuvveti vardır.
+        fotosentez denklemi,fotosentez formulu,fotosentezin denklemi=Fotosentez: 6CO₂ + 6H₂O + ışık → C₆H₁₂O₆ + 6O₂. Karbondioksit ve sudan, ışıkla besin ve oksijen oluşur.
+        solunum denklemi,oksijenli solunum denklemi,oksijenli solunumun denklemi=Oksijenli solunum: C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + enerji (ATP).
+        cumlenin ogeleri,cumle ogeleri=Cümlenin öğeleri: yüklem (iş, oluş, yargı), özne (işi yapan), nesne (işten etkilenen), yer tamlayıcısı (nereye, nerede, nereden) ve zarf tamlayıcısı (ne zaman, nasıl, neden). Önce yüklemi bul, sonra "kim, ne" diye sor.
+        kafiye,uyak=Kafiye, dize sonlarındaki ses benzerliğidir. Tek ses yarım, iki ses tam, üç ve daha çok ses zengin kafiyedir. Yazılışı aynı, anlamı ayrı sözcüklerle cinaslı kafiye olur.
+        redif=Redif, dize sonlarında görevi ve anlamı aynı olan ek ya da sözcüklerin yinelenmesidir. Önce redif, sonra kafiye aranır.
+        standart sapma=Standart sapma, verilerin ortalamadan ne kadar uzağa yayıldığını gösterir. Küçükse veriler ortalamaya yakın, büyükse dağınıktır.
         newton kanunlari,newton yasalari,newtonun hareket yasalari,newtonun kanunlari,newtonun yasalari=Bir: net kuvvet yoksa cisim duruyorsa durur, gidiyorsa sabit hızla gider. İki: kuvvet eşittir kütle çarpı ivme. Üç: her etkiye eşit ve zıt bir tepki vardır.
         ohm kanunu,ohm yasasi=Ohm Yasası: gerilim eşittir akım çarpı direnç. V = I × R.
         isik yili=Işık yılı, ışığın bir yılda aldığı yoldur, yaklaşık 9,5 trilyon kilometre. Zaman değil, uzaklık birimidir.
@@ -374,6 +383,8 @@ internal object Ansiklopedi {
         ILK_YARDIM.firstOrNull { it.soz.matches(t) }?.let { return it.cevap }
         OLGULAR.firstOrNull { it.soz.matches(t) }?.let { return it.cevap }
         DersNotu.NOTLAR[t]?.takeIf { ' ' in t }?.let { return it }
+        // Yalnız konunun adını yazan da onu soruyordur: "fotosentez", "Atatürk'ün ilkeleri".
+        if (' ' in t || t.length >= 7) (listOf(t) + if (' ' in t) iyeliksiz(t) else emptyList()).firstNotNullOfOrNull { TERIM[it] }?.let { return it }
         return terim(t) ?: fark(t) ?: formul(t) ?: icat(t) ?: eser(t) ?: bolge(t) ?: ulke(t) ?: fiil(t)
     }
 
@@ -398,7 +409,12 @@ internal object Ansiklopedi {
     }
 
     private fun eser(t: String): String? {
-        val ad = Regex("(.+?)(?: (?:kitabinin|romaninin|kitabi|romani|adli eserin|eserinin))?(?: (?:yazari|sairi)(?: kim\\w*)?| kimin (?:eseri|kitabi|romani)\\w*| kim yaz(?:di|mis\\w*)| kime ait\\w*)").matchEntire(t)?.groupValues?.get(1) ?: return null
+        // "Sabahattin Ali'nin eserleri"
+        Regex("(.+?) (?:eserleri|kitaplari|romanlari)(?: (?:neler|nelerdir|ne))?").matchEntire(t)?.let { m ->
+            val y = iyeliksiz(m.groupValues[1]).firstNotNullOfOrNull { ad -> YAZARLAR.firstOrNull { sade(it.second) == ad || sade(it.second).split(' ').last() == ad && ad.length > 4 }?.second } ?: return null
+            return YAZARLAR.filter { it.second == y }.joinToString(", ", "$y deyince ilk akla gelen: ", ". Başka eserleri de var; tümü için internette aratabilirsin.") { it.first }
+        }
+        val ad = Regex("(.+?)(?: (?:kitabinin|romaninin|kitabi|romani|adli eserin|eserinin))?(?: (?:yazari|sairi)(?: kim\\w*)?| kimin(?: (?:eseri|kitabi|romani)\\w*)?| kim yaz(?:di|mis\\w*)| kime ait\\w*)").matchEntire(t)?.groupValues?.get(1) ?: return null
         return (listOf(ad) + listOf("yi", "yu", "ni", "nu", "i", "u").filter { ad.endsWith(it) }.map { ad.dropLast(it.length) } + iyeliksiz(ad)).firstNotNullOfOrNull { ESER[it] }
     }
 
