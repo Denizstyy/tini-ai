@@ -54,7 +54,7 @@ class Okul(
 
     private fun hatirlatmalar(i: OkulIsi) = setOf(hatirlatma(i), hatirlatma(i, BIR_SAAT))
 
-    fun yap(soz: String, t: String): String? = takvimeYaz(soz, t) ?: ertelendi(t) ?: canta(t) ?: neCalisayim(t) ?: okulVarMi(t) ?: dersNe(t) ?: simdikiDers(t) ?: dersSaati(t) ?: gundem(t) ?: dogumGunu(soz, t) ?: programSor(t) ?: programYaz(soz, t) ?: isSor(t) ?: isYaz(soz, t)
+    fun yap(soz: String, t: String): String? = takvimeYaz(soz, t) ?: dersEkle(soz, t) ?: ertelendi(t) ?: canta(t) ?: neCalisayim(t) ?: okulVarMi(t) ?: dersNe(t) ?: simdikiDers(t) ?: dersSaati(t) ?: gundem(t) ?: dogumGunu(soz, t) ?: programSor(t) ?: programYaz(soz, t) ?: isSor(t) ?: isYaz(soz, t)
 
     /** "Matematik sınavım 8 ocağa ertelendi", "fizik ödevi cumaya alındı": günü değişir, hatırlatması da. */
     private fun ertelendi(t: String): String? {
@@ -187,6 +187,16 @@ class Okul(
             if (program().isEmpty()) return BOS
             val l = program()[simdi().dayOfWeek] ?: return "Bugün dersin yok."
             return "Bugün ${m.groupValues[1]} dersin ${if (m.groupValues[1] == "ilk") l.first() else l.last()}."
+        }
+        // "Çarşamba 3. ders ne", "yarın ikinci dersim hangisi".
+        Regex("(?:($GUN_SOZU)(?: gunu)? )?(?:(\\d{1,2})|($SIRA))(?: ?inci| ?nci| ?uncu)? ders(?:im|imiz|i)?(?: (?:ne|hangisi|hangi ders|nedir))").matchEntire(t)?.let { m ->
+            if (program().isEmpty()) return BOS
+            val bugun = simdi().toLocalDate()
+            val g = if (m.groupValues[1].isEmpty()) bugun else Zaman.gunBul(m.groupValues[1], bugun) ?: return null
+            val ad = Zaman.gunAdi(g, bugun).replaceFirstChar { it.titlecase(TR) }
+            val l = program()[g.dayOfWeek] ?: return "$ad dersin yok."
+            val n = m.groupValues[2].toIntOrNull() ?: (SIRA.split('|').indexOf(m.groupValues[3]) + 1)
+            return if (n in 1..l.size) "$ad $n. dersin ${l[n - 1]}." else "$ad ${l.size} dersin var: ${l.joinToString()}."
         }
         Regex("(\\w+(?: \\w+)?) ders(?:im|imiz|i)? (?:ne zaman|hangi gun(?:ler|leri)?|ne gunu)(?: var)?").matchEntire(t)?.let { m ->
             val d = m.groupValues[1].takeIf { it in DERSLER } ?: return null
@@ -378,6 +388,23 @@ class Okul(
         return if (yer != null) "$ad $yer ders ${if (yer == "ilk") l.first() else l.last()}." else "$ad ${l.size} dersin var: ${l.joinToString()}."
     }
 
+    /** "Salı günü ilk ders matematik ekle", "cumaya fizik ekle". */
+    private fun dersEkle(soz: String, t: String): String? {
+        val m = Regex("($GUN)(?:ye|ya|e|a|yi)?(?: gunu(?:ne)?)?(?: (?:(ilk|son)|(?:(\\d{1,2})|($SIRA))(?: ?inci| ?nci| ?uncu)?) ders(?:e|i|im|ime)?)? ($DERS_ADI)(?: ders(?:i|ini|im))? (?:ekle|yaz|koy|olsun)\\w*(?: misin)?").matchEntire(t) ?: return null
+        val g = gun(m.groupValues[1]) ?: return null
+        val n = m.groupValues[5].split(' ').size
+        val sozler = soz.trim().trimEnd('.', '!').split(Regex("[\\s,:]+"))
+        val i = (0..sozler.size - n).firstOrNull { sade(sozler.subList(it, it + n).joinToString(" ")) == m.groupValues[5] } ?: return null
+        val ders = sozler.subList(i, i + n).joinToString(" ").lowercase(TR)
+        val l = program()[g].orEmpty().toMutableList()
+        val sira = m.groupValues[3].toIntOrNull() ?: SIRA.split('|').indexOf(m.groupValues[4]).takeIf { it >= 0 && m.groupValues[4].isNotEmpty() }?.plus(1)
+        val yer = if (m.groupValues[2] == "ilk") 0 else sira?.minus(1)?.coerceIn(0, l.size) ?: l.size
+        if (l.size >= 15) return "${gunAdi(g)} günü zaten ${l.size} ders var."
+        l.add(yer, ders)
+        dersler.yaz(dersler.oku().filterNot { it.startsWith("${g.value} ") } + l.map { "${g.value} $it" })
+        return "Yazdım. ${gunAdi(g)}: ${l.joinToString()}."
+    }
+
     private fun programYaz(soz: String, t: String): String? {
         if (Regex("\\d").containsMatchIn(t) || Regex("\\b(?:mi|ne|neler|hangi|kac|degil|yok|sil)\\b").containsMatchIn(t)) return null
         val sozler = soz.trim().trimEnd('.', '!').split(Regex("\\s+"))
@@ -478,7 +505,9 @@ class Okul(
         val benim = m.groupValues[2].let { it.isNotEmpty() && it.last() in "mz" }
         val okul = m.groupValues[1] in OKUL
         // "Cumartesi saat üçte halı saha var" yazılır; "yarın maç var" başkasının maçı olabilir.
-        if (!zorla && !benim && (!var_ && !ekle || !okul && (saati(t) == null || m.groupValues[1] == "mac")) || yer > 4) return null
+        // "Fizik sınavı 8 Ocak'ta": bilinen dersin sınavı, sonunda tarih.
+        val haber = okul && yer == s.lastIndex && yer in 1..2 && s.subList(0, yer).joinToString(" ") in DERSLER && Regex(".*\\b(?:$TARIH|$GUN_SOZU)(?: ?(?:da|de|ta|te|na|ne|a|e|ya|ye))?(?: gunu)?").matches(t)
+        if (!zorla && !benim && !haber && (!var_ && !ekle || !okul && (saati(t) == null || m.groupValues[1] == "mac")) || yer > 4) return null
         if (m.groupValues[1] == "saha" && s.getOrNull(yer - 1) != "hali") return null
         val saat = saati(t)
         if (!zorla && saat != null && gun.atTime(saat) <= simdi()) return null
@@ -511,6 +540,7 @@ class Okul(
         private const val DERS_ADI = "sosyal bilgiler|gorsel sanatlar|turk edebiyati|inkilap tarihi|fen bilimleri|beden egitimi|din kulturu|bilgisayar|istatistik|matematik|ingilizce|" +
             "fransizca|psikoloji|sosyoloji|rehberlik|teknoloji|geometri|biyoloji|edebiyat|cografya|inkilap|almanca|felsefe|bilisim|kodlama|ekonomi|turkce|sosyal|" +
             "arapca|mantik|saglik|fizik|kimya|tarih|beden|resim|muzik|hukuk|spor|fen|din"
+        private const val SIRA = "birinci|ikinci|ucuncu|dorduncu|besinci|altinci|yedinci|sekizinci|dokuzuncu|onuncu"
         private const val GUN_SOZU = "bugun|yarin|obur gun|$GUN"
         private const val DERS_SORUSU = "(?:(?:$DERS_ADI)(?: ders\\w*)? var mi|(?:hangi|ne|kac|ilk|son) ders\\w*(?: var| ne| hangisi| neler)?|ders\\w*(?: ne| neler| var mi| nedir| hangileri| soyle\\w*)|dersler\\w*)"
         private val OKUL = setOf("sinav", "yazili", "sozlu", "odev", "proje", "sunum", "quiz", "vize", "final", "deneme")

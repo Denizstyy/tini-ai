@@ -665,6 +665,17 @@ class EllerTest {
         assertNull(eller.yap("limit")); assertNull(eller.yap("felsefe dersini sevmiyorum"))
     }
 
+    @Test fun ders_ekleme_not_ve_genclik_sorulari() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("salı günü ilk ders matematik ekle", "Salı: matematik."); der("salıya beden eğitimi ekle", "matematik, beden eğitimi"); der("salı 1. derse kimya ekle", "kimya, matematik, beden eğitimi")
+        der("salı 2. ders ne", "2. dersin matematik"); der("salı üçüncü dersim ne", "beden eğitimi"); der("salı 9. ders ne", "3 dersin var")
+        der("fizik sınavı 8 ocakta", "fizik sınavı, 8 Ocak"); assertNull(eller.yap("fizik sınavı kötü geçti"))
+        der("kilom 60 not et", "Not aldım: kilom 60."); der("not al: yarın top getir", "yarın top getir"); der("not alır mısın süt bitti", "süt bitti")
+        for (x in listOf("sana nasıl not alırım", "nasıl not alınır", "arkadaşım bana not al dedi")) assertNull(x, eller.yap(x))
+        der("sınav kaygım var", "rehber öğretmen"); der("sabah uyanamıyorum", "Alarmı"); der("nasıl para kazanabilirim", "dolandırıcılık"); der("anneme hediye ne alsam", "mektup"); der("sayısal mı sözel mi seçmeliyim", "mühendislik"); der("köpek almak istiyorum", "veteriner")
+        assertNull(eller.yap("ne alsam bilemedim telefon")); assertNull(eller.yap("öğretmenim bana haksızlık yaptı"))
+    }
+
     @Test fun gunluk_dolunca_onemli_kayitlar_kalir() {
         val kalan = listOf("2026-01-01 hedef 100 soru", "2026-01-01 borc 50 Ali", "2026-01-01 para 500", "2026-01-01 yok 1 özürsüz", "2026-01-01 kitap 1 Nutuk", "2026-01-01 gunce 1 bugün maç yaptık", "2026-01-01 gunce 1 bugün maç yaptık")
         val gun = LocalDate.of(2026, 1, 2)

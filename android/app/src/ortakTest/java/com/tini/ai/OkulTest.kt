@@ -74,7 +74,7 @@ class OkulTest {
     @Test fun baska_isler_bozulmaz() {
         eller.yap("Not al: cuma matematik sınavım var"); assertEquals(1, notlar.l.size); assertTrue(takvim.l.isEmpty())
         eller.yap("Yarın dokuzda matematik sınavımı hatırlat"); assertEquals("matematik sınavımı", h.l.single().metin); assertTrue(takvim.l.isEmpty())
-        assertNull(eller.yap("fizik ödevime yardım et")); assertNull(eller.yap("Sınav kaygısı nasıl geçer")); der("final maçı ne zaman", "İnterneti"); assertNull(eller.yap("bana bir proje fikri ver"))
+        assertNull(eller.yap("fizik ödevime yardım et")); der("Sınav kaygısı nasıl geçer", "nefes"); assertTrue(takvim.l.isEmpty()); der("final maçı ne zaman", "İnterneti"); assertNull(eller.yap("bana bir proje fikri ver"))
     }
 
     @Test fun uzak_tarihler() {
