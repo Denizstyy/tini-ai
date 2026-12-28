@@ -94,6 +94,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -346,7 +348,8 @@ private fun Bugun() {
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { kez++; onPauseOrDispose { } }
     val (gun, isler) = remember(kez) { app.okul.ozet() }
     val hedefler = remember(kez) { app.gunluk.hedefler() }
-    if (isler.isEmpty() && hedefler.isEmpty()) return
+    val hafta = remember(kez) { app.gunluk.hafta() }
+    if (isler.isEmpty() && hedefler.isEmpty() && hafta == null) return
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (isler.isNotEmpty()) Text(Zaman.gunAdi(gun, java.time.LocalDate.now()).replaceFirstChar { it.titlecase(TR) }, Modifier.semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         for (i in isler) Text(i.replaceFirstChar { it.titlecase(TR) }, fontSize = 16.sp, lineHeight = 22.sp)
@@ -357,6 +360,37 @@ private fun Bugun() {
                 Text(yazi, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
             LinearProgressIndicator({ oran }, Modifier.fillMaxWidth().height(8.dp).clearAndSetSemantics { }, drawStopIndicator = {})
+        }
+        if (hafta != null) HaftaGrafigi(hafta)
+    }
+}
+
+/** Son yedi gün, gün gün sütun. Dokunulan günün sayısı üstte yazar; başta bugün seçilidir. */
+@Composable
+private fun HaftaGrafigi(h: Takip.Hafta) = Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val bugun = h.gunler.last().first
+    var secili by remember(h) { mutableStateOf(bugun) }
+    val enCok = h.gunler.maxOf { it.second }.coerceAtLeast(1)
+    fun ad(g: java.time.LocalDate, boy: java.time.format.TextStyle) = g.dayOfWeek.getDisplayName(boy, TR)
+    Text("Son 7 gün", Modifier.semantics { heading() }, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+    Text("${h.ad}, ${if (secili == bugun) "bugün" else ad(secili, java.time.format.TextStyle.FULL)}: ${h.yaz(h.gunler.first { it.first == secili }.second)}", fontSize = 16.sp, lineHeight = 22.sp)
+    Row(Modifier.fillMaxWidth()) {
+        for ((g, n) in h.gunler) Column(
+            Modifier.weight(1f).clickable(role = Role.Button) { secili = g }.clearAndSetSemantics {
+                contentDescription = "${ad(g, java.time.format.TextStyle.FULL)}: ${h.yaz(n)}"
+                selected = secili == g
+                onClick { secili = g; true }
+            },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.fillMaxWidth().height(72.dp), Alignment.BottomCenter) {
+                // Sıfır da bir gündür: tabanda ince çizgi kalır.
+                Box(
+                    Modifier.width(20.dp).height(if (n == 0) 2.dp else (72f * n / enCok).coerceAtLeast(4f).dp)
+                        .background(if (n == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
+                )
+            }
+            Text(ad(g, java.time.format.TextStyle.SHORT), Modifier.padding(vertical = 6.dp), fontSize = 13.sp, maxLines = 1, fontWeight = if (secili == g) FontWeight.Bold else FontWeight.Normal)
         }
     }
 }

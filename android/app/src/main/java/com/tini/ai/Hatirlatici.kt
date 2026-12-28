@@ -77,7 +77,7 @@ class HatirlaticiDeposu(private val c: Context, private val f: File = File(c.fil
     fun gelenler(simdi: LocalDateTime = LocalDateTime.now()): List<Hatirlatma> {
         val (gelen, kalan) = hepsi().partition { it.zaman <= simdi.plusSeconds(5) }
         if (gelen.isEmpty()) return gelen
-        gelen.lastOrNull { it.metin != Okul.OZET }?.let { son = it }
+        gelen.lastOrNull { it.metin != Okul.OZET && it.metin != Okul.HEDEF }?.let { son = it }
         val siradaki = gelen.mapNotNull { it.sonraki(simdi) }
         yaz(kalan + siradaki)
         siradaki.forEach(::kur)
@@ -128,14 +128,16 @@ class HatirlaticiAlici : BroadcastReceiver() {
                 if (app.ayarlar.simdi.ekranda && Settings.canDrawOverlays(c)) MaskotServisi.basla(c, onde = false)
             }
         }
-        // Günün özeti çalarken hazırlanır; boş günde bildirim gelmez.
-        val gelen = depo.gelenler().mapNotNull { h -> if (h.metin != Okul.OZET) h else app.okul.ozetYaz()?.let { h.copy(metin = it) } }
+        // Günün özeti ve hedeften kalan çalarken hazırlanır; boş günde bildirim gelmez.
+        val gelen = depo.gelenler().mapNotNull { h ->
+            when (h.metin) { Okul.OZET -> app.okul.ozetYaz()?.let { h.copy(metin = it) }; Okul.HEDEF -> app.gunluk.kalanHedef()?.let { h.copy(metin = it) }; else -> h }
+        }
         for (h in gelen) bildir(c, h)
         if (gelen.isNotEmpty()) app.seslen(gelen.joinToString(". ") { if (it.metin == "Alarm") "Alarm zamanı" else if (ozetMi(it)) it.metin.trimEnd('.') else "Hatırlatayım: ${it.metin}" } + ".")
         if (i.action != CAL) depo.hepsiniKur()
     }
 
-    private fun ozetMi(h: Hatirlatma) = h.metin.startsWith("Bugün: ") || h.metin.startsWith("Yarın: ")
+    private fun ozetMi(h: Hatirlatma) = h.metin.startsWith("Bugün: ") || h.metin.startsWith("Yarın: ") || h.metin.startsWith(Takip.HEDEF_KALAN)
 
     private fun bildir(c: Context, h: Hatirlatma) {
         val y = c.getSystemService(NotificationManager::class.java)

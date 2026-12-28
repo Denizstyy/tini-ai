@@ -68,6 +68,21 @@ internal class Takip(private val kayit: Gunluk, private val simdi: () -> LocalDa
         Triple(ad, yazi, (yapilan.toFloat() / n).coerceIn(0f, 1f))
     }
 
+    /** Son yedi günde en çok gün yazılan iş: çalışma, soru ya da okuma. İki günden az yazıldıysa çizilecek bir şey yoktur. */
+    fun hafta(): Hafta? {
+        val gunler = (6L downTo 0L).map { bugun().minusDays(it) }
+        return listOf("calisma" to "Ders çalışma", "soru" to "Çözülen soru", "sayfa" to "Okunan sayfa")
+            .map { (tur, ad) -> Hafta(ad, gunler.map { g -> g to toplam(tur, g..g) }) { n -> if (tur == "calisma" && n > 0) dk(n) else "$n ${if (tur == "calisma") "dakika" else tur}" } }
+            .maxBy { h -> h.gunler.count { it.second > 0 } }.takeIf { h -> h.gunler.count { it.second > 0 } >= 2 }
+    }
+    class Hafta(val ad: String, val gunler: List<Pair<LocalDate, Int>>, val yaz: (Int) -> String)
+
+    /** Akşam hatırlatması: tamamlanmamış hedefler. Hepsi tamamsa ya da hedef yoksa null, bildirim gelmez. */
+    fun kalanHedef(): String? = kayit.hepsi().filter { it.tur == "hedef" && it.miktar.signum() > 0 }.mapNotNull { k ->
+        val kalan = k.miktar.toInt() - toplam(k.ne, bugun()..bugun())
+        if (kalan <= 0) null else when (k.ne) { "calisma" -> "${dk(kalan)} ders"; "soru" -> "$kalan soru"; else -> "$kalan sayfa" }
+    }.ifEmpty { null }?.joinToString(", ", HEDEF_KALAN, " kaldı.")
+
     private fun hedef(t: String): String? {
         if ("hede" !in t) return null
         Regex("(?:(?:gunluk|her gun(?:ku)?|gunde) )?(?:(soru|calisma|okuma|kitap|sayfa) )?hedefim(?:i)? (?:(?:gunluk|gunde|her gun) )?(.*?(?:soru|saat|dakika|dk|sayfa))\\w*(?: (?:olsun|coz\\w*|calis\\w*|oku\\w*|yap|ders))*|gunde (.*?(?:soru|saat|dakika|sayfa))(?: (?:ders|calisma|okuma|kitap))* hedef(?:im|liyorum)").matchEntire(t)?.let { m ->
@@ -80,7 +95,7 @@ internal class Takip(private val kayit: Gunluk, private val simdi: () -> LocalDa
             if (n == null || n == 0) return null
             kayit.sil("hedef") { it == tur }
             kayit.ekle("hedef", BigDecimal(n), tur)
-            return "Tamam, günlük hedefin ${if (tur == "calisma") dk(n) + " çalışmak" else if (tur == "soru") "$n soru" else "$n sayfa okumak"}. Yaptıkça söyle, kalanı sayarım."
+            return "Tamam, günlük hedefin ${if (tur == "calisma") dk(n) + " çalışmak" else if (tur == "soru") "$n soru" else "$n sayfa okumak"}. Yaptıkça söyle, kalanı sayarım. \"Hedefimi akşam hatırlat\" dersen kalanı akşam bildiririm."
         }
         if (Regex("(?:gunluk )?hedef(?:im|lerim)(?: (?:ne|neler|neydi|ne kadar kaldi|kac kaldi))?|hedefime (?:ne kadar|kac \\w+) (?:var|kaldi)").matches(t)) {
             val l = kayit.hepsi().filter { it.tur == "hedef" }.ifEmpty { return "Günlük bir hedefin yok. \"Günlük hedefim 50 soru\" dersen sayarım." }
@@ -187,7 +202,8 @@ internal class Takip(private val kayit: Gunluk, private val simdi: () -> LocalDa
         return l.groupBy { it.gun }.entries.joinToString("\n") { (g, x) -> "${kayit.gunAdi(g).replaceFirstChar { it.titlecase(TR) }}: ${x.joinToString(" ") { k -> k.ne.trimEnd('.') + "." }}" }
     }
 
-    private companion object {
+    internal companion object {
+        internal const val HEDEF_KALAN = "Hedefine: "
         const val ZAMAN = "(?:bugun|dun|bu hafta|bu ay|gecen ay|toplam(?:da)?)"
         const val ARA = "(?:ben )?(?:$ZAMAN )?"
         val SPOR = mapOf("sinav" to "şınav", "mekik" to "mekik", "barfiks" to "barfiks", "squat" to "squat", "adim" to "adım", "dakika kosu" to "dakika koşu", "dakika yuruyus" to "dakika yürüyüş", "kilometre" to "kilometre", "km" to "kilometre")

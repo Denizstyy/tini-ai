@@ -60,6 +60,17 @@ class EkranTest : EkranDenemesi() {
         val g = java.time.LocalDateTime.now().let { if (it.hour >= 18) it.plusDays(1) else it }.toLocalDate()
         app.dersler.yaz(java.time.DayOfWeek.entries.flatMap { listOf("${it.value} matematik", "${it.value} fizik", "${it.value} edebiyat") }); app.takvim.yaz(listOf("$g matematik sınavı", "${g}T16:30 dişçi"))
         app.gunluk.yap("günlük hedefim 50 soru", "gunluk hedefim 50 soru"); app.gunluk.yap("30 soru çözdüm", "30 soru cozdum"); app.gunluk.yap("günlük hedefim 2 saat", "gunluk hedefim 2 saat"); app.gunluk.yap("45 dakika ders çalıştım", "45 dakika ders calistim")
+        for ((once, dk) in listOf(1L to 90, 2L to 30, 4L to 120, 6L to 60)) app.gunluk.ekle("calisma", java.math.BigDecimal(dk), gun = java.time.LocalDate.now().minusDays(once))
+    }
+    @Test @Config(sdk = [35]) fun hedeften_kalan_aksam_bildirilir() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val y = shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        fun cal() { app.hatirlaticilar.ekle(java.time.LocalDateTime.now().minusSeconds(1), Okul.HEDEF, java.time.DayOfWeek.entries); HatirlaticiAlici().onReceive(app, Intent(HatirlaticiAlici.CAL)); bekle(10) }
+        cal(); assertEquals("Hedef yokken susar.", 0, y.allNotifications.size)
+        app.gunluk.yap("Günlük hedefim 50 soru", "gunluk hedefim 50 soru"); app.gunluk.yap("30 soru çözdüm", "30 soru cozdum"); cal()
+        val b = y.allNotifications.single(); assertEquals("Hedefine", b.extras.getString("android.title")); assertEquals("20 soru kaldı.", b.extras.getString("android.text"))
+        shadowOf(app.getSystemService(android.app.NotificationManager::class.java)); app.getSystemService(android.app.NotificationManager::class.java).cancelAll()
+        app.gunluk.yap("20 soru çözdüm", "20 soru cozdum"); cal(); assertEquals("Tamamlanan günde susar.", 0, y.allNotifications.size)
     }
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun acilista_bugun_gorunur() = ekran("11-bugun") { dolu() }
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-night-420dpi", fontScale = 1.5f) fun bugun_gece_buyuk_yazi() = ekran("12-bugun-gece") { dolu() }

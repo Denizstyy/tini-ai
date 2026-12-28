@@ -58,6 +58,8 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
     fun kitaplar(): List<String> = hepsi().filter { it.tur == "kitap" }.map { it.ne }
 
     fun hedefler() = Takip(this, simdi).hedefler()
+    internal fun hafta() = Takip(this, simdi).hafta()
+    fun kalanHedef() = Takip(this, simdi).kalanHedef()
 
     fun yap(soz: String, t: String): String? = Takip(this, simdi).yap(soz, Sayilar.rakamla(t)) ?: if (t.split(' ').size > 9) null else borc(soz, Sayilar.rakamla(t)) ?: cuzdan(soz, Sayilar.rakamla(t)) ?: okuma(Sayilar.rakamla(t)) ?: su(Sayilar.rakamla(t)) ?: ilac(t) ?: devamsizlik(Sayilar.rakamla(t))
 
