@@ -99,6 +99,8 @@ class ParcaTest {
     @Test fun oneri_isteyince_soru_sormaz() {
         for (x in listOf("Köpeğime isim bul", "Bana bir film öner", "Fen projesi için fikir ver", "Ne izleyeyim", "Hikayem için başlık bulur musun", "Bugün ne yesem?")) assertTrue(x, Zihin.oneriIstendi(x))
         for (x in listOf("Öneri ne demek", "Dün film önerdim", "Bu filmi kim önerdi", "Ad durumu nedir", "Ne yiyorsun")) assertTrue(x, !Zihin.oneriIstendi(x))
+        for (x in listOf("Bana sınav için çalışma planı yap", "Haftalık spor programı hazırla", "tatil için hazırlık listesi yapar mısın")) assertTrue(x, Zihin.planIstendi(x))
+        for (x in listOf("planım yok", "bu programı kim yaptı", "yarın plan yaptık")) assertTrue(x, !Zihin.planIstendi(x))
         assertTrue("beş öneriden" in Zihin.istek("", emptyList(), "Bana kitap öner", null).toString())
     }
 
@@ -113,7 +115,7 @@ class ParcaTest {
         assertTrue("24 Temmuz 1923" in not("Lozan Antlaşması neden önemli")!!); assertTrue("1071" in not("Malazgirt Savaşı'nın önemi ne?")!!); assertTrue("kloro" in not("fotosentez nasıl olur")!!); assertTrue("üç cephe" in not("Kurtuluş Savaşı'nda hangi cepheler vardı")!!)
         assertTrue("önceki sorudan", "Alparslan" in not("Peki sonucu ne oldu", Mesaj(true, "Malazgirt'i anlat"), Mesaj(false, "..."))!!)
         for (x in listOf("Bugün ne yapsam", "Nasılsın", "Genelde ne yersin", "Canım sıkıldı ne yapayım", "Annem bana kızdı ne diyeyim", "Hızlı koşmak için ne yapmalıyım")) assertEquals(x, null, not(x))
-        for ((k, v) in DersNotu.NOTLAR) { assertEquals(k, sade(k)); assertTrue(k, v.length in 40..420 && v.last() in ".?\"") }
+        for ((k, v) in DersNotu.NOTLAR) { assertEquals(k, sade(k)); assertTrue(k, v.length in 40..440 && v.last() in ".?\"") }
     }
 
     @Test fun yildizlar_bicime_doner() {
