@@ -91,7 +91,7 @@ class Okul(
 
     /** "Bugün ne çalışsam", "çalışma programı yap": önce yarına yetişecekler, sonra yaklaşan sınavlar, sonra yarının dersleri. */
     private fun neCalisayim(t: String): String? {
-        if (!Regex("(?:bana )?(?:bugun |simdi |bu aksam |yarin icin )?(?:(?:ne|neye|hangi (?:ders|konu)\\w*) (?:calis(?:sam|ayim|mali\\w*|acagim|mam (?:lazim|gerek\\w*)))(?: iyi olur)?|(?:bana )?(?:bir )?(?:ders )?calisma (?:program|plan)\\w* (?:yap|hazirla|cikar|olustur|oner)\\w*(?: misin)?)(?: bugun| simdi)?").matches(t)) return null
+        if (!Regex("(?:bana )?(?:bugun |simdi |bu aksam |yarin icin |yarina )?(?:(?:ne|neye|hangi (?:ders|konu)\\w*) (?:calis(?:sam|ayim|mali\\w*|acagim|mam (?:lazim|gerek\\w*)))(?: iyi olur)?|(?:bana )?(?:bir )?(?:ders )?calisma (?:program|plan)\\w* (?:yap|hazirla|cikar|olustur|oner)\\w*(?: misin)?)(?: bugun| simdi)?").matches(t)) return null
         val bugun = simdi().toLocalDate()
         val yarin = bugun.plusDays(1)
         val isler = isler().filter { i -> !i.yillik && i.gun <= bugun.plusDays(21) && OKUL.any { sade(TURLER.getValue(it).ad) in sade(i.ad) } }

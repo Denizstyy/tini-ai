@@ -65,7 +65,7 @@ class OkulTest {
         for (s in listOf("5 ocakta matematik sınavım var", "8 ocakta fizik sınavım var", "Pazartesi matematik ödevim var")) eller.yap(s)
         der("Matematik sınavım ne zaman", "Matematik sınavı, 5 Ocak 2027."); der("Sınavlarım ne zaman?", "Matematik sınavı, 5 Ocak 2027; fizik sınavı, 8 Ocak 2027."); der("ödevlerim neler", "Matematik ödevi, pazartesi günü"); der("hangi sınavlarım var", "fizik")
         der("Matematik sınavına kaç gün var?", "12 gün var"); der("fizik sınavına kaç gün kaldı", "15 gün var"); der("bu hafta sınavım var mı", "Bildiğim böyle bir sınav yok"); der("ödevim var mı", "Matematik ödevi"); der("kimya sınavım ne zaman", "böyle bir sınav yok")
-        assertNull(eller.yap("KPSS sınavı ne zaman")); der("yılbaşına kaç gün var", "8 gün")
+        der("KPSS sınavı ne zaman", "12 Eylül 2027"); der("yılbaşına kaç gün var", "8 gün")
         der("Matematik ödevimi bitirdim", "Sildim: matematik ödevi"); assertEquals(2, h.l.size)
         der("Matematik sınavımı sil", "Sildim: matematik sınavı"); assertEquals(listOf("2027-01-08 fizik sınavı"), takvim.l); assertEquals("yarın fizik sınavın var", h.l.single().metin)
         saat = LocalDateTime.of(2027, 1, 9, 9, 0); der("sınavlarım", "Bildiğim bir sınav yok")
