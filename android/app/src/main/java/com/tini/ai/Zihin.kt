@@ -347,10 +347,13 @@ class Zihin(
         internal fun metinIstendi(soz: String): Boolean =
             Regex("\\b(?:paragra[fb]|siir|kita|dortlu[kg]|konusma|mesaj|mektup|mektub|dilekce|metin|metni|yazi|slogan|davetiye|kutlama|giris|sonuc|kompozisyon|makale|e posta|eposta|mail|ilan|tekerleme|sarki sozu|tanitim|cumle|hikaye|masal|oyku|gunluk)\\w*\\b.*\\b(?:yaz|hazirla|olustur)(?:sana|ar misin|ir misin|r misin|abilir misin|iver\\w*)?(?: bana)?\\b|\\byaz bana .*(?:siir|mektup|paragraf|konusma)").containsMatchIn(sade(soz.take(200)).trim())
 
+        /** Zihne verilebilecek öbür notlar. */
+        private val IPUCU by lazy { Ansiklopedi.TERIM + LiseNotu.IPUCU }
+
         /** "Peki önemi ne" gibi kısa sözde konu bir önceki sorudadır. */
         internal fun dersNotu(gecmis: List<Mesaj>, soz: String): String? {
             val t = sade(soz.take(300))
-            return DersNotu.ilgili(t, Ansiklopedi.TERIM) ?: if (t.split(' ').size > 6) null else gecmis.lastOrNull { it.ben && !it.hata && sade(it.metin) != t }?.let { DersNotu.ilgili("${sade(it.metin.take(200))} $t", Ansiklopedi.TERIM) }
+            return DersNotu.ilgili(t, IPUCU) ?: if (t.split(' ').size > 6) null else gecmis.lastOrNull { it.ben && !it.hata && sade(it.metin) != t }?.let { DersNotu.ilgili("${sade(it.metin.take(200))} $t", IPUCU) }
         }
 
         /** İngilizce konuşma pratiği bu sözle açılır; "yeter" denene ya da yeni sohbete geçilene dek sürer. */
