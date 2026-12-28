@@ -223,6 +223,13 @@ class Okul(
     }
 
     private fun simdikiDers(t: String): String? {
+        Regex("(?:(bugun|yarin) )?(.{3,20}?) (?:dersi(?:m|miz)? )?kacinci ders(?:te|im|imiz)?(?: (?:bugun|yarin))?").matchEntire(t)?.let { m ->
+            val g = simdi().toLocalDate().plusDays(if ("yarin" in t) 1 else 0).dayOfWeek
+            val l = program()[g] ?: return if (sade(m.groupValues[2]) in DERSLER) "${gunAdi(g)} günü dersin yok." else null
+            val yer = l.indices.filter { sade(l[it]).startsWith(m.groupValues[2].removeSuffix(" dersi")) }
+            if (yer.isEmpty()) return if (sade(m.groupValues[2]) in DERSLER) "${gunAdi(g)} günü bu dersin yok." else null
+            return "${l[yer[0]].replaceFirstChar { it.titlecase(TR) }} ${yer.joinToString(" ve ") { "${it + 1}." }} ders."
+        }
         if (Regex("(?:bugun )?(?:daha )?kac ders(?:im)? (?:daha )?(?:kaldi|var daha)").matches(t)) {
             if (program().isEmpty()) return BOS
             val l = program()[simdi().dayOfWeek] ?: return "Bugün dersin yok."
@@ -463,7 +470,7 @@ class Okul(
         val gun = Zaman.gunBul(t, bugun) ?: return null
         // "Cuma matematik sınavım var", "tarih ödevim yarına", "cuma günü matematik sınavı var".
         val ekle = Regex("\\b(?:ekle|yaz|kaydet)\\b").containsMatchIn(t)
-        val kalan = Zaman.geriye(soz).split(Regex("\\s+")).filter { !ekle || sade(it) !in setOf("ekle", "yaz", "kaydet") }.filter { it.isNotEmpty() && sade(it) !in setOf("benim", "bir", "bizim", "") }
+        val kalan = Zaman.geriye(soz).split(Regex("\\s+")).filter { !ekle || sade(it) !in setOf("ekle", "yaz", "kaydet") }.filter { it.isNotEmpty() && sade(it) !in setOf("benim", "bir", "bizim", "", "kadar", "yetismesi", "bitmesi", "gereken") }
         val s = kalan.map(::sade)
         val var_ = s.lastOrNull() in setOf("var", "olacak", "olacagim", "olucam")
         val yer = if (var_) s.size - 2 else s.lastIndex

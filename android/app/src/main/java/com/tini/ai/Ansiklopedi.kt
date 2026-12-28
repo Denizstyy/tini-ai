@@ -308,6 +308,8 @@ internal object Ansiklopedi {
 
     private class Olgu(soz: String, val cevap: String) { val soz = Regex(soz) }
     private val OLGULAR = listOf(
+        Olgu("(?:gunde )?kac saat uyumaliyim|(?:gunde )?kac saat uyumak (?:lazim|gerekir|gerek)|(?:gencler|ergenler|cocuklar) kac saat uyumali", "6-12 yaş için 9-12 saat, 13-18 yaş için 8-10 saat, yetişkinler için en az 7 saat uyku önerilir."),
+        Olgu("(?:gunde )?(?:kac bardak|kac litre|ne kadar) su (?:icmeliyim|icmek (?:lazim|gerekir)|icilmeli|icmeli)", "Çoğu insana günde 6-8 bardak yeter; sıcakta ve sporda daha çok iç. Susamayı beklememek iyi olur."),
         Olgu("ataturk (?:kac yasinda|kacinda) (?:oldu|vefat etti|hayatini kaybetti)", "Atatürk 1881'de doğdu, 10 Kasım 1938'de 57 yaşında hayatını kaybetti."),
         Olgu("ucgen(?:in|de)? ic acilar(?:i|inin)?(?: toplami)?(?: (?:kac|ne|kac derece|nedir))?", "Üçgenin iç açılarının toplamı 180 derecedir; dış açılarınınki 360."),
         Olgu("(?:dortgen|kare|dikdortgen)(?:in|nin|de)? ic acilar(?:i|inin)?(?: toplami)?(?: (?:kac|ne|kac derece|nedir))?", "Dörtgenin iç açılarının toplamı 360 derecedir."),

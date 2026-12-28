@@ -178,7 +178,7 @@ private fun halYazisi(d: Durum): String = when (d.hal) {
 /** Boş ekranda dokununca denenen örnekler. Hepsi zihin uyanmadan çalışır; `ornekler_calisir` denemesi bunu sınar. */
 internal val YAPABILDIKLERIM = listOf(
     "Okul" to listOf("Pazartesi derslerim: matematik, tarih, İngilizce", "Yarın matematik sınavım var", "Matematikten 85 aldım", "Takdir alır mıyım?", "Bugün okula gitmedim", "İstiklal Marşı'nı oku", "Kart ekle: Malazgirt = 1071", "Kartlarımdan sor", "3x + 5 = 20 çöz", "Büyük kelimesinin zıt anlamlısı ne?", "Türkçe sorusu sor", "25 dakika ders çalışacağım"),
-    "Bilgi" to listOf("Mitoz nedir?", "Dairenin alanı nasıl bulunur?", "Suç ve Ceza kimin eseri?", "Ege bölgesinin illeri", "Go fiilinin 3. hâli", "Edebiyattan soru sor", "Burnum kanıyor, ne yapmalıyım?"),
+    "Bilgi" to listOf("Mitoz nedir?", "Dairenin alanı nasıl bulunur?", "Suç ve Ceza kimin eseri?", "Ege bölgesinin illeri", "Go fiilinin 3. hâli", "Etekleri zil çalmak ne demek?", "Göz ile ilgili deyimler", "Deyim sorusu sor", "Edebiyattan soru sor", "Burnum kanıyor, ne yapmalıyım?"),
     "Günlük işler" to listOf("Yarın yedide uyandır", "Her gün dokuzda ilacımı hatırlat", "Listeye süt ve ekmek ekle", "Not al: kitabı geri ver", "Markete 50 lira harcadım", "Ali'ye 50 lira borç verdim", "Anahtarı çekmeceye koydum", "İlacımı içtim", "Yarın ne var?", "Dolar kaç lira?"),
     "Oyun ve eğlence" to listOf("Oyun oynayalım", "Adam asmaca oynayalım", "Bilmece sor", "Bana soru sor", "İlginç bir bilgi söyle", "Zıpla"),
     "Telefon" to listOf("YouTube'da belgesel aç", "Sesi yüzde 30 yap", "Feneri aç", "Pilim kaç?", "En yakın eczane"),
