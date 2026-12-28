@@ -75,7 +75,7 @@ class OkulTest {
     @Test fun baska_isler_bozulmaz() {
         eller.yap("Not al: cuma matematik sınavım var"); assertEquals(1, notlar.l.size); assertTrue(takvim.l.isEmpty())
         eller.yap("Yarın dokuzda matematik sınavımı hatırlat"); assertEquals("matematik sınavımı", h.l.single().metin); assertTrue(takvim.l.isEmpty())
-        assertNull(eller.yap("fizik ödevime yardım et")); der("Sınav kaygısı nasıl geçer", "nefes"); assertTrue(takvim.l.isEmpty()); der("final maçı ne zaman", "İnterneti"); assertNull(eller.yap("bana bir proje fikri ver"))
+        assertNull(eller.yap("fizik ödevime yardım et")); der("Sınav kaygısı nasıl geçer", "nefes"); assertTrue(takvim.l.isEmpty()); der("final maçı ne zaman", "İnterneti"); der("bana bir proje fikri ver", "başka öner")
     }
 
     @Test fun uzak_tarihler() {
@@ -201,7 +201,8 @@ class OkulTest {
         is_("proje ödevini 5 ocağa kadar yapmam lazım", "2027-01-05 proje ödevi"); is_("Pazartesiye tarih ödevi verildi", "2026-12-28 tarih ödevi")
         dersler.l = listOf("5 fizik"); is_("fizik ödevim var", "2026-12-25 fizik ödevi")
         takvim.l = emptyList(); der("biyoloji ödevim var", "Hangi güne", "Biyoloji ödevi cumaya"); der("ödevimi yaptım", "Eline sağlık")
-        for (s in listOf("kompozisyon ödevi nasıl yazılır yarına", "ödev yapmak istemiyorum yarın", "bana ödev yaz", "yarına sunum konusu bul", "matematik ödevimi yapar mısın")) assertNull(s, eller.yap(s))
+        for (s in listOf("kompozisyon ödevi nasıl yazılır yarına", "ödev yapmak istemiyorum yarın", "bana ödev yaz")) assertNull(s, eller.yap(s))
+        der("yarına sunum konusu bul", "başka öner"); der("matematik ödevimi yapar mısın", "fotoğrafını")
         assertTrue(takvim.l.isEmpty())
     }
 

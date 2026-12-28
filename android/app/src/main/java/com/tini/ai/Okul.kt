@@ -295,6 +295,15 @@ class Okul(
     /** "Ders saatlerim 8.30, 9.20, 10.10", "Derslerim 8.30'da başlıyor, ders 40 dakika, teneffüs 10 dakika", "Yarın okul kaçta bitiyor?". */
     private fun dersSaati(t: String): String? {
         if (Regex("ders saatlerimi (?:sil|unut|temizle)\\w*(?: misin)?").matches(t)) { saatleriSil(); return "Ders saatlerini sildim." }
+        if (Regex("(?:(?:$GUN_SOZU) )?ilk ders(?:im)? (?:saat )?kacta").matches(t)) return dersSaati("$t basliyor")
+        Regex("(?:($GUN_SOZU) )?(?:sabah )?(?:kacta|saat kacta) (?:kalk|uyan)(?:mali|sam|ayim|mam lazim|mam gerek)\\w*").matchEntire(t)?.let { m ->
+            val yarin = simdi().toLocalDate().plusDays(1)
+            val g = if (m.groupValues[1].isEmpty()) yarin else Zaman.gunBul(m.groupValues[1], simdi().toLocalDate()) ?: return null
+            if (program().isEmpty() || saatler() == null) return "Ders saatlerini bilirsem söylerim: \"Ders saatlerim 8.30, 9.20, 10.10\" gibi yaz."
+            val bas = dersArasi(g.dayOfWeek)?.first ?: return "${gunAdi(g.dayOfWeek)} günü dersin yok, uykunu al."
+            val kalk = bas.minusMinutes(75)
+            return "İlk ders saat ${saatYaz(bas)}. Hazırlanmak ve yol için 1 saat 15 dakika ayırırsan ${saatYaz(kalk)} uygun. \"${if (g == yarin) "Yarın" else gunAdi(g.dayOfWeek)} ${saatYaz(kalk)} alarm kur\" de, kurayım."
+        }
         if (Regex("ders saatlerim(?: (?:ne|neler|nedir|kac\\w*))?").matches(t)) return saatYazisi()?.let { "Ders saatlerin: $it." } ?: SAAT_BOS
         Regex("(?:($GUN_SOZU) )?(?:okul(?:um)?|ders(?:ler|lerim|im)?|son ders(?:im)?|ilk ders(?:im)?) (?:saat )?(?:kacta|ne zaman) (basli|biti|bitecek|baslayacak)\\w*(?: ($GUN_SOZU))?|(?:($GUN_SOZU) )?(?:okuldan )?kacta (cik|bit)\\w*").matchEntire(t)?.let { m ->
             val (g1, f1, g3, g2, f2) = m.destructured
