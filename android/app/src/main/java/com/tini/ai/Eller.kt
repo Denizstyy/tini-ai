@@ -430,7 +430,7 @@ class Eller(
             return cevap("Hafta sonlarını saymazsak ilk tatil $ad: ${gunYaz(g)}. $n gün var.")
         }
         val kac = Regex("\\bkac (?:gun|hafta)\\b|\\bne kadar (?:var|kaldi)$").containsMatchIn(t)
-        if (!kac && !Regex("\\bne zaman( basliyor| bitiyor| baslayacak| bitecek| bitiyo| biter| baslar| basliyo| acil\\w*| kapan\\w*| yapilacak| olacak)?$|\\b(?:hangi gun|(?:ayin )?kacinda)$").containsMatchIn(t) || t.split(' ').size > 8) return null
+        if (!kac && !Regex("\\bne zaman( basliyor| bitiyor| baslayacak| bitecek| bitiyo| biter| baslar| basliyo| acil\\w*| kapan\\w*| yapilacak| olacak| al(?:acagiz|acagim|iyoruz|iriz)| verilecek| verilir| dagitil\\w*)?$|\\b(?:hangi gun|(?:ayin )?kacinda)$").containsMatchIn(t) || t.split(' ').size > 8) return null
         val bugun = simdi().toLocalDate()
         val g = TATILLER.filter { it.soz.containsMatchIn(t) }.flatMap { x -> x.gunler.map { x.ad to LocalDate.parse(it) } }.filter { it.second >= bugun }.minByOrNull { it.second } ?: (if (kac) null else OzelGunler.bul(t, bugun)) ?: return null
         val n = java.time.temporal.ChronoUnit.DAYS.between(bugun, g.second)
@@ -1541,12 +1541,12 @@ class Eller(
             Birim('y', "metrekare", "metrekare", 1.0), Birim('y', "donum", "dönüm", 1000.0), Birim('y', "hektar", "hektar", 10_000.0),
         )
         private val SAYI = Regex("\\d+(?:[.,]\\d+)?")
-        private val ORTALAMA_SOZU = setOf("", "ortalama", "ortalamasi", "ortalamam", "ortalamasini", "ortalamami", "kac", "ve", "in", "un", "nin", "nun", "ile", "notlarim", "notlar", "notlarimin", "puanlarim", "sinavlarim", "nedir", "hesapla", "aldim", "ne", "eder", "olur", "benim", "su")
+        private val ORTALAMA_SOZU = setOf("", "ortalama", "ortalamasi", "ortalamam", "ortalamasini", "ortalamami", "kac", "ve", "in", "un", "nin", "nun", "ile", "notlarim", "notlar", "notlarimin", "puanlarim", "sinavlarim", "nedir", "hesapla", "aldim", "ne", "eder", "olur", "benim", "su", "sinavim", "sinavlarimin", "sinavimin", "yazilim", "yazililarim", "yazililarimin", "matematik", "fizik", "kimya", "biyoloji", "tarih", "cografya", "edebiyat", "turkce", "ingilizce", "almanca", "fen", "felsefe", "ders", "dersi", "dersinin")
         private val TATILLER = listOf(
             Tatil("\\bramazan bayrami|(?<!cumhuriyet |zafer |cocuk |spor |ramazan |kurban )\\bbayram(?:a|i)?\\b", "Ramazan Bayramı'nın ilk günü", "2027-03-09"),
             Tatil("\\bkurban bayrami|(?<!cumhuriyet |zafer |cocuk |spor |ramazan |kurban )\\bbayram(?:a|i)?\\b", "Kurban Bayramı'nın ilk günü", "2027-05-16"),
             // ÖSYM 2027 sınav takvimi; LGS tarihi MEB'in 2027 sınav uygulama takviminden.
-            Tatil("\\b(?:tyt|yks|universite sinavi)", "TYT, yani YKS'nin ilk günü", "2027-06-19"), Tatil("\\b(?:ayt|ydt)\\b", "AYT ve YDT", "2027-06-20"), Tatil("\\b(?:lgs|liselere gecis)", "LGS", "2027-06-13"),
+            Tatil("\\b(?:tyt|yks|universite(?:ye giris)? sinavi?)", "TYT, yani YKS'nin ilk günü", "2027-06-19"), Tatil("\\b(?:ayt|ydt)\\b", "AYT ve YDT", "2027-06-20"), Tatil("\\b(?:lgs|liselere gecis)", "LGS", "2027-06-13"),
             Tatil("\\bortak (?:yazili|sinav)|\\byazili(?:lar)? haftasi|^(?:okul )?yazililar(?:i)?\\b", "Birinci dönemin ikinci ortak yazılılarının ilk günü (12 Ocak'a kadar sürüyor)", "2027-01-04"),
             Tatil("\\bmsu\\b", "MSÜ", "2027-03-20"), Tatil("\\bkpss", "KPSS A Grubu genel yetenek-genel kültür sınavı", "2027-09-12"), Tatil("\\bdgs", "DGS", "2027-07-18"),
             Tatil("\\bmirac kandil", "Miraç Kandili", "2027-01-04", "2027-12-24"), Tatil("\\bberat kandil", "Berat Kandili", "2027-01-22"), Tatil("\\bkadir gecesi", "Kadir Gecesi", "2027-03-05"),

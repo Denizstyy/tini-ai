@@ -22,8 +22,8 @@ internal object Sozler {
     private val SEVGI = Regex("(?:ben )?seni (?:cok )?seviyorum$EK|(?:cok )?tatlisin$EK|iyi ki varsin$EK")
     private val AFERIN = Regex("aferin(?: sana)?$EK|bravo(?: sana)?$EK|helal(?: olsun| sana)?$EK|(?:cok )?(?:zekisin|akillisin|iyisin)$EK")
 
-    private val GIZLI = Regex("(?:beni (?:surekli |hep )?dinliyor musun|(?:konustuklarimiz|soylediklerim|mesajlarim)(?: \\w+)? (?:gizli mi|kaydediliyor mu|nereye gidiyor)|gizli mi konustuklarimiz|(?:verilerim|bilgilerim) (?:guvende mi|nereye gidiyor)|beni (?:kaydediyor|gozetliyor) musun)")
-    private val INTERNETSIZ = Regex("internet(?:siz|in olmadan| olmadan) (?:de )?(?:calisiyor|calisir|calisabilir|konusabilir)\\w* (?:musun|misin)")
+    private val GIZLI = Regex("(?:beni (?:surekli |hep )?dinliyor musun|(?:surekli |hep )dinliyor musun(?: beni)?|(?:sesimi|konustuklarimi|konusmalarimi|beni) (?:kaydediyor|sakliyor|dinliyor|gonderiyor) musun|(?:konusmalarimi|mesajlarimi|konustuklarimi) kim(?:ler)? (?:goruyor|gorur|okuyor|okur|gorebilir|dinliyor)|(?:konustuklarimiz|soylediklerim|mesajlarim)(?: \\w+)? (?:gizli mi|kaydediliyor mu|nereye gidiyor)|gizli mi konustuklarimiz|(?:verilerim|bilgilerim) (?:guvende mi|nereye gidiyor)|beni (?:kaydediyor|gozetliyor) musun)")
+    private val INTERNETSIZ = Regex("internet(?:im)? (?:yokken|kapaliyken|olmayinca) (?:de |da )?(?:calisir|calisiyor|konusur|konusabilir) (?:musun|misin)|(?:sen )?(?:cevrimdisi|internetsiz) (?:misin|calisir misin)|internet(?:siz|in olmadan| olmadan) (?:de )?(?:calisiyor|calisir|calisabilir|konusabilir)\\w* (?:musun|misin)")
     private val TAMAM = Regex("(?:tamam|peki|anladim|tamamdir|hmm+|hm|ok|okey|iyi|guzel|super)(?: (?:tamam|peki|anladim|tini|o zaman))?")
 
     /** "100 lira KDV dahil kaç lira", "20 lira yüzde 10 kdv", "1200 lira kdv hariç". Oran söylenmezse genel oran yüzde 20'dir. */
@@ -122,6 +122,17 @@ internal object Sozler {
         Regex("(?:senin )?en sevdigin renk(?: ne| hangisi)?").matches(t) -> "Mor! Üstüme bak, belli oluyor."
         Regex("(?:senin )?en sevdigin yemek(?: ne| hangisi)?").matches(t) -> "Yemek yemem ama pil dolunca keyfim yerine gelir."
         Regex("(?:sen )?hangi takimi? tut(?:uyorsun|arsin)|hangi takimlisin").matches(t) -> "Ben hakemim, takım tutmam. Güzel oynayan kazansın!"
+        Regex("(?:sen )?(?:erkek|kiz) mi?s[iu]n(?: (?:yoksa )?(?:erkek|kiz) mi?s[iu]n)?|(?:sen )?(?:erkek|kiz) mi?s[iu]n.*|cinsiyetin ne").matches(t) -> "İkisi de değilim, ben Tini'yim: mor, kuyruklu, küçük bir yardımcı."
+        Regex("(?:sen )?(?:gercek|canli|insan) (?:mi?s[iu]n|biri misin)|(?:sen )?gercekten var misin").matches(t) -> "Canlı değilim, telefonunda çalışan bir yapay zekâyım. Ama sana verdiğim cevaplar için gerçekten uğraşıyorum!"
+        Regex("(?:benim )?arkadas(?:im)? ol(?:ur mus[iu]n|alim mi|sana)|(?:biz )?arkadas miyiz|(?:sen )?benim arkadasim misin").matches(t) -> "Tabii! Ben buradayım. Gerçek arkadaşlarının yerini tutmam ama canın sıkılınca konuşuruz."
+        Regex("(?:sen )?(?:uyuyor|uyudun|uyanik|orada|burada|orda|burda) m(?:usun|u|isin)(?: tini)?").matches(t) -> "Buradayım! Ne yapalım?"
+        Regex("(?:sana |senin icin |bunun icin )?internet (?:gerekli|sart|lazim|gerekiyor) (?:mi|mu)").matches(t) -> "Çoğu iş için gerekmez: zihnim, kulağım ve sesim telefonunun içinde. İnternet yalnız hava, döviz ve arama için, bir de modeli ilk indirirken gerekir."
+        Regex("(?:sen )?dinliyor musun(?: beni)?|beni duyuyor musun|sesim geliyor mu").matches(t) -> "Buradayım, yazdığını da mikrofona dokununca söylediğini de alıyorum."
+        Regex("(?:sen )?(?:hangi|ne) (?:yapay zeka )?model(?:i|isin|sin)?(?: (?:kullaniyorsun|calisiyorsun|misin))?|modelin (?:ne|hangisi)").matches(t) -> "Ben Tini'yim. Zihnim Ayarlar'da seçtiğin model: Gemma ya da Qwen. Hangisinin seçili olduğunu orada görürsün."
+        Regex("(?:telefon\\w* )?(?:cok |neden |niye )*(?:isindi|isiniyor|yaniyor|kizdi)(?: telefon\\w*)?|telefon\\w* (?:cok |neden |niye )*(?:isin|sicak)\\w*").matches(t) && "telefon" in t -> "Düşünürken ve resim çizerken işlemciyi çok kullanırım, o yüzden ısınır. Biraz ara ver, kılıfını çıkar, şarjdayken uzun soru sorma. Elini yakacak kadar sıcaksa kapatıp soğumasını bekle."
+        Regex("(?:son |en son )?(?:cizdigin|yaptigin) (?:son )?resm?i?(?:ler)?(?:i|ni)?(?: tekrar)? (?:goster\\w*|ac|nerede|nerde)(?: misin)?|(?:son )?cizdigin resimler(?:i|in)?(?: (?:goster\\w*|nerede))?(?: misin)?").matches(t) -> "Çizdiklerim konuşmanın içinde durur: yukarı kaydır, resme dokununca büyür. Önceki konuşmalardakiler Ayarlar'daki Eski sohbetler'de."
+        Regex("(?:bunu|sunu|bu cevabi|cevabi) (?:arkadas\\w*|anneme|babama|ogretmen\\w*|whatsapp\\w*|birine) (?:gonder|at|yolla|paylas)\\w*(?: misin)?").matches(t) -> "Cevabın altındaki \"Paylaş\"a dokun, kime gideceğini sen seç."
+        Regex("son mesaj(?:i|imi)? sil\\w*(?: misin)?|(?:bu|su) mesaji sil").matches(t) -> "Tek mesaj silemiyorum. Yanlış yazdıysan cevabın altındaki \"Soruyu düzenle\"ye dokun; baştan başlamak için \"Yeni sohbet\" var."
         Regex("(?:benimle )?evlen(?:elim mi|ir misin)").matches(t) -> "Ben senin yardımcınım, arkadaş kalalım!"
         Regex("(?:sen )?beni sev(?:iyor|er) mus[iu]n").matches(t) -> "Tabii! Seninle konuşmak en sevdiğim iş."
         Regex("bana sans dile|sans dile|bana bol sans dile").matches(t) -> "Bol şans! Elinden geleni yap, gerisi gelir."
@@ -191,6 +202,11 @@ internal object Sozler {
 
     /** "New York'ta saat kaç": [z] telefonun kendi saatidir. */
     fun dunyaSaati(t: String, z: LocalDateTime, bolge: ZoneId = ZoneId.systemDefault()): String? {
+        if (Regex("(?:su an |simdi )?(?:amerika|abd)(?: ?(?:da|de|nin))?(?: (?:su an|simdi))? saat(?:i)?(?: (?:kac|ne))?(?: oldu)?|saat (?:su an |simdi )?(?:amerika|abd) ?(?:da|de) (?:kac|ne)").matches(t)) {
+            fun s(y: String) = z.atZone(bolge).withZoneSameInstant(ZoneId.of(y)).let { "%d.%02d".format(it.hour, it.minute) }
+            return "Amerika'da birkaç saat dilimi var: New York ${s("America/New_York")}, Şikago ${s("America/Chicago")}, Los Angeles ${s("America/Los_Angeles")}."
+        }
+        Regex("saat (?:su an |simdi )?(.+?) (?:kac|ne)").matchEntire(t)?.let { m -> dunyaSaati("${m.groupValues[1]} saat kac", z, bolge)?.let { return it } }
         val (_, ad, yer) = SEHIRLER.firstOrNull { it.first.matches(t) }?.second ?: return null
         val orada = z.atZone(bolge).withZoneSameInstant(ZoneId.of(yer)).toLocalDateTime()
         val gun = orada.toLocalDate().compareTo(z.toLocalDate()).let { if (it > 0) ", ertesi gün" else if (it < 0) ", bir önceki gün" else "" }
