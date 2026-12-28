@@ -789,6 +789,23 @@ class EllerTest {
         assertNull(e.yap("bir tane daha")); assertNull(e.yap("yok 8 olsun"))
     }
 
+    @Test fun yarim_istekler_tamamlanir() {
+        val an = LocalDateTime.of(2026, 12, 24, 15, 5); val yok = "http://127.0.0.1:1"
+        val tel = SahteTelefon(); val hat = BellekHatirlatici(); val ls = BellekNot(); val d = BellekNot(); val tk = BellekNot(); val gl = BellekNot()
+        val e = Eller(tel, Internet(yok, yok, yok, yok, yok), BellekNot(), BellekNot(), hat, { Ayar() }, {}, liste = ls, okul = Okul(d, tk, hat) { an }, karne = Karne(BellekNot()) { an }, gunluk = Gunluk(gl) { an }) { an }
+        fun der(soz: String, vararg gecen: String) = (e.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("yarın yedi buçukta uyandır", "7.30"); der("yok sekiz olsun", "8.00"); der("yirmi dakika sonra çayı hatırlat", "20 dakika"); der("otuz yap", "30 dakika"); assertEquals(1, hat.l.size); der("geri al", "Geri aldım")
+        der("pazartesi matematik fizik tarih", "Pazartesi: matematik, fizik, tarih"); der("salı da kimya biyoloji", "Salı: kimya, biyoloji"); der("ders programımı yazmak istiyorum", "Gün gün")
+        assertNull(e.yap("pazartesi matematik çok zordu")); assertNull(e.yap("salı matematik"))
+        der("sınavım var", "Hangi dersten"); der("fizik", "Ne zaman"); der("cuma", "fizik sınavı"); der("yok pazartesi", "Düzelttim", "pazartesi"); assertEquals(1, tk.l.size)
+        der("yarın sınavım var", "sınav, yarın"); der("matematik", "matematik sınavı, yarın"); assertEquals(2, tk.l.size)
+        der("listeye ekle", "Ne ekleyeyim"); der("süt", "süt"); der("ekmek de ekle", "ekmek"); assertEquals(listOf("süt", "ekmek"), ls.l)
+        der("alarm kur", "kaça"); der("yarın sabah", "Kaçta"); der("6 buçuk", "6.30"); der("anneme yaz", "ne yazayım"); der("eve geliyorum", "hazırladım")
+        der("günlük hedefim 50 soru", "50"); der("bugün 30 soru çözdüm", "20 soru"); der("kaç kaldı", "50"); der("25 dakika matematik çalışacağım", "25"); der("bitti", "25 dakika")
+        der("bugün günlerden ne", "Perşembe"); der("peki yarın", "Cuma"); der("tarih sınavına nasıl çalışmalıyım", "özetine"); der("dersim kaçta başlıyor yarın", "Ders saatlerini")
+        der("genel kültür sorusu sor", "?"); assertFalse((e.yap("devam") as ElSonucu.Cevap).metin.startsWith("Olmadı")); der("yeter", "doğru"); assertNull(e.yap("yok ben iyiyim"))
+    }
+
     @Test fun bozuk_sozler_hata_vermez() {
         // Rastgele bozulmuş sözler: ne anlaşılırsa anlaşılsın, kurallardan hata çıkmaz.
         val r = kotlin.random.Random(3)
