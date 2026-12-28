@@ -60,27 +60,54 @@ fun formulsuz(metin: String): String {
 }
 
 /** Cevabın bir parçası; [kod] ise üç tırnak arasındaki program. */
-data class Parca(val metin: String, val kod: Boolean)
+data class Parca(val metin: String, val kod: Boolean, val tablo: List<List<String>>? = null)
 
 /** Yazıyı ve kodu ayırır. Akarken kapanmamış kod da koddur. */
 fun parcala(metin: String): List<Parca> {
-    if ("```" !in metin) return listOf(Parca(metin, false))
+    if ("```" !in metin) return tablolu(metin)
     return metin.split("```").mapIndexed { i, s ->
         // İlk satır yalnız dilin adıysa ("python") koda girmez.
-        if (i % 2 == 1) Parca(s.replace(Regex("^[ \\t]*[\\w+#.-]*[ \\t]*(?:\\r?\\n|$)"), "").trimEnd(), true) else Parca(s.trim('\n', '\r', ' '), false)
-    }.filter { it.metin.isNotEmpty() }
+        if (i % 2 == 1) listOf(Parca(s.replace(Regex("^[ \\t]*[\\w+#.-]*[ \\t]*(?:\\r?\\n|$)"), "").trimEnd(), true)) else tablolu(s.trim('\n', '\r', ' '))
+    }.flatten().filter { it.metin.isNotEmpty() }
+}
+
+private val CIZGI = Regex("\\s*\\|?\\s*:?-{2,}:?\\s*(?:\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*")
+
+/** Markdown tablosunu yazıdan ayırır: başlık satırı, altında "|---|---|". Akarken yarım kalan son satır da görünür. */
+private fun tablolu(metin: String): List<Parca> {
+    if ('|' !in metin) return listOf(Parca(metin, false))
+    val satir = metin.split('\n')
+    val cikan = ArrayList<Parca>()
+    val yazi = ArrayList<String>()
+    fun bosalt() { yazi.joinToString("\n").trim('\n', '\r', ' ').let { if (it.isNotEmpty()) cikan += Parca(it, false) }; yazi.clear() }
+    fun hucre(s: String) = s.trim().removePrefix("|").removeSuffix("|").split('|').map { bicimli(it.trim()).text }
+    var i = 0
+    while (i < satir.size) {
+        if ('|' in satir[i] && i + 1 < satir.size && '|' in satir[i + 1] && CIZGI.matches(satir[i + 1])) {
+            val bas = hucre(satir[i])
+            val govde = satir.drop(i + 2).takeWhile { '|' in it }
+            bosalt()
+            // Eksik hücre boş kalır, fazlası son sütuna eklenir; satırlar aynı boyda olur.
+            val l = listOf(bas) + govde.map(::hucre).map { h -> if (h.size > bas.size) h.take(bas.size - 1) + h.drop(bas.size - 1).joinToString(" ") else h + List(bas.size - h.size) { "" } }
+            cikan += Parca(l.joinToString("\n") { it.joinToString("\t") }, false, l)
+            i += 2 + govde.size
+        } else yazi += satir[i++]
+    }
+    bosalt()
+    return cikan
 }
 
 /** Panoya giden yazı: işaretler gider, kod olduğu gibi kalır. */
-fun kopyalik(metin: String): String = parcala(metin).joinToString("\n\n") { if (it.kod) it.metin else bicimli(it.metin).text }
+fun kopyalik(metin: String): String = parcala(metin).joinToString("\n\n") { if (it.kod || it.tablo != null) it.metin else bicimli(it.metin).text }
 
 /** Sesli okunacak yazı: emoji, kod ve işaretler çıkar. */
 fun okunur(metin: String): String = formulsuz(metin)
     .replace(Regex("(?<=[\\p{N}\\p{L})])\\s*[×·]\\s*(?=[\\p{N}\\p{L}(√])|(?<=\\d) ?\\* ?(?=\\d)"), " çarpı ").replace(Regex("\\s*÷\\s*"), " bölü ").replace(Regex("(?<=\\d)/(?=\\d{1,3}(?!\\d|/))(?<!/\\d{1,2}/)"), " bölü ")
     .replace("√", " karekök ").replace("²", " kare ").replace("³", " küp ").replace("π", "pi").replace("≈", " yaklaşık ").replace(Regex("₍|₎"), "")
-    .replace(Regex("```.*?```", RegexOption.DOT_MATCHES_ALL), " ")
+    .replace(Regex("```.*?```", RegexOption.DOT_MATCHES_ALL), " ").replace(Regex("(?m)^\\s*\\|.*$"), " ")
     .replace(Regex("[^\\p{L}\\p{M}\\p{N}\\s.,;:!?'’\"()%+=/°-]"), " ")
     .replace(Regex("\\s+"), " ").replace(Regex(" (?=[.,;:!?])"), "").trim()
+    .ifEmpty { if (parcala(metin).any { it.tablo != null }) "Tabloyu ekrana yazdım." else "" }
 
 /** Ekranda görünecek cevap: zihnin yıldızları koyu yazıya, madde işaretine ve başlığa döner. */
 fun bicimli(ham0: String): AnnotatedString = buildAnnotatedString {
@@ -111,6 +138,13 @@ class CumleBolucu {
         tampon.append(parca)
         val cikan = ArrayList<String>()
         while (true) {
+            // Tablo da ekrandan okunur, sesli okununca anlaşılmaz.
+            if (!kodda && tampon.trimStart().startsWith('|')) {
+                val son = tampon.indexOf("\n", tampon.indexOf("|"))
+                if (son < 0) break
+                tampon.delete(0, son + 1)
+                continue
+            }
             val tirnak = tampon.indexOf("```")
             // Program sesli okunmaz: kapanana kadar atlanır.
             if (kodda) {
@@ -132,7 +166,7 @@ class CumleBolucu {
         return cikan
     }
 
-    fun bitir(): String? = (if (kodda) "" else tampon.toString().trim()).also { tampon.clear(); kodda = false }.ifEmpty { null }
+    fun bitir(): String? = (if (kodda || tampon.trimStart().startsWith('|')) "" else tampon.toString().trim()).also { tampon.clear(); kodda = false }.ifEmpty { null }
 
     private companion object {
         const val EN_KISA = 12

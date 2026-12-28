@@ -379,7 +379,7 @@ internal object Ansiklopedi {
     private val AYRI_EK = Regex("(?<=[a-z]{2}) (?=(?:n?[iu]n|y?[iu]|n[iu]|[dt][ae]n?|y?[ae])(?: |$))")
 
     /** "Atatürk'ün" sadeleşince eki ayrı kalır; bir de bitişiğine bakılır. */
-    fun bil(t: String): String? = if (t.length > 110) null else SUS.replace(t, "").let { k -> if (k != t && k.length > 5) ara(k) else null } ?: ara(t) ?: t.replace(AYRI_EK, "").takeIf { it != t }?.let(::ara)
+    fun bil(t: String): String? = if (t.length > 110 || Zihin.tabloIstendi(t)) null else SUS.replace(t, "").let { k -> if (k != t && k.length > 5) ara(k) else null } ?: ara(t) ?: t.replace(AYRI_EK, "").takeIf { it != t }?.let(::ara)
 
     private fun ara(t: String): String? {
         ILK_YARDIM.firstOrNull { it.soz.matches(t) }?.let { return it.cevap }

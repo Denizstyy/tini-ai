@@ -41,6 +41,11 @@ class EkranTest : EkranDenemesi() {
     @Test @Config(sdk = [35], qualifiers = "w360dp-h640dp-320dpi", fontScale = 2f) fun kucuk_ekran_kocaman_yazi() {
         sohbetli(); ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java)).use { s -> bekle(); s.onActivity { val v = it.window.decorView; cek(v, "26-kucuk", 720, 1280); assertTrue(yazilar(v), "Yeni" in yazilar(v) && "Sonuç 144." in yazilar(v)) } }
     }
+    @Test @Config(sdk = [35], qualifiers = "w360dp-h740dp-420dpi") fun tablo_ekranda_tablo_gibi_durur() {
+        modeller(); app.ayarlar.degistir { it.copy(kurulduMu = true, isim = "Deniz") }
+        app.sohbet.geriYukle(listOf(Mesaj(true, "Kedi ve köpeği karşılaştıran bir tablo yap"), Mesaj(false, "İşte tablon:\n\n| Özellik | Kedi | Köpek |\n| :--- | :--- | :--- |\n| Sosyal yapı | Bağımsız | Sosyal |\n| Eğitim | Daha zor | Daha kolay |\n| İletişim | Ses ve vücut dili | Ses ve vücut dili |\n\nBaşka bir özellik ekleyeyim mi?")))
+        ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java)).use { s -> bekle(); s.onActivity { val v = it.window.decorView; cek(v, "28-tablo", 945, 1942); assertTrue(yazilar(v), "Daha zor" in yazilar(v) && "|" !in yazilar(v)) } }
+    }
     @Test @Config(sdk = [35], qualifiers = "w740dp-h360dp-land-320dpi") fun yan_cevrilince_konusma_gorunur() {
         sohbetli(); ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java)).use { s -> bekle(); s.onActivity { val v = it.window.decorView; cek(v, "27-yan", 1480, 720); assertTrue(yazilar(v), "Yeni sohbet" in yazilar(v) && "Sonuç 144." in yazilar(v)) } }
     }

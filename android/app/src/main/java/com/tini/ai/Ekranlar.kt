@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -449,7 +450,7 @@ private fun MesajSatiri(m: Mesaj, degisir: Boolean, buyut: (String) -> Unit) = B
             val parcalar = remember(m.metin) { parcala(m.metin) }
             parcalar.forEachIndexed { i, p ->
                 if (i > 0) Spacer(Modifier.height(10.dp))
-                if (p.kod) KodKutusu(p.metin) else SelectionContainer {
+                if (p.kod) KodKutusu(p.metin) else if (p.tablo != null) TabloKutusu(p.tablo) else SelectionContainer {
                     Text(remember(p.metin) { bicimli(p.metin) }, fontSize = 17.sp, lineHeight = 26.sp, color = if (m.hata) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground)
                 }
             }
@@ -477,6 +478,26 @@ private fun KodKutusu(kod: String) {
         }
         TextButton({ panoya(c, kod) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) { Text("Kodu kopyala") }
         Text("Kodda yanılabilirim, çalıştırıp dene.", Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Üç sütuna kadar ekrana sığar; daha çoğu ya da büyük yazıda yana kayar. */
+@Composable
+private fun TabloKutusu(satirlar: List<List<String>>) {
+    val sutun = satirlar[0].size
+    val ekran = androidx.compose.ui.platform.LocalConfiguration.current
+    val en = maxOf((minOf(ekran.screenWidthDp - 56, 536) / sutun).toFloat(), 96f * ekran.fontScale).dp
+    val cizgi = MaterialTheme.colorScheme.outlineVariant
+    SelectionContainer {
+        Column(Modifier.horizontalScroll(rememberScrollState()).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))) {
+            satirlar.forEachIndexed { i, s ->
+                if (i > 0) androidx.compose.foundation.layout.Box(Modifier.width(en * sutun).height(1.dp).background(cizgi))
+                // Ekran okuyucu satırı bir kerede okur.
+                Row(Modifier.semantics(mergeDescendants = true) {}) {
+                    s.forEach { Text(it, Modifier.width(en).padding(horizontal = 10.dp, vertical = 9.dp), fontSize = 15.sp, lineHeight = 21.sp, fontWeight = if (i == 0) FontWeight.Bold else null) }
+                }
+            }
+        }
     }
 }
 
