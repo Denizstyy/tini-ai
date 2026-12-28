@@ -8,7 +8,7 @@ internal object Devam {
     /** [ilk]: konuyu açan söz ("bilmece sor"), [cevap]: Tini'nin son cevabı. */
     fun ac(soz: String, t: String, ilk: String, ilkT: String, cevap: String): String? {
         if (t.isEmpty() || t.length > 60) return null
-        return birDaha(t, ilk, ilkT) ?: listeye(soz, t, cevap) ?: dahaCok(t, ilk, ilkT) ?: hesapla(t, cevap) ?: acKapat(t, ilkT) ?: borcOdendi(t, cevap) ?: sorulaniSil(t, ilkT) ?: yarim(soz, t, ilk, ilkT, cevap) ?: peki(soz, t, ilkT, cevap)
+        return birDaha(t, ilk, ilkT) ?: listeye(soz, t, cevap) ?: dahaCok(t, ilk, ilkT) ?: hesapla(t, cevap) ?: acKapat(t, ilkT) ?: borcOdendi(t, cevap) ?: sorulaniSil(t, ilkT) ?: yarim(soz, t, ilk, ilkT, cevap) ?: ayniKonu(soz, t, ilk, ilkT, cevap) ?: peki(soz, t, ilkT, cevap)
     }
 
     fun dahaOlur(ilkT: String) = TEKRARLANIR.containsMatchIn(ilkT)
@@ -65,6 +65,37 @@ internal object Devam {
         Regex("^(?:yok|hayır|pardon|yanlış)[\\s,]+(\\p{L}{2,20}(?:\\s\\p{L}{2,20})?)$", RegexOption.IGNORE_CASE).find(soz.trim().trimEnd('.', '!'))?.let { m ->
             if (Regex("^\\p{L}+(?:\\s\\p{L}+)?\\s+ara$", RegexOption.IGNORE_CASE).matches(ilk.trim()) && Regex("[ıiuü]$").containsMatchIn(m.groupValues[1])) return "${m.groupValues[1]} ara"
         }
+        return null
+    }
+
+    /** Aynı konuda ikinci söz: "onu cumaya al", "2 ekmek de", "bir de 8'de", "fizikten 60", "10 daha", "nüfusu kaç". */
+    private fun ayniKonu(soz: String, t: String, ilk: String, ilkT: String, cevap: String): String? {
+        val ham = soz.trim().trimEnd('.', '!', '?')
+        Regex("^(?:Düzelttim\\. )?Yazdım: (.{2,40}?) (sınav|ödev)ı?i?,").find(cevap)?.let { m ->
+            val (ad, tur) = m.destructured
+            val iyelik = if (tur == "sınav") "sınavı" else "ödevi"
+            if (Regex("(?:ona )?kac gun (?:kaldi|var)").matches(t)) return "$ad ${iyelik}${if (tur == "sınav") "na" else "ne"} kaç gün kaldı"
+            if (Regex("ne zaman(?:di)?").matches(t)) return "$ad ${iyelik}m ne zaman"
+            if (Regex("(?:onu |bunu )(?:sil|iptal et|kaldir)").matches(t)) return "$ad ${iyelik}${if (tur == "sınav") "nı" else "ni"} sil"
+            Regex("(?:onu |bunu )(.{3,25}) (?:al|ertele|kaydir|tasi|yap|cek)").matchEntire(t)?.let { return "$ad $iyelik ${it.groupValues[1]} ertelendi" }
+        }
+        if (Regex("^(?:Listeye ekledim|Listeden çıkardım|Alışveriş listen)").containsMatchIn(cevap)) {
+            Regex("^(\\d{1,2}(?:\\s\\p{L}{2,15}){1,2})\\s+d[ae]$", RegexOption.IGNORE_CASE).find(ham)?.let { return "listeye ${it.groupValues[1]} ekle" }
+            if (Regex("(?:geriye )?kac (?:sey|tane|urun) (?:kaldi|var)").matches(t)) return "listemde kaç şey var"
+            if (Regex("(?:hepsini|tamamini|listeyi) (?:sil|temizle|bosalt)").matches(t)) return "alışveriş listesini temizle"
+        }
+        if (cevap.startsWith("Alarmı")) Regex("(?:bir de|bi de|ayrica) (?:saat )?(\\d{1,2}(?:[.:]\\d{2}| bucuk)?)(?: ?(?:de|da|te|ta|e|a|ye|ya))?(?: (?:kur|olsun|uyandir))?").matchEntire(t)?.let { m ->
+            return "${Regex("\\b(?:yarin|her gun|hafta ici)\\b").find(ilkT)?.value?.plus(" ").orEmpty()}${if ("aksam" in ilkT) "akşam " else ""}${m.groupValues[1]} alarm kur"
+        }
+        if (Regex("\\w+ (?:dan|den|tan|ten)? ?\\d{1,3} aldim|\\w+(?:dan|den|tan|ten) \\d{1,3}(?: aldim)?").containsMatchIn(ilkT)) {
+            if (Regex("(?:(?:bir de|ve) )?\\w{3,15}(?:dan|den|tan|ten) (?:de |da )?(?:\\d{1,2}|100)").matches(t)) return "$ham aldım"
+        }
+        Regex("(\\d{1,4}) (?:tane )?daha").matchEntire(t)?.let { m ->
+            if (Regex("^(?:bugun |simdi )?\\d{1,4} (?:\\w+ ){1,2}(?:cozdum|okudum|ictim|calistim|yurudum|kostum|harcadim)$").matches(ilkT)) SAYI.findAll(ilk).toList().singleOrNull()?.let { return ilk.replaceRange(it.range, m.groupValues[1]) }
+        }
+        // "Fransa'nın başkenti" sonrası "nüfusu kaç": konu aynı ülke.
+        if (Regex("(?:onun |peki )?(?:nufusu|baskenti|para birimi|dili|resmi dili|yuzolcumu|kitasi|plakasi|telefon kodu|bolgesi)(?: (?:ne|neresi|kac|nedir))?").matches(t))
+            Regex("^(\\p{L}{3,20}['’]?(?:n[ıiuü]n|[ıiuü]n)?)\\s+(?:başkenti|nüfusu|para birimi|dili|resmi dili|plakası|telefon kodu|bölgesi|yüzölçümü)", RegexOption.IGNORE_CASE).find(ilk.trim())?.let { return "${it.groupValues[1]} ${ham.removePrefix("onun ").removePrefix("peki ")}" }
         return null
     }
 
