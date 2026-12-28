@@ -452,6 +452,14 @@ class Eller(
     /** "5 mil kaç kilometre", "70 inç kaç santim". */
     private fun birim(t: String): ElSonucu? {
         Regex("(bir|\\d+|yarim) duzine (?:kac|ne kadar)(?: (?:eder|tane|adet|yapar))?").matchEntire(t)?.let { return cevap("${when (val n = it.groupValues[1]) { "bir" -> 12; "yarim" -> 6; else -> n.toLong() * 12 }} tane.") }
+        // Mutfak ölçüsü yaklaşıktır: aynı bardağa undan az, şekerden çok gram girer.
+        Regex("(bir|yarim|\\d+(?:[.,]\\d+)?) (gram|gr|su bardagi|bardak) (un|toz seker|seker|pirinc|pudra sekeri|bulgur|mercimek) (?:kac|ne kadar) (su bardagi|bardak|gram|gr)(?: (?:eder|yapar|olur))?").matchEntire(t)?.let { x ->
+            val (n, birim, ne, hedef) = x.destructured
+            val gram = BARDAK.getValue(ne); val s = when (n) { "bir" -> 1.0; "yarim" -> 0.5; else -> n.replace(',', '.').toDouble() }
+            fun yaz(d: Double) = java.math.BigDecimal(d).setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
+            if (birim.startsWith("g") == hedef.startsWith("g")) return null
+            return cevap(if (birim.startsWith("g")) "Yaklaşık ${yaz(s / gram)} su bardağı; bir bardağa $gram gram kadar girer." else "Yaklaşık ${yaz(s * gram)} gram.")
+        }
         val m = Regex("(bir|yarim|ceyrek|\\d+(?:[.,]\\d+)?)( bucuk)? (.+?)(?:(?<=yil|gun|saat|hafta|dakika)(?:da|de|ta|te))? (?:kac|ne kadar) (.+?)(?: (?:eder|yapar|ediyor|yapiyor|olur|var|vardir))?").matchEntire(t) ?: return null
         val a = BIRIMLER.find { it.ad.matches(m.groupValues[3]) } ?: return null
         val b = BIRIMLER.find { it.ad.matches(m.groupValues[4]) } ?: return null
@@ -753,6 +761,11 @@ class Eller(
             val asil = Regex("(?i)^(.+?)\\s+(?:arasından|içinden)\\s").find(soz.trim())?.groupValues?.get(1) ?: m.groupValues[1]
             val l = asil.split(if (',' in asil || Regex("(?i)\\s(?:ve|ile|veya|ya da)\\s").containsMatchIn(asil)) Regex("(?i)\\s*,\\s*|\\s+(?:ve|ile|veya|ya da)\\s+") else Regex("\\s+")).filter { it.isNotBlank() }
             if (l.size in 2..10 && l.none { Regex("\\d+").matches(it) || sade(it) in setOf("bunlar", "sunlar", "onlar", "bunlarin", "sunlarin") }) return cevap("${l[eglence.sec(l.size) - 1].replaceFirstChar { it.titlecase(TR) }}!")
+        }
+        Regex("^(?:rastgele\\s+)?(?:(?:bir\\s+)?(?:isim|kişi|birini)\\s+(?:seç|çek)|kura\\s+çek)\\p{L}*[\\s:,]+(.+)$", RegexOption.IGNORE_CASE).find(soz.trim())?.let { m ->
+            val s = m.groupValues[1].trimEnd('.', '!', '?')
+            val l = s.split(if (',' in s) Regex("\\s*,\\s*|\\s+ve\\s+") else Regex("\\s+(?:ve\\s+)?")).filter { it.isNotBlank() }
+            if (l.size in 2..40) return cevap("${l[eglence.sec(l.size) - 1].replaceFirstChar { it.titlecase(TR) }}!")
         }
         if (Regex("(?:hadi |gel |bir )*adam asmaca(?: (?:oyna\\w*|oyunu|ac\\w*|baslat\\w*))*(?: misin| mi)?").matches(t)) {
             val l = Ogretmen.KELIMELER.flatMap { it.second }.filter { k -> k.length >= 5 && k.all(Char::isLetter) && 'â' !in k }.distinct()
@@ -1484,7 +1497,7 @@ class Eller(
             degistir { a -> a.copy(sesliOku = ac) }
             return cevap(if (ac) "Tamam, yazdığında da cevabı sesimle okurum." else "Tamam, yazdığında yalnız yazıyla cevap veririm. Mikrofonla konuşursan yine konuşurum.")
         }
-        Regex("(?:ezan|iftar|sahur|imsak|namaz)(?: vakit\\w*| saat\\w*)?(?: (?:ne zaman|kacta|saat kacta|kac\\w*|goster|ac))?").takeIf { it.matches(t) && ' ' in t }?.let {
+        Regex("(?:bugun(?:ku)? |bu aksam(?:ki)? )?(?:ezan|iftar|sahur|imsak|namaz|aksam ezani|sabah namazi)(?:a|in|un)?(?: vakit\\w*| saat\\w*)?(?: (?:ne zaman|kacta|saat kacta|kac\\w*|goster|ac|ne kadar (?:var|kaldi)|kac (?:saat|dakika) (?:var|kaldi)|(?:okunuyor|okunacak)))*").takeIf { it.matches(t) && ' ' in t }?.let {
             return acildi(telefon.adresAc("https://namazvakitleri.diyanet.gov.tr"), "Vakitleri ezbere söylemem doğru olmaz; Diyanet'in vakitler sayfasını açtım, şehrini oradan seç.")
         }
         // "Bandırma'dan İzmir'e kaç km", "İstanbul Ankara arası kaç kilometre".
@@ -1563,6 +1576,7 @@ class Eller(
         private val MESAJ_BASI = Regex("(?:mesaj|sms)", RegexOption.IGNORE_CASE)
         private val LISTE_ADI = "(?:al[ıi][şs]veri[şs]\\s+)?liste"
         private val SECME_DISI = setOf("", "butun", "tum", "benim", "bu", "su", "o", "kurulu", "olan", "olani", "icin", "tini", "lutfen", "bana", "bir", "sil", "hatirlaticiyi", "notu")
+        private val BARDAK = mapOf("un" to 120, "toz seker" to 180, "seker" to 180, "pirinc" to 180, "pudra sekeri" to 120, "bulgur" to 170, "mercimek" to 180)
         private val BIRIMLER = listOf(
             Birim('u', "(?:kilometre|km)\\w*", "kilometre", 1000.0), Birim('u', "(?:metre|m)", "metre", 1.0), Birim('u', "(?:santimetre|santim|cm)", "santim", .01), Birim('u', "(?:milimetre|milim|mm)", "milimetre", .001),
             Birim('u', "(?:deniz mili)", "deniz mili", 1852.0), Birim('u', "mil", "mil", 1609.344), Birim('u', "(?:inc|inch)", "inç", .0254), Birim('u', "(?:fit|feet|ayak)", "fit", .3048), Birim('u', "yarda", "yarda", .9144),
@@ -1570,6 +1584,8 @@ class Eller(
             Birim('h', "(?:litre|lt|l)", "litre", 1.0), Birim('h', "(?:mililitre|ml)", "mililitre", .001), Birim('h', "galon", "galon", 3.785411784),
             Birim('s', "(?:santigrat|celsius|derece)(?: derece)?", "derece", 1.0), Birim('s', "(?:fahrenhayt|fahrenheit)(?: derece)?", "fahrenhayt", 5 / 9.0, -160 / 9.0),
             Birim('z', "saniye", "saniye", 1.0), Birim('z', "dakika", "dakika", 60.0), Birim('z', "saat", "saat", 3600.0), Birim('z', "gun", "gün", 86_400.0), Birim('z', "hafta", "hafta", 604_800.0), Birim('z', "yil", "yıl", 31_536_000.0),
+            Birim('h', "su bardagi", "su bardağı", .2), Birim('h', "cay bardagi", "çay bardağı", .1), Birim('h', "yemek kasigi", "yemek kaşığı", .015), Birim('h', "tatli kasigi", "tatlı kaşığı", .01), Birim('h', "cay kasigi", "çay kaşığı", .005),
+            Birim('b', "(?:kb|kilobayt)", "KB", 1.0), Birim('b', "(?:mb|megabayt)", "MB", 1024.0), Birim('b', "(?:gb|gigabayt|giga)", "GB", 1024.0 * 1024), Birim('b', "(?:tb|terabayt)", "TB", 1024.0 * 1024 * 1024),
             Birim('y', "metrekare", "metrekare", 1.0), Birim('y', "donum", "dönüm", 1000.0), Birim('y', "hektar", "hektar", 10_000.0),
         )
         /** "Her 2 saatte su içmemi hatırlat": "2 saatte bir" demektir. */

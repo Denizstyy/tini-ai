@@ -60,7 +60,7 @@ internal object Sozler {
             return if (s > 24 || d > 59) null else s % 24 * 60 + d
         }
         val uyku = Regex("$saat ?(?:da|de|ta|te|a|e|ya|ye)? (?:yat|uyu)\\w* (?:ve )?$saat ?(?:da|de|ta|te|a|e|ya|ye)? (?:kalk|uyan)\\w*(?: toplam)? (?:kac saat|ne kadar) (?:uyu\\w*|uyku\\w*)(?: olurum| oluyor| eder)?").matchEntire(t)
-        val ara = uyku ?: Regex("(?:kac saat|ne kadar) uyu\\w* $saat ?(?:den|dan|ten|tan) $saat ?(?:y?[ae])(?: kadar)?").matchEntire(t) ?: Regex("$saat ?(?:den|dan|ten|tan) $saat ?(?:y?[ae])(?: kadar)? uyu\\w* (?:kac saat|ne kadar)(?: (?:eder|yapar|uyudum))?").matchEntire(t) ?: Regex("$saat ?[dt][ae]n $saat ?(?:y?[ae])(?: kadar)? (?:kac saat|kac dakika|ne kadar)(?: (?:var|eder|yapar|surer|ediyor|yapiyor))?").matchEntire(t)
+        val ara = uyku ?: Regex("$saat ?(?:ile|ve) $saat(?: (?:arasi|arasinda))? (?:kac saat|kac dakika|ne kadar)(?: (?:var|eder|yapar|surer|ediyor|fark var))?").matchEntire(t) ?: Regex("(?:kac saat|ne kadar) uyu\\w* $saat ?(?:den|dan|ten|tan) $saat ?(?:y?[ae])(?: kadar)?").matchEntire(t) ?: Regex("$saat ?(?:den|dan|ten|tan) $saat ?(?:y?[ae])(?: kadar)? uyu\\w* (?:kac saat|ne kadar)(?: (?:eder|yapar|uyudum))?").matchEntire(t) ?: Regex("$saat ?[dt][ae]n $saat ?(?:y?[ae])(?: kadar)? (?:kac saat|kac dakika|ne kadar)(?: (?:var|eder|yapar|surer|ediyor|yapiyor))?").matchEntire(t)
         if (ara != null) {
             val a = dk(ara.groupValues, 1) ?: return null
             val b = dk(ara.groupValues, 4) ?: return null
