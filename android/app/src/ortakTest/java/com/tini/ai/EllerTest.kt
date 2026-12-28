@@ -821,13 +821,22 @@ class EllerTest {
         der("bir fıkra anlat"); assertEquals("Bir tane daha", e.devamDugmesi(son!!))
     }
 
+    @Test fun lise_notlari() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("hücre zarının görevi nedir", "geçirgen"); der("kalbin görevi", "karıncık"); der("böbreklerin görevi nedir", "nefron"); der("bana dna ile rna farkını anlat", "deoksiriboz"); der("rna ve dna arasındaki farklar", "deoksiriboz")
+        der("periyodik tabloda kaç element var", "118"); der("diskriminant nedir", "b² - 4ac"); der("ebob ekok nasıl bulunur", "asal çarpan"); der("eşkenar üçgenin alanı", "√3"); der("talas savaşı önemi", "751"); der("göçün nedenleri", "işsizlik")
+        der("ilk türk romanı", "1872"); der("kafiye türleri", "Cinaslı"); der("if clauses type 2", "If I had"); der("some any farkı", "olumsuzda"); der("seri ve paralel bağlama farkı", "prizler")
+        for (s in listOf("limit", "kalbim kırık", "psikolojim bozuk", "vitamin almalı mıyım", "felsefe okumak istiyorum", "kalp emojisi at")) assertNull(s, eller.yap(s))
+        for ((k, v) in LiseNotu.NOTLAR) { assertEquals(k, sade(k)); assertTrue("$k: ${v.length}", v.length in 40..420 && v.last() in ".!?'") }
+    }
+
     @Test fun bozuk_sozler_hata_vermez() {
         // Rastgele bozulmuş sözler: ne anlaşılırsa anlaşılsın, kurallardan hata çıkmaz.
         val r = kotlin.random.Random(3)
         val sozler = listOf("yarın saat 7'de alarm kur", "matematikten 80 aldım", "5 ocakta fizik sınavım var", "125 in yüzde 40 ı kaç", "20 dakika sonra fırına bak de", "3 elma 15 lira 7 elma kaç lira",
             "bir sayının 3 katının 5 fazlası 20", "Ali 12 yaşında 4 yıl sonra", "bugün 40 soru çözdüm", "Ali'ye 50 lira borç verdim", "salı ilk ders 8.30", "31 aralıktan 45 gün sonra", "2 saat 15 dakika ders çalıştım", "boyum 175 kilom 60")
         val ek = listOf("99999999999999999999", "0", "-5", "25:99", "1/0", "31 şubat", "2147483648", "%", "24.00", "her", "sil", "kaç", "ortalama", "yüzde", "üzeri", "kök")
-        repeat(1500) {
+        repeat(if (System.getProperty("java.vm.name") == "Dalvik") 60 else 1500) {
             val w = sozler[r.nextInt(sozler.size)].split(' ').toMutableList()
             repeat(r.nextInt(1, 4)) { if (r.nextInt(3) == 0 && w.size > 1) w.removeAt(r.nextInt(w.size)) else w.add(r.nextInt(w.size + 1), ek[r.nextInt(ek.size)]) }
             val soz = w.joinToString(" ")

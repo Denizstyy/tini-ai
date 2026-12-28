@@ -828,7 +828,7 @@ class Eller(
     fun isin() {
         val t = "tini isiniyor mu acaba"
         dersSorusu(t, t); Metinler.bil(t); Deyimler.bil(t); Ogretmen.bil(t); Merak.bil(t, simdi().toLocalDate()) { 0 }; Yasam.bil(t); Mutfak.bil(t); Oneri.bil(t, emptyList()) { 0 }
-        DersNotu.ilgili(t, Ansiklopedi.TERIM)
+        Zihin.dersNotu(emptyList(), t)
     }
 
     private fun dersSorusu(soz: String, t: String): ElSonucu? = (Matematik.net(t) ?: Matematik.asallar(t) ?: Matematik.coz(soz, t) ?: Matematik.sayiYazisi(soz, t) ?: DilBilgisi.bil(soz, t) ?: Bilgiler.bil(t) ?: Ansiklopedi.bil(t) ?: Bilgiler.aylar(t, simdi().toLocalDate()) ?: Bilgiler.takvim(t, simdi().toLocalDate()) ?: Sozler.yaziOyunu(soz.trim()))?.let(::cevap)
