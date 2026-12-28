@@ -172,6 +172,7 @@ internal object Sozler {
             KIMSIN.matches(t) -> "Ben Tini! Telefonunda yaşayan küçük yardımcınım; internet olmadan da düşünürüm. \"Neler yapabilirsin\" dersen anlatırım."
             Regex("(?:(?:ha|he|hi|ah){2,}h?|(?:cok )?komik(?:ti|sin|mis)?|guldum|jsjs\\w*|random)").matches(t) -> biri("Güldüysen ne mutlu bana!", "Hah! Bir tane daha istersen \"fıkra anlat\" de.")
             Regex("(?:(?:tini |sen )?(?:cok |biraz |neden (?:bu kadar |cok )?|niye (?:bu kadar |cok )?)?(?:yavassin|yavas (?:cevap veriyorsun|dusunuyorsun|calisiyorsun))|(?:cevap )?neden (?:bu kadar )?(?:gec|uzun) (?:cevap veriyorsun|suruyor)|(?:biraz )?hizlan\\w*)").matches(t) -> "Haklısın. İnternete göndermeden, telefonunun içinde düşündüğüm için açık uçlu sorular zaman alıyor. Kısa ve net sorarsan hızlanırım; telefon sıcaksa ya da pil azsa daha da yavaşlarım."
+            Regex("(?:sen )?(?:(?:su an )?neredesin|nerede (?:yasiyorsun|oturuyorsun))(?: tini)?").matches(t) -> "Telefonunun içindeyim, cebinde geziyorum!"
             YAS.matches(t) -> "Ben bir programım, yaşım yok. Ama kendimi küçük hissediyorum!"
             SEVGI.matches(t) -> biri("Ben de seni$ad!", "Kuyruğumu sallıyorum şu an$ad!", "Ne güzel söyledin, iyi ki varsın$ad!")
             AFERIN.matches(t) -> biri("Teşekkür ederim$ad!", "Yaşasın! Sağ ol$ad.")

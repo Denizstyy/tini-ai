@@ -610,4 +610,17 @@ class EllerTest {
         der("ben kimim oynayalım", "1. ipucu"); der("zzz", "2. ipucu"); der("bilmiyorum", "3. ipucu"); der("zzz", "Olmadı, cevap")
         der("ben kimim oynayalım", "1. ipucu"); der("saat kaç", "Saat")
     }
+
+    @Test fun benzer_sozler_yanlis_ise_gitmez() {
+        for (x in listOf("çantam çalındı", "kapı çaldı", "telefonum çalmıyor", "piyano çalabilir misin", "not almak neden önemli", "hava nasıl kirlenir", "hava yastığı nasıl çalışır", "hava durumu nasıl tahmin edilir", "unutma beni çiçeği nedir", "yazıyor", "vuruyor", "biri bana yazıyor", "bu dizi ne zaman bitiyor")) { assertNull(x, eller.yap(x)); assertTrue(x, t.olan.isEmpty()) }
+        olur("Tarkan çal", "adres:https://www.youtube.com/results?search_query=Tarkan"); der("Not: fizik ödevi 24. sayfa", "Not aldım: fizik ödevi 24. sayfa"); der("not al süt alınacak", "süt alınacak")
+        der("hatırlat dersem ne yaparsın", "gibi söyle"); der("neredesin", "Telefonunun içindeyim"); der("kaç gün kaldı tatile", "ilk tatil"); der("dönem ne zaman bitiyor", "22 Ocak"); der("okul ne zaman açılacak", "8 Şubat")
+    }
+
+    @Test fun zor_durumda_dogru_yeri_soyler() {
+        for (x in listOf("beni dövüyorlar", "babam bana vuruyor")) der(x, "ALO 183")
+        for (x in listOf("okulda zorbalık görüyorum", "sınıfta benimle dalga geçiyorlar")) der(x, "rehber öğretmenine")
+        for (x in listOf("biri benden fotoğraf istiyor", "tanımadığım biri bana yazıyor")) der(x, "engelle")
+        der("keşke ölsem", "112"); der("instagram hesabım çalındı", "iki adımlı"); der("telefonum çalındı", "IMEI"); der("şifremi unuttum", "Giriş ekranındaki"); der("kar tatili var mı", "valilik")
+    }
 }

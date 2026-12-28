@@ -101,7 +101,7 @@ class ParcaTest {
         assertTrue(enCok("Uzun bir masal anlat") > 2 * enCok("Fotosentez nedir"))
         val t = SahteTelefon()
         fun e(son: String) = Eller(t, Internet("http://127.0.0.1:1"), BellekNot(), BellekNot(), BellekHatirlatici(), { Ayar() }, {}, { son }).yap("devam et")
-        assertEquals("yarıda kalan masal sürer", null, e("Sincap ormana girmiş…")); assertTrue(t.olan.isEmpty()); e("Tamam."); assertEquals(listOf("medya:OYNAT"), t.olan)
+        assertEquals("yarıda kalan masal sürer", null, e("Sincap ormana girmiş…")); assertEquals("sohbet sürerken müzik açılmaz", null, e("Evet, olabilir.")); assertTrue(t.olan.isEmpty()); e("Durdurdum."); assertEquals(listOf("medya:OYNAT"), t.olan)
     }
 
     @Test fun yazdirilan_metin_dogrudan_istenir() {
