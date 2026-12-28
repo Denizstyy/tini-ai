@@ -6,7 +6,7 @@ import java.time.LocalDateTime
 
 /** Çalışılan süre, çözülen soru, spor, biten kitaplar, günlük hedefler ve günlük yazıları. [Gunluk]'ün dosyasında durur. */
 internal class Takip(private val kayit: Gunluk, private val simdi: () -> LocalDateTime) {
-    fun yap(soz: String, t: String): String? = gunce(soz, t) ?: if (t.split(' ').size > 9) null else hedef(t) ?: calisma(t) ?: soru(t) ?: spor(t) ?: kitap(soz, t)
+    fun yap(soz: String, t: String): String? = gunce(soz, t) ?: if (t.split(' ').size > 9) null else rapor(t) ?: seri(t) ?: hedef(t) ?: calisma(t) ?: soru(t) ?: spor(t) ?: kitap(soz, t)
 
     private fun toplam(tur: String, aralik: ClosedRange<LocalDate>, uyar: (Gunluk.Kayit) -> Boolean = { true }) = kayit.hepsi().filter { it.tur == tur && it.gun in aralik && uyar(it) }.sumOf { it.miktar.toInt() }
     private fun bugun() = simdi().toLocalDate()
@@ -19,6 +19,53 @@ internal class Takip(private val kayit: Gunluk, private val simdi: () -> LocalDa
         if (gun != bugun() || h == 0) return ""
         val kalan = h - toplam(tur, gun..gun)
         return if (kalan <= 0) " Günlük hedefini tutturdun, bravo!" else " Hedefine ${if (tur == "calisma") dk(kalan) else "$kalan ${if (tur == "soru") "soru" else "sayfa"}"} kaldı."
+    }
+
+    /** "Haftalık raporum", "bu ay neler yaptım": yazılan her şeyin toplamı ve önceki haftayla farkı. */
+    private fun rapor(t: String): String? {
+        if (!Regex("(?:benim )?(?:(?:haftalik|aylik|gunluk|calisma|bu haftaki|bu ayki|bugunku|gecen haftaki) )+(?:raporum\\w*|karnem|raporu\\w*)(?: (?:ne|nedir|soyle\\w*|goster\\w*|ver\\w*|cikar\\w*|hazirla\\w*))?(?: misin)?|(?:bu hafta|bu ay|gecen hafta) (?:neler|ne) (?:yaptim|calistim|basardim)").matches(t)) return null
+        val b = bugun()
+        val pazartesi = b.minusDays(b.dayOfWeek.value - 1L)
+        val (ad, aralik, once) = when {
+            Regex("\\bgecen hafta").containsMatchIn(t) -> Triple("Geçen hafta", pazartesi.minusDays(7)..pazartesi.minusDays(1), null)
+            Regex("\\b(?:aylik|bu ay)").containsMatchIn(t) -> Triple("Bu ay", b.withDayOfMonth(1)..b, null)
+            Regex("\\b(?:gunluk|bugunku)\\b").containsMatchIn(t) -> Triple("Bugün", b..b, null)
+            // Haftanın aynı gününe kadar olanla karşılaştırılır; yoksa salı günü hep geride görünürdü.
+            else -> Triple("Bu hafta", pazartesi..b, pazartesi.minusDays(7)..b.minusDays(7))
+        }
+        fun fark(tur: String, n: Int, yaz: (Int) -> String): String {
+            val o = once?.let { toplam(tur, it) } ?: 0
+            return if (o == 0 || o == n) "" else if (n > o) " (geçen haftadan ${yaz(n - o)} fazla)" else " (geçen haftadan ${yaz(o - n)} az)"
+        }
+        val l = buildList {
+            toplam("calisma", aralik).takeIf { it > 0 }?.let { add("${dk(it)} ders${fark("calisma", it, ::dk)}") }
+            toplam("soru", aralik).takeIf { it > 0 }?.let { add("$it soru${fark("soru", it) { n -> "$n" }}") }
+            toplam("sayfa", aralik).takeIf { it > 0 }?.let { add("$it sayfa kitap${fark("sayfa", it) { n -> "$n" }}") }
+            kayit.hepsi().filter { it.tur == "kitap" && it.gun in aralik }.takeIf { it.isNotEmpty() }?.let { add("biten kitap: ${it.joinToString { k -> k.ne }}") }
+            kayit.hepsi().filter { it.tur == "spor" && it.gun in aralik }.groupBy { it.ne }.forEach { (ne, x) -> add("${x.sumOf { it.miktar.toInt() }} $ne") }
+        }
+        return if (l.isEmpty()) "$ad için yazdığım bir çalışma yok. \"2 saat ders çalıştım\" ya da \"40 soru çözdüm\" dedikçe biriktiririm." else "$ad: ${l.joinToString("; ")}."
+    }
+
+    /** Üst üste kaç gündür çalışıldığı. Bugün henüz bir şey yazılmadıysa seri bozulmuş sayılmaz. */
+    private fun seri(t: String): String? {
+        if (!Regex("(?:ben )?kac gun(?:dur)? (?:ust uste |araliksiz |hic ara vermeden )?(?:ders )?calis(?:iyorum|tim|misim)(?: ust uste)?|(?:calisma )?serim (?:kac|ne|kac gun)(?: oldu)?").matches(t)) return null
+        val gunler = kayit.hepsi().filter { it.tur in setOf("calisma", "soru", "sayfa") }.map { it.gun }.toSet()
+        var g = if (bugun() in gunler) bugun() else bugun().minusDays(1)
+        var n = 0
+        while (g in gunler) { n++; g = g.minusDays(1) }
+        return if (n == 0) "Şu an sürdürdüğün bir seri yok. Bugün başla: \"30 dakika ders çalıştım\" de, saymaya başlayayım." else "$n gündür ${if (n > 1) "üst üste " else ""}çalışıyorsun.${if (bugun() !in gunler) " Bugün de bir şey yaparsan seri sürer." else if (n >= 3) " Bravo, böyle devam!" else ""}"
+    }
+
+    /** Açılış ekranı için: hedefin adı, bugün yapılanın yazısı ve oranı. */
+    fun hedefler(): List<Triple<String, String, Float>> = kayit.hepsi().filter { it.tur == "hedef" && it.miktar.signum() > 0 }.map { k ->
+        val n = k.miktar.toInt(); val yapilan = toplam(k.ne, bugun()..bugun())
+        val (ad, yazi) = when (k.ne) {
+            "calisma" -> "Ders çalışma" to "${if (yapilan == 0) "0" else dk(yapilan)} / ${dk(n)}"
+            "soru" -> "Soru" to "$yapilan / $n"
+            else -> "Okuma" to "$yapilan / $n sayfa"
+        }
+        Triple(ad, yazi, (yapilan.toFloat() / n).coerceIn(0f, 1f))
     }
 
     private fun hedef(t: String): String? {

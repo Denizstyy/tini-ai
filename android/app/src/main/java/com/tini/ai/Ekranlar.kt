@@ -177,7 +177,7 @@ private fun halYazisi(d: Durum): String = when (d.hal) {
 
 /** Boş ekranda dokununca denenen örnekler. Hepsi zihin uyanmadan çalışır; `ornekler_calisir` denemesi bunu sınar. */
 internal val YAPABILDIKLERIM = listOf(
-    "Okul" to listOf("Pazartesi derslerim: matematik, tarih, İngilizce", "Yarın matematik sınavım var", "Matematikten 85 aldım", "Takdir alır mıyım?", "Bugün okula gitmedim", "Günlük hedefim 50 soru", "Bugün 40 soru çözdüm", "İstiklal Marşı'nı oku", "Kart ekle: Malazgirt = 1071", "Kartlarımdan sor", "3x + 5 = 20 çöz", "Büyük kelimesinin zıt anlamlısı ne?", "Türkçe sorusu sor", "25 dakika ders çalışacağım"),
+    "Okul" to listOf("Pazartesi derslerim: matematik, tarih, İngilizce", "Yarın matematik sınavım var", "Matematikten 85 aldım", "Takdir alır mıyım?", "Bugün okula gitmedim", "Günlük hedefim 50 soru", "Bugün 40 soru çözdüm", "Haftalık raporum", "İstiklal Marşı'nı oku", "Kart ekle: Malazgirt = 1071", "Kartlarımdan sor", "3x + 5 = 20 çöz", "Büyük kelimesinin zıt anlamlısı ne?", "Türkçe sorusu sor", "25 dakika ders çalışacağım"),
     "Bilgi" to listOf("Mitoz nedir?", "Dairenin alanı nasıl bulunur?", "Suç ve Ceza kimin eseri?", "Ege bölgesinin illeri", "Go fiilinin 3. hâli", "Etekleri zil çalmak ne demek?", "Göz ile ilgili deyimler", "Deyim sorusu sor", "Edebiyattan soru sor", "Burnum kanıyor, ne yapmalıyım?"),
     "Günlük işler" to listOf("Yarın yedide uyandır", "Her gün dokuzda ilacımı hatırlat", "Listeye süt ve ekmek ekle", "Not al: kitabı geri ver", "Markete 50 lira harcadım", "Ali'ye 50 lira borç verdim", "Anahtarı çekmeceye koydum", "İlacımı içtim", "Yarın ne var?", "Dolar kaç lira?"),
     "Oyun ve eğlence" to listOf("Oyun oynayalım", "Adam asmaca oynayalım", "Bilmece sor", "Bana soru sor", "İlginç bir bilgi söyle", "Zıpla"),
@@ -269,6 +269,7 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
                 Text(if (ayar.isim.isBlank()) "Merhaba, ben Tini." else "Merhaba ${ayar.isim}!", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Mikrofona dokunup konuş ya da yaz.", Modifier.padding(top = 4.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ayar.ekranda && ustte) Text("Uygulamadan çıkınca ekranında gezerim.", Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Bugun()
                 for (o in ONERILER) {
                     Text(o, Modifier.fillMaxWidth().clickable(role = Role.Button) { sohbet.yaz(o) }.heightIn(min = 48.dp).padding(vertical = 13.dp), fontSize = 17.sp)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 2.dp)
@@ -322,6 +323,30 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
             } else {
                 MikrofonDugmesi(mesgul) { if (mesgul) sohbet.dur() else konus() }
             }
+        }
+    }
+}
+
+/** Açılışta günün dersleri, işleri ve hedefleri; söylenmiş bir şey yoksa görünmez. */
+@Composable
+private fun Bugun() {
+    val app = LocalContext.current.tini
+    var kez by remember { mutableStateOf(0) }
+    // Uygulamaya dönülünce gün değişmiş olabilir.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { kez++; onPauseOrDispose { } }
+    val (gun, isler) = remember(kez) { app.okul.ozet() }
+    val hedefler = remember(kez) { app.gunluk.hedefler() }
+    if (isler.isEmpty() && hedefler.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isler.isNotEmpty()) Text(Zaman.gunAdi(gun, java.time.LocalDate.now()).replaceFirstChar { it.titlecase(TR) }, Modifier.semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        for (i in isler) Text(i.replaceFirstChar { it.titlecase(TR) }, fontSize = 16.sp, lineHeight = 22.sp)
+        if (hedefler.isNotEmpty()) Text(if (hedefler.size == 1) "Bugünkü hedefin" else "Bugünkü hedeflerin", Modifier.semantics { heading() }, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        for ((ad, yazi, oran) in hedefler) Column(Modifier.semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                Text(ad, Modifier.weight(1f), fontSize = 16.sp)
+                Text(yazi, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+            LinearProgressIndicator({ oran }, Modifier.fillMaxWidth().height(8.dp).clearAndSetSemantics { }, drawStopIndicator = {})
         }
     }
 }

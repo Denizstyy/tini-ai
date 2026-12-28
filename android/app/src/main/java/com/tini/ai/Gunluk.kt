@@ -55,6 +55,10 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
     /** "Günlüğüme yaz: …" ise yazar; yazının içinde geçen sözler iş yaptırmaz. */
     fun gunceYaz(soz: String): String? = Takip(this, simdi).gunceYaz(soz)
 
+    fun kitaplar(): List<String> = hepsi().filter { it.tur == "kitap" }.map { it.ne }
+
+    fun hedefler() = Takip(this, simdi).hedefler()
+
     fun yap(soz: String, t: String): String? = Takip(this, simdi).yap(soz, Sayilar.rakamla(t)) ?: if (t.split(' ').size > 9) null else borc(soz, Sayilar.rakamla(t)) ?: cuzdan(soz, Sayilar.rakamla(t)) ?: okuma(Sayilar.rakamla(t)) ?: su(Sayilar.rakamla(t)) ?: ilac(t) ?: devamsizlik(Sayilar.rakamla(t))
 
     private fun yokYaz(): String = hepsi().filter { it.tur == "yok" }.partition { it.ne == "özürlü" }.let { (o, z) -> "${yaz(z.toplam())} gün özürsüz" + if (o.isEmpty()) "" else ", ${yaz(o.toplam())} gün özürlü" }

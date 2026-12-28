@@ -558,4 +558,19 @@ class EllerTest {
         der("telefonum ısındı ne yapayım", "Kılıfı"); der("pilim çabuk bitiyor", "parlaklığını"); der("hafızam doldu", "Depolama"); der("ekran görüntüsü nasıl alınır", "ses kısma"); der("zil sesimi değiştir", "zil sesini")
         der("😂", "Gülmen"); der("😭😭", "dinliyorum"); der("❤️", "seviyorum"); der("hahaha", "."); der("çok yavaşsın", "telefonunun içinde"); der("???", "Buradayım"); assertNull(eller.yap("🚗"))
     }
+
+    @Test fun haftalik_rapor_ve_seri() {
+        der("haftalık raporum", "yazdığım bir çalışma yok"); der("kaç gündür çalışıyorum", "seri yok"); der("dün 30 dakika ders çalıştım", "Dün 30 dakika"); der("kaç gündür üst üste çalışıyorum", "Bugün de bir şey yaparsan")
+        der("bugün 2 saat ders çalıştım", "2 saat"); der("40 soru çözdüm", "40"); der("20 sayfa okudum", "20"); der("30 mekik çektim", "30"); der("kaç gündür çalışıyorum", "2 gündür üst üste")
+        der("haftalık raporum", "2 saat 30 dakika ders; 40 soru; 20 sayfa kitap; 30 mekik"); der("geçen hafta neler yaptım", "yok"); der("aylık raporum", "40 soru")
+        for (x in listOf("rapor nasıl yazılır", "raporum var okula gitmeyeceğim", "kaç gündür hastayım")) assertNull(x, eller.yap(x))
+    }
+
+    @Test fun oneri_gaz_ve_kalip_sozler() {
+        der("bana kitap öner", "Şunlara bak"); der("bana film öner", "Şunlara bak"); der("motive et beni", "."); der("ders çalışmak istemiyorum", "."); der("karar veremiyorum pizza mı burger mi", "seçtim")
+        for (i in 0..200) { val z = Random(i); assertFalse("okunan önerilmez", "Küçük Prens" in Oneri.bil("bana kitap oner", listOf("Küçük Prens")) { z.nextInt(it) }!!) }
+        der("Almanca merhaba nasıl denir", "Hallo"); der("fransızca günaydın", "Bonjour"); der("ispanyolca seni seviyorum ne demek", "Te quiero"); der("merhaba'nın japoncası ne", "Konnichiwa"); der("teşekkürler korece", "Gamsahamnida")
+        der("tyt kaç soru", "120 soru"); der("lgs'de kaç soru var", "90 soru"); der("yks'de kaç yanlış bir doğruyu götürür", "4 yanlış")
+        for (x in listOf("almanca çalışacağım", "korece öğrenmek istiyorum", "kitap mı okusam film mi izlesem acaba bugün evde", "bana arkadaş öner")) assertNull(x, eller.yap(x))
+    }
 }
