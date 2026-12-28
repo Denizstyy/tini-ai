@@ -120,7 +120,7 @@ object Sayilar {
     private const val EK = "yi|yu|ye|ya|i|u|e|a|de|da|te|ta|den|dan|ten|tan|er|ar"
     private val SOZ = Regex("(" + DEGER.keys.sortedByDescending { it.length }.joinToString("|") + ")($EK)?")
     /** "ona", "onu", "onda", "bire bir", "yuzde", "yuzu", "elli": tek başına başka anlama da gelen sözler. */
-    private val BELIRSIZ = setOf("ona", "onu", "onda", "ondan", "onun", "yuzu", "yuze", "yuzde", "yuzden", "biri", "bire", "birden", "birde", "bir", "uca")
+    private val BELIRSIZ = setOf("ona", "onu", "onda", "ondan", "onun", "yuzu", "yuze", "yuzde", "yuzden", "biri", "bire", "birden", "birde", "bir", "uca", "oner", "yuzer")
 
     fun rakamla(sade: String): String {
         val cikis = ArrayList<String>()
