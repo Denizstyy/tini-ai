@@ -138,12 +138,13 @@ class Eller(
         .replace(Regex(" (?:lutfen|tini|hadi)$"), "")
 
     /** [resme]: Tini az önce gösterilen bir resme bakıyor; "soldaki kim?", "süt kaç lira?" o resme sorulmuştur. */
-    fun yap(soz: String, resme: Boolean = false, anlat: (String) -> Unit = {}): ElSonucu? = yapHazir(soz.replace(UNUTTURMA, "hatırlat"), resme, anlat)
+    fun yap(soz: String, resme: Boolean = false, anlat: (String) -> Unit = {}): ElSonucu? = yapHazir(soz.replace(UNUTTURMA, "hatırlat").let { if (UYARI.containsMatchIn(it)) it.replace(UYAR, "hatırlat") else it }, resme, anlat)
 
     private fun yapHazir(soz: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? {
         val t = hazirla(soz)
         if (t.isEmpty()) return null
         if (ACIL.containsMatchIn(t)) return ElSonucu.Cevap(ACIL_CEVAP)
+        if (!resme) gunluk?.gunceYaz(soz)?.let { return cevap(it) }
         val b = bekleyen
         bekleyen = null
         if (b != null && b.an.plusMinutes(3) > simdi()) {
@@ -408,20 +409,12 @@ class Eller(
 
     /** "Yılbaşına kaç gün var", "15 ocağa kaç gün kaldı". Bayram gibi her yıl değişen günleri bilmez. */
     private fun gunSay(t: String): ElSonucu? {
+        simdi().toLocalDate().let { OzelGunler.tarihte(t, it) ?: OzelGunler.ozel(t, it) }?.let { return cevap(it) }
         tatil(t)?.let { return it }
         val m = Regex("(.+?) (?:kac (?:gun|hafta) (?:var|kaldi|sonra)|(?:daha )?kac (?:gun|hafta)|ne kadar (?:var|kaldi))").matchEntire(t) ?: Regex("kac (?:gun|hafta) (?:var|kaldi) (.+)").matchEntire(t) ?: return null
         val ne = m.groupValues[1]
         val bugun = simdi().toLocalDate()
-        fun yilda(ay: Int, gun: Int) = LocalDate.of(bugun.year, ay, gun).let { if (it < bugun) it.plusYears(1) else it }
-        val g = when {
-            Regex("\\b(yilbasi\\w*|yeni yil\\w*)").containsMatchIn(ne) -> yilda(1, 1)
-            Regex("\\bsevgililer gunu").containsMatchIn(ne) -> yilda(2, 14)
-            Regex("\\bcumhuriyet bayrami").containsMatchIn(ne) -> yilda(10, 29)
-            Regex("\\bzafer bayrami").containsMatchIn(ne) -> yilda(8, 30)
-            Regex("\\b(cocuk bayrami|ulusal egemenlik)").containsMatchIn(ne) -> yilda(4, 23)
-            Regex("\\bogretmenler gunu").containsMatchIn(ne) -> yilda(11, 24)
-            else -> Zaman.gunBul(ne, bugun) ?: return null
-        }
+        val g = OzelGunler.bul(ne, bugun)?.second ?: Zaman.gunBul(ne, bugun) ?: return null
         val n = java.time.temporal.ChronoUnit.DAYS.between(bugun, g)
         return cevap(if (n == 0L) "O gün bugün!" else "${gunSayisi(n, t)} var: ${gunYaz(g)}.")
     }
@@ -437,9 +430,9 @@ class Eller(
             return cevap("Hafta sonlarını saymazsak ilk tatil $ad: ${gunYaz(g)}. $n gün var.")
         }
         val kac = Regex("\\bkac (?:gun|hafta)\\b|\\bne kadar (?:var|kaldi)$").containsMatchIn(t)
-        if (!kac && !Regex("\\bne zaman( basliyor| bitiyor| baslayacak| bitecek| kapan\\w*)?$").containsMatchIn(t) || t.split(' ').size > 8) return null
+        if (!kac && !Regex("\\bne zaman( basliyor| bitiyor| baslayacak| bitecek| kapan\\w*)?$|\\b(?:hangi gun|(?:ayin )?kacinda)$").containsMatchIn(t) || t.split(' ').size > 8) return null
         val bugun = simdi().toLocalDate()
-        val g = TATILLER.filter { it.soz.containsMatchIn(t) }.flatMap { x -> x.gunler.map { x.ad to LocalDate.parse(it) } }.filter { it.second >= bugun }.minByOrNull { it.second } ?: return null
+        val g = TATILLER.filter { it.soz.containsMatchIn(t) }.flatMap { x -> x.gunler.map { x.ad to LocalDate.parse(it) } }.filter { it.second >= bugun }.minByOrNull { it.second } ?: (if (kac) null else OzelGunler.bul(t, bugun)) ?: return null
         val n = java.time.temporal.ChronoUnit.DAYS.between(bugun, g.second)
         return cevap("${g.first} ${gunYaz(g.second)}. " + if (n == 0L) "Bugün!" else "$n gün var.")
     }
@@ -557,6 +550,15 @@ class Eller(
     /** "25 dakika ders çalışacağım", "pomodoro başlat": süre bitince mola verdirir. */
     private fun calisma(t: String): ElSonucu? {
         val pomodoro = Regex("(?:bir |bi )?pomodoro\\w*(?: (?:sayaci|baslat|kur|yap|ac)\\w*)*(?: misin)?").matches(t)
+        Regex("(?:ben )?(?:(?:aksam|bugun) )*saat (\\d{1,2})(?: (bucug?k?|\\d{2}))?(?: ?(?:ye|ya|e|a|u|una|ine))? kadar (?:ders )?calis(?:acagim|acaz|icam|ayim|iyorum)").matchEntire(t)?.let { m ->
+            val s = m.groupValues[1].toInt().takeIf { it in 0..23 } ?: return null
+            val dakika = if (m.groupValues[2].startsWith("bucu")) 30 else m.groupValues[2].toIntOrNull()?.takeIf { it < 60 } ?: 0
+            val z = simdi()
+            // Söylenen saatin önümüzdeki on iki saatteki ilk gelişi: öğleden sonra "8" yirmidir.
+            val son = listOf(s, (s + 12) % 24).map { h -> z.withHour(h).withMinute(dakika).withSecond(0).withNano(0).let { if (it <= z) it.plusDays(1) else it } }.let { l -> if (s > 12) l[0] else l.min() }
+            val duyulur = hatirlaticilar.ekle(son, "çalışma bitti, eline sağlık")
+            return cevap("Kolay gelsin! Saat ${saatYaz(son.hour, son.minute)} olunca haber veririm." + if (duyulur) "" else BILDIRIM_YOK)
+        }
         if (Regex("\\b(?:sonra|yarin|dun|her|hafta\\w*|gunu?|gunde|aksam|sabah)\\b").containsMatchIn(t)) return null
         Regex("(?:(\\d{1,2}) (?:dakika|dk)\\w* )?(?:mola (?:ver|baslat|yap)\\w*|mola veriyorum)(?: misin)?").matchEntire(t)?.let { m ->
             val dk = m.groupValues[1].toIntOrNull()?.takeIf { it > 0 } ?: 5
@@ -1433,6 +1435,9 @@ class Eller(
         private val DERSTEN = Regex("\\b(edebiyat|tarih|cografya|matematik|kimya|turkce|ingilizce)[dt][ae]n (?:\\d+ )?(?=.*\\bsor)")
         private val ES_FIIL = Regex("\\blistele\\w*(?: misin)?$")
         private val ES_HATIRLATMA = Regex("\\bhatirlatmalar(im|imi|i)?\\b")
+        /** "Beni yarım saat sonra uyar". */
+        private val UYAR = Regex("(?<=\\s)uyar(?:ır)?(?=\\s*(?:m[ıi]s[ıi]n)?\\s*[?.!]*$)", RegexOption.IGNORE_CASE)
+        private val UYARI = Regex("^(?!.*(?:hatırlat|bitince|olunca|gelince)).*(?:sonra|dakikaya|saate|saat\\s+\\d+|\\d['’][dt][ae]).*\\suyar", RegexOption.IGNORE_CASE)
         private val UNUTTURMA = Regex("(?<=\\s)unutturma(?:\\s+bana)?(?=\\s*[.!]*$)", RegexOption.IGNORE_CASE)
         private const val FIIL_EKI = "(?:[aeıiuü]?r|sana|sene|y?[ae]b[ıi]l[ıi]r)?(?:\\s+m[ıi]s[ıi]n)?"
         internal const val EN_COK_HAFIZA = 20
@@ -1461,6 +1466,9 @@ class Eller(
         private val TATILLER = listOf(
             Tatil("\\bramazan bayrami|(?<!cumhuriyet |zafer |cocuk |spor |ramazan |kurban )\\bbayram(?:a|i)?\\b", "Ramazan Bayramı'nın ilk günü", "2027-03-09"),
             Tatil("\\bkurban bayrami|(?<!cumhuriyet |zafer |cocuk |spor |ramazan |kurban )\\bbayram(?:a|i)?\\b", "Kurban Bayramı'nın ilk günü", "2027-05-16"),
+            Tatil("\\bmirac kandil", "Miraç Kandili", "2027-01-04", "2027-12-24"), Tatil("\\bberat kandil", "Berat Kandili", "2027-01-22"), Tatil("\\bkadir gecesi", "Kadir Gecesi", "2027-03-05"),
+            Tatil("\\bmevli[dt] kandil", "Mevlid Kandili", "2027-08-13"), Tatil("\\bregaip? kandil|\\bregaib kandil", "Regaib Kandili", "2027-12-02"), Tatil("\\basure gunu", "Aşure Günü", "2027-06-15"),
+            Tatil("(?:^|siradaki |ilk |en yakin )kandil(?: gecesi)? (?:ne zaman|hangi gun)", "Kandil", "2027-01-04", "2027-01-22", "2027-03-05", "2027-08-13", "2027-12-02"),
             Tatil("\\bramazan(?! bayram)|\\boruc\\w*", "Ramazan'ın ilk günü", "2027-02-08"),
             Tatil("\\b(?:yariyil|somestr|subat tatil|(?:on ?bes|15) tatil)", "Yarıyıl tatilinin ilk günü", "2027-01-25"),
             Tatil("\\bkarne", "Birinci dönemin son günü", "2027-01-22"), Tatil("\\bkarne", "Ders yılının son günü", "2027-06-25"),

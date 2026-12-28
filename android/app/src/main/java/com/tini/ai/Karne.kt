@@ -22,7 +22,7 @@ class Karne(private val dosya: Notlar, private val simdi: () -> LocalDateTime = 
     fun yap(t: String): String? = ekle(t) ?: sil(t) ?: gerekli(t) ?: belge(t) ?: sor(t)
 
     private fun ekle(t: String): String? {
-        val m = Regex("(?:(bugun|dun) )?(?:ben )?$DERS(?:dan|den|tan|ten)?(?: $TUR\\w*)?(?: (bugun|dun))? (\\d{1,3})(?: puan)? (?:aldim|geldi|almisim|aldik)").matchEntire(t)
+        val m = Regex("(?:(bugun|dun) )?(?:ben )?$DERS(?:dan|den|tan|ten)?(?: $TUR\\w*)?(?: (bugun|dun))? (\\d{1,3})(?: puan)? (?:aldim|geldi|almisim|aldik)(?: (?:cok )?(?:mutluyum|sevindim|uzgunum|uzuldum|sinirliyim))?(?: (?:cok|ya|bugun))?").matchEntire(t)
             ?: Regex("()$DERS(?: $TUR\\w*)? (?:notum|puanim)() (\\d{1,3})(?: (?:oldu|geldi))?").matchEntire(t) ?: return null
         val (g1, d, g2, p) = m.destructured
         val puan = p.toInt()
@@ -89,6 +89,8 @@ class Karne(private val dosya: Notlar, private val simdi: () -> LocalDateTime = 
     }
 
     companion object {
+        /** "matematik" → "matematik", "ingilizce" → "ingilizce"; tanınmayan ders boş kalır. */
+        internal fun dersAdi(s: String): String = ADLAR[s] ?: ""
         private const val EN_COK = 300
         val SATIR = Regex("(\\d{4}-\\d{2}-\\d{2}) (100|\\d{1,2}) (.{2,30})")
         private const val TUR = "(?:sinav|yazili|sozlu|proje|odev|performans|quiz|deneme)"

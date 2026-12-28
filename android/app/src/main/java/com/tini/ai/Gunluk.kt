@@ -4,7 +4,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Söylenen harcamalar, okunan sayfalar, içilen su ve borçlar. Dosyada satır satır: "2026-12-24 para -50 market". */
+/** Söylenen harcamalar, okunan sayfalar, içilen su, borçlar; [Takip] de buraya yazar. Dosyada satır satır: "2026-12-24 para -50 market". */
 class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime = LocalDateTime::now) {
     data class Kayit(val gun: LocalDate, val tur: String, val miktar: BigDecimal, val ne: String)
 
@@ -12,10 +12,10 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
         SATIR.matchEntire(s)?.destructured?.let { (g, t, m, n) -> try { Kayit(LocalDate.parse(g), t, BigDecimal(m), n.trim()) } catch (e: RuntimeException) { null } }
     }
 
-    private fun ekle(tur: String, miktar: BigDecimal, ne: String = "", gun: LocalDate = simdi().toLocalDate()) =
+    internal fun ekle(tur: String, miktar: BigDecimal, ne: String = "", gun: LocalDate = simdi().toLocalDate()) =
         dosya.yaz((dosya.oku() + "$gun $tur ${miktar.toPlainString()} $ne".trim()).takeLast(EN_COK))
 
-    fun sil(tur: String) = dosya.yaz(dosya.oku().filterNot { SATIR.matchEntire(it)?.groupValues?.get(2) == tur })
+    fun sil(tur: String, ne: (String) -> Boolean = { true }) = dosya.yaz(dosya.oku().filterNot { s -> SATIR.matchEntire(s)?.let { it.groupValues[2] == tur && ne(it.groupValues[4].trim()) } == true })
 
     /** Tür adı ve kısa özeti; Ayarlar'da görünür. */
     fun ozetler(): List<Triple<String, String, String>> = hepsi().groupBy { it.tur }.map { (t, l) ->
@@ -25,6 +25,12 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
             "sayfa" -> Triple(t, "Okuma", "${yaz(l.toplam())} sayfa")
             "yok" -> Triple(t, "Devamsızlık", yokYaz())
             "ilac" -> Triple(t, "İlaç", "${l.size} kez, son ${l.last().let { gunAdi(it.gun) + " " + it.ne }}")
+            "calisma" -> Triple(t, "Ders çalışma", Zaman.sureYaz(l.toplam().toInt() * 60))
+            "soru" -> Triple(t, "Çözülen soru", yaz(l.toplam()))
+            "spor" -> Triple(t, "Spor", l.groupBy { it.ne }.entries.joinToString { (n, x) -> "${yaz(x.toplam())} $n" })
+            "kitap" -> Triple(t, "Biten kitaplar", l.joinToString { it.ne })
+            "hedef" -> Triple(t, "Günlük hedef", l.joinToString { if (it.ne == "calisma") Zaman.sureYaz(it.miktar.toInt() * 60) else "${yaz(it.miktar)} ${it.ne}" })
+            "gunce" -> Triple(t, "Günlük", "${l.size} yazı")
             else -> Triple(t, "Su", "${yaz(l.toplam())} bardak")
         }
     }
@@ -34,7 +40,7 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
     private fun para(b: BigDecimal) = "${yaz(b)} lira"
 
     /** "bu ay", "bu hafta", "dun", "toplam"; söylenmezse [yoksa]. */
-    private fun ara(t: String, yoksa: String): Pair<String, ClosedRange<LocalDate>> {
+    internal fun ara(t: String, yoksa: String): Pair<String, ClosedRange<LocalDate>> {
         val b = simdi().toLocalDate()
         return when (Regex("\\b(bu ay|bu hafta|bugun|dun|toplam(?:da)?|gecen ay)\\b").find(t)?.value ?: yoksa) {
             "bu ay" -> "Bu ay" to b.withDayOfMonth(1)..b
@@ -46,7 +52,10 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
         }
     }
 
-    fun yap(soz: String, t: String): String? = if (t.split(' ').size > 9) null else borc(soz, Sayilar.rakamla(t)) ?: cuzdan(soz, Sayilar.rakamla(t)) ?: okuma(Sayilar.rakamla(t)) ?: su(Sayilar.rakamla(t)) ?: ilac(t) ?: devamsizlik(Sayilar.rakamla(t))
+    /** "Günlüğüme yaz: …" ise yazar; yazının içinde geçen sözler iş yaptırmaz. */
+    fun gunceYaz(soz: String): String? = Takip(this, simdi).gunceYaz(soz)
+
+    fun yap(soz: String, t: String): String? = Takip(this, simdi).yap(soz, Sayilar.rakamla(t)) ?: if (t.split(' ').size > 9) null else borc(soz, Sayilar.rakamla(t)) ?: cuzdan(soz, Sayilar.rakamla(t)) ?: okuma(Sayilar.rakamla(t)) ?: su(Sayilar.rakamla(t)) ?: ilac(t) ?: devamsizlik(Sayilar.rakamla(t))
 
     private fun yokYaz(): String = hepsi().filter { it.tur == "yok" }.partition { it.ne == "özürlü" }.let { (o, z) -> "${yaz(z.toplam())} gün özürsüz" + if (o.isEmpty()) "" else ", ${yaz(o.toplam())} gün özürlü" }
 
@@ -68,7 +77,7 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
         return "Yazdım. Şimdiye kadar ${yokYaz()}.$sinir"
     }
 
-    private fun gunAdi(g: LocalDate) = when (g) { simdi().toLocalDate() -> "bugün"; simdi().toLocalDate().minusDays(1) -> "dün"; else -> "${g.dayOfMonth}.%02d".format(g.monthValue) }
+    internal fun gunAdi(g: LocalDate) = when (g) { simdi().toLocalDate() -> "bugün"; simdi().toLocalDate().minusDays(1) -> "dün"; else -> "${g.dayOfMonth}.%02d".format(g.monthValue) }
 
     /** "İlacımı içtim", "ilacımı içtim mi". Yalnız saati tutar; hangi ilaç, ne kadar, karışmaz. */
     private fun ilac(t: String): String? {
@@ -182,7 +191,7 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
         (Regex("(?:(?:bugun|dun|kitap|kitabimi|kitaptan) )*(\\d{1,4}) sayfa (?:kitap |roman )?okudum").matchEntire(t) ?: Regex("(?:(?:bugun|dun) )?kitap okudum (\\d{1,4}) sayfa").matchEntire(t))?.let { m ->
             ekle("sayfa", BigDecimal(m.groupValues[1]), gun = gun)
             val (_, hafta) = ara("bu hafta", "bu hafta")
-            return "Aferin, yazdım! Bu hafta ${yaz(hepsi().filter { it.tur == "sayfa" && it.gun in hafta }.toplam())} sayfa oldu."
+            return "Aferin, yazdım! Bu hafta ${yaz(hepsi().filter { it.tur == "sayfa" && it.gun in hafta }.toplam())} sayfa oldu.${Takip(this, simdi).hedefYaz("sayfa", gun)}"
         }
         if (!Regex("(?:bugun |dun |bu hafta |bu ay |toplam(?:da)? )?(?:toplam )?(?:kac|ne kadar) (?:sayfa )?(?:kitap )?okudum(?: (?:bugun|bu hafta|bu ay))?").matches(t)) return null
         val (ad, aralik) = ara(t, "bu hafta")
@@ -208,7 +217,8 @@ class Gunluk(private val dosya: Notlar, private val simdi: () -> LocalDateTime =
     companion object {
         private val AILE = setOf("annem", "babam", "abim", "ablam", "kardesim", "dedem", "ninem", "anneannem", "babaannem", "halam", "teyzem", "dayim", "amcam", "arkadasim", "kuzenim")
         private const val EN_COK = 1000
-        val SATIR = Regex("(\\d{4}-\\d{2}-\\d{2}) (para|sayfa|su|borc|ilac|yok) (-?\\d{1,9}(?:\\.\\d{1,2})?)( .{1,40})?")
+        val SATIR = Regex("(\\d{4}-\\d{2}-\\d{2}) (para|sayfa|su|borc|ilac|yok|calisma|soru|spor|kitap|hedef|gunce) (-?\\d{1,9}(?:\\.\\d{1,2})?)( .{1,$EN_UZUN})?")
+        const val EN_UZUN = 400
         private const val PARA = "(\\d{1,7}(?:[.,]\\d{1,2})?) ?(?:tl|lira\\w*)(?: (?:yi|i|ya|a))?"
         private val BILINEN = "market yemek kantin otobüs dolmuş taksi yol kitap kırtasiye oyun kahve çay sinema kıyafet ayakkabı simit tost döner berber eczane hediye telefon internet fatura benzin okul defter kalem tatlı çikolata dondurma su meyve ekmek".split(' ')
     }

@@ -520,4 +520,28 @@ class EllerTest {
         der("Baba 42, oğul 12 yaşında. Kaç yıl sonra babanın yaşı oğlunun 3 katı olur?", "3 yıl sonra"); der("Kümeste 10 hayvan 28 ayak var, kaç tavşan var?", "Dört ayaklı 4, iki ayaklı 6"); der("Bir çiftlikte tavuk ve koyunların toplamı 20, ayak sayıları 56 ayak ise kaç koyun var", "Dört ayaklı 8")
         for (x in listOf("ayağım ağrıyor 2 gündür kaç gün sürer", "bana örnek ol", "örnek ver")) assertNull(x, eller.yap(x))
     }
+
+    @Test fun calisma_soru_ve_hedef_takibi() {
+        der("bugün 2 saat ders çalıştım", "Bugün 2 saat"); der("45 dakika matematik çalıştım", "Bugün 2 saat 45 dakika"); der("dün yarım saat ders çalıştım", "Dün 30 dakika"); der("bugün kaç saat çalıştım", "2 saat 45 dakika")
+        der("günlük hedefim 50 soru", "50 soru"); der("matematikten 40 soru çözdüm", "10 soru kaldı"); der("10 soru çözdüm", "tutturdun"); der("bugün kaç soru çözdüm", "50 soru çözdün: matematik 40"); der("hedefim ne", "Soru hedefin 50, bugün 50")
+        der("günde 30 sayfa okuma hedefim", "30 sayfa"); der("10 sayfa okudum", "20 sayfa kaldı"); der("hedefimi sil", "sildim"); der("hedefim ne", "yok")
+        der("20 şınav çektim", "20 şınav"); der("15 şınav çektim", "35 şınav"); der("bugün kaç şınav çektim", "35 şınav"); der("Matematikten 95 aldım çok mutluyum", "tebrikler")
+        for (x in listOf("3 sınav yaptım", "çok çalıştım yoruldum", "hayattaki hedefim ne olmalı", "40 yıl çalıştım")) assertNull(x, eller.yap(x))
+    }
+
+    @Test fun kitap_listesi_ve_gunluk() {
+        der("Küçük Prens kitabını bitirdim", "Küçük Prens listene"); der("küçük prens kitabını okudum", "zaten listende"); der("Simyacı'yı okudum bitirdim", "2 kitap"); der("hangi kitapları okudum", "Küçük Prens, Simyacı")
+        der("Günlüğüme yaz: bugün maç yaptık, 3-2 kazandık", "yazdım"); der("günlüğümü oku", "bugün maç yaptık, 3-2 kazandık."); der("dünkü günlüğüm", "yazmamışsın"); der("günlüğüme yaz " + "a".repeat(500), "uzun"); der("günlüğüme yaz: yarın dişçiye git diye hatırlat dedi annem ve sonra bir resim çiz dedi", "yazdım")
+        der("günlüğümü sil", "sildim"); der("günlüğümü oku", "boş")
+        for (x in listOf("ders kitabını okudum", "günlük nedir")) assertFalse(x, "listene" in ((eller.yap(x) as? ElSonucu.Cevap)?.metin ?: ""))
+    }
+
+    @Test fun ozel_gunler_ve_tarihte_bugun() {
+        der("öğretmenler günü ne zaman", "24 Kasım 2027"); der("anneler günü ne zaman", "9 Mayıs 2027"); der("babalar gününe kaç gün var", "20 Haziran 2027"); der("kadir gecesi ne zaman", "5 Mart 2027"); der("sevgililer günü ayın kaçında", "14 Şubat"); der("bugün özel bir gün mü", "Yılbaşı")
+        der("tarihte bugün ne oldu", "25 Aralık: 1991")
+        for (g in 0L..365L) assertTrue(OzelGunler.tarihte("tarihte bugun", java.time.LocalDate.of(2028, 1, 1).plusDays(g))!!.length > 20)
+        assertTrue(OzelGunler.tarihte("tarihte bugun", java.time.LocalDate.of(2027, 10, 29))!!.startsWith("29 Ekim: 1923'te Cumhuriyet"))
+        der("saat 8 e kadar ders çalışacağım", "20.00"); der("beni yarım saat sonra uyar", "30 dakika sonra")
+        assertNull(eller.yap("maç başlayınca haber ver"))
+    }
 }
