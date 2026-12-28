@@ -6,6 +6,52 @@ package com.tini.ai
  */
 internal object LiseNotu {
     val NOTLAR: Map<String, String> = """
+        tam kare ozdesligi,tam kare acilimi=Tam kare özdeşliği: (a + b)² = a² + 2ab + b² ve (a - b)² = a² - 2ab + b². Örnek: (x + 3)² = x² + 6x + 9.
+        iki kare farki,2 kare farki,2 kare farki ozdesligi=İki kare farkı: a² - b² = (a - b)(a + b). Örnek: x² - 25 = (x - 5)(x + 5); 101² - 99² = 2 x 200 = 400.
+        veri analizi=Veri analizi, toplanan bilgileri tablo ve grafikle düzenleyip yorumlamaktır. Sütun grafiği karşılaştırır, çizgi grafiği zamanla değişimi, daire grafiği bütünün parçalarını gösterir.
+        donusum geometrisi=Dönüşüm geometrisi, şekli bozmadan taşımaktır: öteleme (kaydırma), yansıma (aynadaki görüntü) ve dönme. Üçünde de boyut değişmez.
+        oteleme=Öteleme, şekli döndürmeden belli bir yönde kaydırmaktır. (3, 2) noktası 4 birim sağa, 1 birim aşağı ötelenince (7, 1) olur.
+        yansima=Yansıma, şeklin bir doğruya göre aynadaki görüntüsüdür. x eksenine göre yansımada y'nin, y eksenine göre yansımada x'in işareti değişir: (3, 2) → (3, -2).
+        egim=Eğim, dikey uzunluğun yatay uzunluğa bölümüdür: 3 birim ileride 6 birim yükselen doğrunun eğimi 2'dir. y = mx + n denkleminde eğim m'dir.
+        benzerlik,ucgende benzerlik=Benzer şekillerin açıları aynı, kenarları orantılıdır. Kenar oranı k ise çevre oranı k, alan oranı k² olur.
+        eslik,ucgende eslik=Eş şekillerin hem açıları hem kenar uzunlukları aynıdır; üst üste konunca çakışırlar. Eş üçgenlerin benzerlik oranı 1'dir.
+        piramit=Piramit, tabanı çokgen, yan yüzleri bir tepede birleşen üçgenler olan cisimdir. Hacmi taban alanı x yükseklik / 3.
+        silindir=Silindir, iki eş dairesel tabanı ve kıvrılmış bir dikdörtgen yan yüzü olan cisimdir. Hacmi πr²h, yan alanı 2πrh.
+        mutasyon=Mutasyon, DNA'nın yapısında olan değişikliktir; radyasyon, bazı kimyasallar ya da kopyalama hatası yol açabilir. Üreme hücresindeyse yavruya geçebilir. Altı parmaklılık bir örnektir.
+        modifikasyon=Modifikasyon, çevrenin etkisiyle genlerin işleyişinde olan, kalıtsal olmayan değişikliktir. Güneşte bronzlaşmak, sporla kasların gelişmesi gibi.
+        adaptasyon,uyum=Adaptasyon, canlının yaşadığı ortamda yaşama ve üreme şansını artıran kalıtsal özelliktir: kutup ayısının beyaz kürkü, kaktüsün diken yaprakları gibi.
+        mutasyon modifikasyon farki=Mutasyon DNA'nın yapısını değiştirir ve üreme hücresindeyse kalıtsaldır; modifikasyon genin işleyişini değiştirir, kalıtsal değildir.
+        biyoteknoloji=Biyoteknoloji, canlılardan yararlanarak ürün geliştirmektir: maya ile ekmek, bakterilere insülin ürettirmek, gen aktarımı, aşılar gibi. Yararı kadar etik soruları da tartışılır.
+        kati basinci,kati basinci neye baglidir=Katı basıncı ağırlıkla doğru, temas yüzeyiyle ters orantılıdır: P = G / S. Çivinin ucu sivri olduğu için batar, kar ayakkabısı geniş olduğu için batmaz.
+        sivi basinci,sivi basinci neye baglidir=Sıvı basıncı derinlik ve sıvının yoğunluğuyla artar (P = h x d x g); kabın biçimine bağlı değildir. Baraj duvarlarının altı bu yüzden kalındır.
+        periyodik sistem=Periyodik sistemde elementler artan atom numarasına göre dizilir. Yatay sıralar periyot (7 tane), dikey sütunlar gruptur (18 tane); aynı gruptakilerin kimyasal özellikleri benzer.
+        turnusol kagidi,turnusol=Turnusol kâğıdı asitte kırmızı, bazda mavi olur. "Asit kırmızı, baz mavi" diye akılda tut.
+        isi=Isı, sıcaklıkları farklı maddeler arasında aktarılan enerjidir; birimi joule ya da kaloridir. Sıcaktan soğuğa geçer, kalorimetre ile ölçülür.
+        oz isi=Öz ısı, bir maddenin 1 gramının sıcaklığını 1 °C artırmak için gereken ısıdır. Suyunki büyüktür (4,18 J/g°C), bu yüzden deniz karadan geç ısınıp geç soğur.
+        hal degisimi,hal degisimleri=Hâl değişimleri: erime (katı→sıvı), donma (sıvı→katı), buharlaşma (sıvı→gaz), yoğuşma (gaz→sıvı), süblimleşme (katı→gaz), kırağılaşma (gaz→katı). Saf maddede bu sırada sıcaklık değişmez.
+        kaldirac=Kaldıraç, destek noktası çevresinde dönen çubuktur: kuvvet x kuvvet kolu = yük x yük kolu. Tahterevalli, makas, el arabası ve cımbız birer kaldıraçtır.
+        makara=Sabit makara yalnız kuvvetin yönünü değiştirir. Hareketli makara kuvvetten iki kat kazandırır, yoldan iki kat kaybettirir. İşten kazanç olmaz.
+        egik duzlem=Eğik düzlem, yükü dik kaldırmak yerine yokuştan çıkarmaktır: kuvvet x yol = yük x yükseklik. Yol uzadıkça gereken kuvvet azalır; rampa ve vida buna örnektir.
+        oksijenli solunum=Oksijenli solunumda besin oksijenle parçalanıp karbondioksit, su ve çok enerji (ATP) oluşur; çoğu mitokondride gerçekleşir. Gece gündüz sürer.
+        oksijensiz solunum,fermantasyon=Oksijensiz solunumda besin oksijen kullanılmadan parçalanır, az enerji çıkar. Mayada etil alkol ve karbondioksit, yorulan kasta laktik asit oluşur.
+        karbon dongusu=Karbon döngüsü: bitkiler fotosentezle havadan karbondioksit alır; solunum, çürüme ve yanma onu geri verir. Fosil yakıtlar dengeyi bozup karbondioksiti artırır.
+        azot dongusu=Azot döngüsü: havanın yaklaşık yüzde 78'i azottur ama canlılar doğrudan kullanamaz. Bakteriler ve yıldırım onu toprağa bağlar, bitkiler alır, çürükçüllerle toprağa ve havaya döner.
+        surdurulebilir kalkinma=Sürdürülebilir kalkınma, bugünün ihtiyaçlarını gelecek kuşakların hakkını yemeden karşılamaktır: yenilenebilir enerji, geri dönüşüm, suyu ve toprağı koruyarak üretmek.
+        elektrik yuku=İki tür elektrik yükü vardır: artı (proton) ve eksi (elektron). Aynı yükler birbirini iter, zıt yükler çeker. Artısı eksisine eşit cisim nötrdür.
+        elektriklenme nasil olur=Elektriklenme üç yolla olur: sürtünme (balonu saça sürtmek), dokunma ve etki. Bu sırada elektronlar yer değiştirir, protonlar değiştirmez.
+        topraklama=Topraklama, cisimdeki fazla yükün iletkenle toprağa aktarılmasıdır. Prizlerdeki toprak hattı ve paratoner bu yolla bizi korur.
+        iklim=İklim, geniş bir bölgede uzun yıllar (en az 30 yıl) süren hava olaylarının ortalamasıdır. Onu klimatologlar inceler.
+        hava olayi,hava olaylari=Hava olayları dar bir alanda kısa sürede görülür ve değişkendir: yağmur, kar, rüzgâr, sis, dolu. Onları meteorologlar inceler.
+        iklim hava olayi farki,iklim hava durumu farki=Hava olayı bir yerde o günkü durumdur ve çabuk değişir; iklim aynı yerin uzun yıllar ortalamasıdır.
+        etken edilgen fiil,etken ve edilgen fiil,etken edilgen=Etken fiilde işi yapan bellidir: "Ali camı sildi." Edilgen fiilde -l ya da -n eki vardır, yapan söylenmez: "Cam silindi" gibi.
+        gecisli gecissiz fiil,gecisli ve gecissiz fiil,gecisli fiil,gecissiz fiil=Geçişli fiil nesne alır: "kitabı okudu" (neyi?). Geçişsiz fiil nesne almaz: "uyudu, geldi". Fiile "neyi, kimi" sor; cevap varsa geçişlidir.
+        fiilde cati,fiil catisi=Fiilde çatı ikiye bakılarak bulunur. Öznesine göre: etken, edilgen, dönüşlü, işteş. Nesnesine göre: geçişli, geçişsiz, oldurgan, ettirgen.
+        ataturk un okudugu okullar,ataturkun okudugu okullar,mustafa kemalin okudugu okullar=Mustafa Kemal'in okulları: Mahalle Mektebi, Şemsi Efendi Okulu, Selanik Mülkiye Rüştiyesi, Selanik Askerî Rüştiyesi, Manastır Askerî İdadisi, İstanbul Harp Okulu, Harp Akademisi.
+        hidrellez=Hıdırellez 6 Mayıs'ta kutlanan bahar bayramıdır; Hızır ile İlyas'ın o gün buluştuğuna inanılır. Ateşten atlanır, gül ağacına dilek asılır. UNESCO kültür mirası listesindedir.
+        kader,kader kaza farki=Kader, Allah'ın olacakları önceden bilip takdir etmesidir; kaza, zamanı gelince gerçekleşmesidir. İnsan iradesiyle yaptığı seçimlerden sorumludur.
+        zekat=Zekât, dinen zengin sayılan Müslümanın malının belli bir bölümünü (para ve altında kırkta bir, yani yüzde 2,5) yılda bir kez ihtiyacı olanlara vermesidir. İslam'ın beş şartından biridir.
+        oruc=Oruç, imsaktan akşam ezanına kadar yeme içmeden ibadet niyetiyle uzak durmaktır. Ramazan ayında tutulur; hasta ve yolcu sonra tutabilir. İslam'ın beş şartındandır.
+        fitre,sadaka=Sadaka, Allah rızası için karşılıksız yapılan her iyiliktir; gülümsemek bile sadaka sayılır. Fitre ise Ramazan'da, bayramdan önce verilen sadakadır.
         degisken,programlamada degisken=Programlamada değişken, içine değer konan adlı bir kutudur: "puan = 5" dersen puan 5'i tutar, sonra değişebilir. Matematikte ise değeri bilinmeyen harftir.
         dongu,programlamada dongu=Döngü, aynı işi tekrar yaptıran komuttur. "for" belli sayıda, "while" bir koşul doğru oldukça döner. Koşul hiç bitmezse sonsuz döngü olur.
         html=HTML, web sayfalarının iskeletini yazma dilidir: başlık, paragraf, resim ve bağlantılar etiketlerle belirtilir. Örneğin <h1>Merhaba</h1> bir başlık yazar.
