@@ -6,7 +6,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** Söylenen sınav notları ve ortalamaları. Dosyada satır satır durur: "2026-12-24 85 matematik". */
-class Karne(private val dosya: Notlar, private val simdi: () -> LocalDateTime = LocalDateTime::now) {
+class Karne(internal val dosya: Notlar, private val simdi: () -> LocalDateTime = LocalDateTime::now) {
     data class Puan(val gun: LocalDate, val puan: Int, val ders: String)
 
     fun hepsi(): List<Puan> = dosya.oku().mapNotNull { s ->
