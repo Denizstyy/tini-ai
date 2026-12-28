@@ -40,6 +40,10 @@ class EkranTest : EkranDenemesi() {
 
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun kurulum() = ekran("1-kurulum")
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun bos_sohbet() = ekran("2-bos") { modeller(); app.ayarlar.degistir { it.copy(kurulduMu = true, isim = "Deniz") } }
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun kod_kutuda_durur() = ekran("13-kod") {
+        modeller(); app.ayarlar.degistir { it.copy(kurulduMu = true) }
+        app.sohbet.geriYukle(listOf(Mesaj(true, "Python'da iki sayıyı toplayan program yaz"), Mesaj(false, "Şöyle bir **program** olur:\n\n```python\nsayi1 = int(input(\"Birinci sayıyı gir: \"))\nsayi2 = int(input(\"İkinci sayıyı gir, sonra Enter'a bas: \"))\nprint(\"Toplam:\", sayi1 + sayi2)\n```\n\n`input` klavyeden yazılanı alır, `int` onu sayıya çevirir.")))
+    }
     private fun dolu() {
         modeller(); app.ayarlar.degistir { it.copy(kurulduMu = true, isim = "Deniz") }
         val g = java.time.LocalDateTime.now().let { if (it.hour >= 18) it.plusDays(1) else it }.toLocalDate()
