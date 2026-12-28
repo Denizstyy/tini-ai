@@ -830,12 +830,24 @@ class EllerTest {
         for ((k, v) in LiseNotu.NOTLAR) { assertEquals(k, sade(k)); assertTrue("$k: ${v.length}", v.length in 40..420 && v.last() in ".!?'") }
     }
 
+    @Test fun formullu_sorular() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        // İşaretler silinince başka sayı çıkmasın: "3x > 12" 36, "5² + 3" 8 değildir.
+        der("3x > 12", "x > 4."); der("5² + 3", "Sonuç 28."); der("5 - 2x <= 9", "x ≥ -2"); der("3/4 > 2/3 mü", "doğru"); der("(3+5)x2-4", "Sonuç 12."); der("√(9+16)", "Sonuç 5."); der("2^10-1", "1023"); der("-3²", "-9"); der("(-3)²", "Sonuç 9."); der("12/(5-5)", "Sıfıra")
+        der("2x+3y=12, x-y=1", "x = 3, y = 2"); der("x+y=5 2x+2y=10", "sonsuz"); der("x+y=5, x+y=6", "yok"); der("(1,2) ve (3,6) noktalarından geçen doğrunun eğimi", "Eğimi 2.")
+        der("x² + 3x - 5 in türevi", "2x + 3"); der("x küpün türevi", "3x²"); der("x kare integrali", "x³/3 + C"); der("log2 32", "= 5"); der("1 den 100 e kadar toplam", "5050"); der("10 dan 20 ye kadar çift sayıların toplamı", "90")
+        der("suyun mol kütlesi", "18 g/mol"); der("Ca(OH)2 mol kütlesi", "74"); der("36 gram su kaç mol", "2 mol."); der("2 mol CO2 kaç gram", "88 gram"); der("h2so4 nedir", "sülfürik"); der("300 kelvin kaç derece", "27 derece")
+        der("kütlesi 5 kg ivmesi 2 kuvvet kaç", "10 newton"); der("20 newton kuvvet 4 kg cisme kaç ivme kazandırır", "5 m/s²"); der("direnç 4 ohm gerilim 12 volt akım kaç", "3 amper"); der("kütlesi 200 gram hacmi 50 cm³ olan cismin yoğunluğu", "4 g/cm³"); der("4 kg cisim 3 m/s hızla kinetik enerjisi", "18 joule")
+        der("3 5 7 9 un medyanı", "6"); der("2 2 3 5 modu", "2:"); der("100 ü 7 ye bölünce kalan", "Kalan 2"); der("C(10,3) kaç", "120"); der("6 kişi yuvarlak masa etrafına kaç farklı şekilde oturur", "120"); der("ilk terimi 3 ortak farkı 4 olan dizinin 10. terimi", "39"); der("2 kg elma 40 lira 5 kg kaç lira", "100 lira")
+        for (s in listOf("3x² > 12", "a>b", "<3", "benim gücüm 5 kişiye yeter", "hızım 5 km", "saat 5 < 6")) assertNull(s, eller.yap(s))
+    }
+
     @Test fun bozuk_sozler_hata_vermez() {
         // Rastgele bozulmuş sözler: ne anlaşılırsa anlaşılsın, kurallardan hata çıkmaz.
         val r = kotlin.random.Random(3)
-        val sozler = listOf("yarın saat 7'de alarm kur", "matematikten 80 aldım", "5 ocakta fizik sınavım var", "125 in yüzde 40 ı kaç", "20 dakika sonra fırına bak de", "3 elma 15 lira 7 elma kaç lira",
+        val sozler = listOf("yarın saat 7'de alarm kur", "matematikten 80 aldım", "5 ocakta fizik sınavım var", "125 in yüzde 40 ı kaç", "3x + 5 > 2", "x + y = 5, x - y = 1", "36 gram H2O kaç mol", "5 kg 2 m/s² kuvvet", "20 dakika sonra fırına bak de", "3 elma 15 lira 7 elma kaç lira",
             "bir sayının 3 katının 5 fazlası 20", "Ali 12 yaşında 4 yıl sonra", "bugün 40 soru çözdüm", "Ali'ye 50 lira borç verdim", "salı ilk ders 8.30", "31 aralıktan 45 gün sonra", "2 saat 15 dakika ders çalıştım", "boyum 175 kilom 60")
-        val ek = listOf("99999999999999999999", "0", "-5", "25:99", "1/0", "31 şubat", "2147483648", "%", "24.00", "her", "sil", "kaç", "ortalama", "yüzde", "üzeri", "kök")
+        val ek = listOf("99999999999999999999", "0", "-5", "25:99", "1/0", "31 şubat", "2147483648", "%", "24.00", "her", "sil", "kaç", "ortalama", "yüzde", "üzeri", "kök", "²", "√", "<", "^", "x", "(", "türevi", "mol", "medyanı")
         repeat(if (System.getProperty("java.vm.name") == "Dalvik") 60 else 1500) {
             val w = sozler[r.nextInt(sozler.size)].split(' ').toMutableList()
             repeat(r.nextInt(1, 4)) { if (r.nextInt(3) == 0 && w.size > 1) w.removeAt(r.nextInt(w.size)) else w.add(r.nextInt(w.size + 1), ek[r.nextInt(ek.size)]) }
