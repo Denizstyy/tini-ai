@@ -173,4 +173,15 @@ class ParcaTest {
         assertTrue(runCatching { b.kullan { olan += "geç kaldı" } }.exceptionOrNull() is SesHatasi)
         assertEquals(2, olan.size)
     }
+
+    @Test fun ingilizce_pratik_yeter_denene_dek_surer() {
+        val eller = Eller(SahteTelefon(), Internet("http://127.0.0.1:1"), BellekNot(), BellekNot(), BellekHatirlatici(), { Ayar() }, {})
+        val ac = (eller.yap("İngilizce pratik yapalım") as ElSonucu.Cevap).metin; assertTrue(ac, ac.startsWith(Zihin.PRATIK))
+        assertTrue((eller.yap("yeter") as ElSonucu.Cevap).metin.startsWith("Tamam"))
+        val g = listOf(Mesaj(true, "İngilizce pratik yapalım"), Mesaj(false, ac))
+        fun son(g: List<Mesaj>, s: String) = Zihin.istek("", g, s, null).toString()
+        assertTrue("İngilizce pratik yapıyoruz" in son(g, "I goed to school")); assertTrue("İngilizce pratik yapıyoruz" in son(g + Mesaj(true, "I like it") + Mesaj(false, "Nice!"), "yes i have two cat"))
+        assertTrue("İngilizce pratik yapıyoruz" !in son(g + Mesaj(true, "Yeter") + Mesaj(false, "Tamam"), "I am here")); assertTrue("İngilizce pratik yapıyoruz" !in son(emptyList(), "I am here"))
+        assertTrue("İngilizce pratik yapıyoruz" in son(g, "Dedeme gideceğim nasıl söylerim")); assertTrue("İngilizce pratik yapıyoruz" !in son(g, "Akşam ne yapsam, çok sıkıldım"))
+    }
 }
