@@ -1412,7 +1412,7 @@ class Eller(
         }
         val s = soz.trim().trimEnd('.', '!', '?')
         (Regex("$LISTE_ADI(?:ye|me|sine|e|a)\\s*[:,]?\\s+(.+?)\\s+(?:ekle|yaz|koy)$FIIL_EKI$", RegexOption.IGNORE_CASE).find(s) ?: Regex("^(.+?)[yn]?\\s+$LISTE_ADI(?:ye|me|sine)\\s+(?:ekle|yaz|koy)$FIIL_EKI$", RegexOption.IGNORE_CASE).find(s))?.let { m ->
-            val yeni = m.groupValues[1].replace(Regex("^(?:tini|lütfen|bana)[, ]+", RegexOption.IGNORE_CASE), "").split(Regex("\\s*,\\s*|\\s+(?:ve|ile|bir de)\\s+", RegexOption.IGNORE_CASE)).flatMap { x -> x.trim().split(Regex("\\s+")).let { l -> if (l.size > 1 && l.all { sade(it) in MARKET }) l else listOf(x) } }.map { it.trim().take(80) }.filter { it.isNotEmpty() }
+            val yeni = m.groupValues[1].replace(Regex("(?<=\\S)\\s+al$", RegexOption.IGNORE_CASE), "").replace(Regex("^(?:tini|lütfen|bana)[, ]+", RegexOption.IGNORE_CASE), "").split(Regex("\\s*,\\s*|\\s+(?:ve|ile|bir de)\\s+", RegexOption.IGNORE_CASE)).flatMap { x -> x.trim().split(Regex("\\s+")).let { l -> if (l.size > 1 && l.all { sade(it) in MARKET }) l else listOf(x) } }.map { it.trim().take(80) }.filter { it.isNotEmpty() }
             val eklenen = yeni.filter { y -> eldeki.none { sade(it) == sade(y) } }.distinctBy(::sade)
             if (eklenen.isEmpty()) return cevap("Zaten listende: ${yeni.joinToString()}.")
             if (eldeki.size + eklenen.size > 100) return cevap("Listen çok uzadı. Önce \"listeyi temizle\" de.")
