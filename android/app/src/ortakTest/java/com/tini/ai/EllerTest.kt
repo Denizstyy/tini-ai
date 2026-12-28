@@ -649,6 +649,22 @@ class EllerTest {
         assertNull(eller.yap("arkadaşım uyuyor mu bilmiyorum ne yapayım")); assertNull(eller.yap("rüyamda yılan gördüm"))
     }
 
+    @Test fun kolay_tarifler() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("makarna nasıl yapılır", "yarım paket makarna", "1) Suyu kaynat"); der("menemenin tarifini ver", "2 yumurta", "yanında bir büyük olsun"); der("bana krep tarifi ver", "Krep"); der("çay nasıl demlenir", "12-15 dakika")
+        der("pirinç pilavı nasıl yapılır", "1,5 su bardağı sıcak su, 2 yemek kaşığı"); der("kek için ne lazım", "2,5 su bardağı un, 1 paket"); der("mercimek çorbası nasıl yapılır", "kırmızı mercimek")
+        der("evde yumurta ve domates var ne yapabilirim", "Menemen (eksiği: biber)", "Sahanda yumurta"); der("dolapta süt, un ve yumurta var ne yapayım", "Krep; Pankek"); der("elimde sadece ekmek ve peynir var ne yiyeyim", "Tost")
+        assertNull(eller.yap("uçurtma nasıl yapılır")); assertNull(eller.yap("evde kimse var mı ne yapayım")); assertNull(eller.yap("pizza nasıl yapılır"))
+    }
+
+    @Test fun neden_ve_sonuc_notlari() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("Fransız İhtilali'nin sonuçları nelerdir", "milliyetçilik"); der("1. Dünya Savaşı'nın nedenleri", "Saraybosna"); der("2. dünya savaşı neden çıktı", "Versay"); der("Lozan Antlaşması'nın maddeleri", "kapitülasyonlar")
+        der("Erzurum Kongresi kararları neler", "Manda"); der("Sokrates kimdir", "Platon"); der("empirizm nedir", "John Locke"); der("paragraf sorusu nasıl çözülür", "Önce soruyu oku"); der("büyük ünlü uyumu nedir", "kalın")
+        der("limit nedir", "yaklaş"); der("trigonometri", "hipotenüs"); der("imanın şartları", "altıdır"); der("Mondros ateşkesi", "1918"); der("deprem nasıl oluşur", "levha")
+        assertNull(eller.yap("limit")); assertNull(eller.yap("felsefe dersini sevmiyorum"))
+    }
+
     @Test fun gunluk_dolunca_onemli_kayitlar_kalir() {
         val kalan = listOf("2026-01-01 hedef 100 soru", "2026-01-01 borc 50 Ali", "2026-01-01 para 500", "2026-01-01 yok 1 özürsüz", "2026-01-01 kitap 1 Nutuk", "2026-01-01 gunce 1 bugün maç yaptık", "2026-01-01 gunce 1 bugün maç yaptık")
         val gun = LocalDate.of(2026, 1, 2)
