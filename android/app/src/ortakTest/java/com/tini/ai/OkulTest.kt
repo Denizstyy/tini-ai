@@ -148,6 +148,13 @@ class OkulTest {
         takvim.l = listOf("2027-01-05 matematik sınavı"); der("matematik sınavını sil", "Sildim")
     }
 
+    @Test fun haftalik_ders_sayisi_ve_en_bos_gun() {
+        dersler.l = listOf("1 matematik", "1 tarih", "1 matematik", "4 matematik", "4 fizik", "5 türk edebiyatı")
+        der("haftada kaç saat matematik var", "Haftada 3 saat", "Pazartesi 2, Perşembe 1"); der("fizik haftada kaç saat", "Haftada 1"); der("haftada kaç saat kimya var", "böyle bir ders yok")
+        der("en boş günüm hangisi", "Cuma", "1 ders"); der("en yoğun günüm", "Pazartesi", "3 ders"); der("matematik hangi günler", "Pazartesi, Perşembe"); der("türk edebiyatı hangi günler", "Cuma")
+        dersler.l = emptyList(); der("en boş günüm hangisi", "Ders program")
+    }
+
     @Test fun ertelenen_sinav_tasinir() {
         takvim.l = listOf("2027-01-05 matematik sınavı"); der("matematik sınavım 8 ocağa ertelendi", "8 Ocak 2027"); assertEquals(listOf("2027-01-08 matematik sınavı"), takvim.l)
         takvim.l = listOf("2027-01-05 matematik sınavı", "2027-01-06 fizik sınavı"); der("sınavım cumaya ertelendi", "Hangisi?")

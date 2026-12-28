@@ -9,7 +9,7 @@ import java.time.ZoneId
 internal object Sozler {
     private const val EK = "(?: (?:tini|kanka|kankam|dostum|canim|abi|ya|cok|sana|ederim|olsun))*"
     private val MERHABA = Regex("(?:merhaba|merhabalar|selam|selamlar|selamun aleykum|sa|slm|mrb|alo)$EK")
-    private val NASILSIN = Regex("(?:(?:merhaba|merhabalar|selam|selamlar|slm|mrb)$EK )?(?:nasilsin|naber|ne haber|nbr|nasil gidiyor|iyi misin|ne yapiyorsun|napiyorsun|ne var ne yok|keyifler nasil)$EK")
+    private val NASILSIN = Regex("(?:(?:merhaba|merhabalar|selam|selamlar|slm|mrb)$EK )?(?:nasilsin iyi misin|iyi misin nasilsin|nasilsin|naber|ne haber|nbr|nasil gidiyor|iyi misin|ne yapiyorsun|napiyorsun|ne var ne yok|keyifler nasil)$EK")
     private val SAGOL = Regex("(?:(?:tamam|super|harika|cok) )?(?:tesekkur\\w*|sag ?ol\\w*|sagol\\w*|eyvallah|tsk|eline saglik|ellerine saglik)$EK")
     private val GUNAYDIN = Regex("gunaydin$EK|hayirli sabahlar$EK")
     private val GECE = Regex("(?:hadi )?(?:iyi geceler|tatli ruyalar|iyi uykular|ben (?:uyuyorum|yatiyorum))$EK")
@@ -22,7 +22,7 @@ internal object Sozler {
     private val SEVGI = Regex("(?:ben )?seni (?:cok )?seviyorum$EK|(?:cok )?tatlisin$EK|iyi ki varsin$EK")
     private val AFERIN = Regex("aferin(?: sana)?$EK|bravo(?: sana)?$EK|helal(?: olsun| sana)?$EK|(?:cok )?(?:zekisin|akillisin|iyisin)$EK")
 
-    private val GIZLI = Regex("(?:beni (?:surekli |hep )?dinliyor musun|(?:surekli |hep )dinliyor musun(?: beni)?|(?:sesimi|konustuklarimi|konusmalarimi|beni) (?:kaydediyor|sakliyor|dinliyor|gonderiyor) musun|(?:konusmalarimi|mesajlarimi|konustuklarimi) kim(?:ler)? (?:goruyor|gorur|okuyor|okur|gorebilir|dinliyor)|(?:konustuklarimiz|soylediklerim|mesajlarim)(?: \\w+)? (?:gizli mi|kaydediliyor mu|nereye gidiyor)|gizli mi konustuklarimiz|(?:verilerim|bilgilerim) (?:guvende mi|nereye gidiyor)|beni (?:kaydediyor|gozetliyor) musun)")
+    private val GIZLI = Regex("(?:beni (?:surekli |hep )?dinliyor musun|(?:surekli |hep )dinliyor musun(?: beni)?|(?:sesimi|konustuklarimi|konusmalarimi|beni) (?:kaydediyor|sakliyor|dinliyor|gonderiyor) musun|(?:konusmalarimi|mesajlarimi|konustuklarimi) kim(?:ler)? (?:goruyor|gorur|okuyor|okur|gorebilir|dinliyor)|(?:konustuklarimiz|soylediklerim|mesajlarim)(?: \\w+)? (?:gizli mi|kaydediliyor mu|nereye gidiyor)|gizli mi konustuklarimiz|(?:verilerim|bilgilerim|gizliligim) (?:guvende mi|nereye gidiyor)|beni (?:kaydediyor|gozetliyor) musun)")
     private val INTERNETSIZ = Regex("internet(?:im)? (?:yokken|kapaliyken|olmayinca) (?:de |da )?(?:calisir|calisiyor|konusur|konusabilir) (?:musun|misin)|(?:sen )?(?:cevrimdisi|internetsiz) (?:misin|calisir misin)|internet(?:siz|in olmadan| olmadan) (?:de )?(?:calisiyor|calisir|calisabilir|konusabilir)\\w* (?:musun|misin)")
     private val TAMAM = Regex("(?:tamam|peki|anladim|tamamdir|hmm+|hm|ok|okey|iyi|guzel|super)(?: (?:tamam|peki|anladim|tini|o zaman))?")
 

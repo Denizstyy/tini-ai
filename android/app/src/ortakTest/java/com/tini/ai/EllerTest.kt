@@ -704,6 +704,29 @@ class EllerTest {
         assertNull(eller.yap("ne alsam bilemedim telefon")); assertNull(eller.yap("öğretmenim bana haksızlık yaptı"))
     }
 
+    @Test fun anlatilan_sey_istek_sanilmaz() {
+        for (x in listOf("yağmur yağınca mutlu oluyorum", "kar yağsa da okul tatil olsa", "haberleri izlemeyi sevmiyorum", "resim yapmayı öğrenmek istiyorum", "bana kedi çizmeyi öğret", "ona mesaj atsam mı", "anneme mesaj atsam mı", "telefonu sessize almayı unuttum", "ses kısıldı"))
+            assertNull(x, eller.yap(x))
+        assertTrue(eller.yap("telefonu sessize al") != null); assertTrue(eller.yap("bana kedi çiz") is ElSonucu.Ciz); assertTrue(eller.yap("yarın yağmur yağar mı") != null)
+    }
+
+    @Test fun alan_kodu_oneri_ve_taban() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("0216 neresi", "Anadolu"); der("0312 nerenin kodu", "Ankara"); der("bursa alan kodu kaç", "0224"); der("izmit'in telefon kodu", "0262"); der("0380 neresi", "Düzce"); der("istanbul alan kodu", "0212", "0216")
+        assertNull(eller.yap("300 neresi")); der("kaç il var", "81")
+        der("dizi öner", "Şunlara bak"); der("bana güzel bir oyun öner", "XOX"); der("müzik önerir misin", "YouTube'da")
+        der("1011 onluk tabanda kaç", "11"); der("xiv kaç eder", "14"); assertNull(eller.yap("mil kaç"))
+    }
+
+    @Test fun masal_yas_ve_burc() {
+        fun der(soz: String, vararg gecen: String) = (eller.yap(soz) as? ElSonucu.Cevap)?.metin.let { c -> gecen.forEach { assertTrue("$soz: $c", c != null && it in c) } }
+        der("bana kısa bir masal anlat", "."); der("masal nedir", "olağanüstü"); assertNull(eller.yap("uzay masalı anlat"))
+        der("kaç yaşındayım", "söylememiştin"); der("burcum ne", "bilmiyorum"); der("doğum günüm 5 mayıs 2010", "16 yaşındasın", "5 Mayıs", "Her yıl"); der("kaç yaşındayım", "16"); der("burcum ne", "Boğa"); der("kaç yaşına gireceğim", "17")
+        der("doğum günüme kaç gün var", "gün var"); der("3 mart 2012 doğumluyum", "14 yaşındasın"); der("kaç yaşındayım", "14")
+        for (x in listOf("5 mayıs 2010 ne oldu", "31 şubat 2010 doğum günüm", "12 ocak 2030 doğum günüm")) assertNull(x, eller.yap(x))
+        der("yarın sabah alarm kurma", "kurmuyorum"); der("nasıl yedek alırım", "Ayarlar"); der("nasılsın iyi misin", "?")
+    }
+
     @Test fun gunluk_dolunca_onemli_kayitlar_kalir() {
         val kalan = listOf("2026-01-01 hedef 100 soru", "2026-01-01 borc 50 Ali", "2026-01-01 para 500", "2026-01-01 yok 1 özürsüz", "2026-01-01 kitap 1 Nutuk", "2026-01-01 gunce 1 bugün maç yaptık", "2026-01-01 gunce 1 bugün maç yaptık")
         val gun = LocalDate.of(2026, 1, 2)

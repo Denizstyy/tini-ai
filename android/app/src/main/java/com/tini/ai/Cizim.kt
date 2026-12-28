@@ -30,7 +30,7 @@ object Cizim {
 
     fun istek(t: String): Istek? {
         if (YETENEK.matches(t) && ("ciz" in t || "resim" in t)) return Istek.KONUSUZ
-        if (!ISTEK.containsMatchIn(t) || DEGIL.containsMatchIn(t)) return null
+        if (!ISTEK.containsMatchIn(t) || DEGIL.containsMatchIn(t) || Regex("\\b(?:ciz|yap)\\w* (?:nasil )?ogren\\w*|\\bogret\\w*$").containsMatchIn(t)) return null
         val cizle = CIZLE_BITER.containsMatchIn(t)
         if (!cizle && (SORU.containsMatchIn(t) || IS.containsMatchIn(t) && !YAPLA_BITER.containsMatchIn(t))) return null
         if (VAR_OLAN.containsMatchIn(t) && !Regex("\\bciz(?!di)").containsMatchIn(t)) return null

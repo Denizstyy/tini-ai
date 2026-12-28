@@ -198,8 +198,20 @@ class Okul(
             val n = m.groupValues[2].toIntOrNull() ?: (SIRA.split('|').indexOf(m.groupValues[3]) + 1)
             return if (n in 1..l.size) "$ad $n. dersin ${l[n - 1]}." else "$ad ${l.size} dersin var: ${l.joinToString()}."
         }
-        Regex("(\\w+(?: \\w+)?) ders(?:im|imiz|i)? (?:ne zaman|hangi gun(?:ler|leri)?|ne gunu)(?: var)?").matchEntire(t)?.let { m ->
-            val d = m.groupValues[1].takeIf { it in DERSLER } ?: return null
+        Regex("(?:haftada (?:kac (?:saat|ders|kere|kez) )(\\w+(?: \\w+){0,3}?)|(\\w+(?: \\w+){0,3}?) (?:dersi )?haftada kac (?:saat|ders|kere|kez))(?: ders\\w*)?(?: (?:var|goruyoruz|aliyoruz|isliyoruz))?").matchEntire(t)?.let { m ->
+            val d = m.groupValues.drop(1).first { it.isNotEmpty() }.takeIf { it in DERSLER } ?: return null
+            if (program().isEmpty()) return BOS
+            val n = program().values.sumOf { l -> l.count { sade(it).startsWith(d) } }
+            return if (n == 0) "Ders programında böyle bir ders yok." else "Haftada $n saat var: " + program().mapNotNull { (g, l) -> l.count { sade(it).startsWith(d) }.takeIf { it > 0 }?.let { "${gunAdi(g)} $it" } }.joinToString() + "."
+        }
+        Regex("(?:haftanin |benim )?en (bos|dolu|yogun|rahat|kisa|uzun) (?:okul )?gun(?:um|umuz|u)?(?: (?:hangisi|hangi gun|ne|ne zaman))?|(?:haftanin |benim )?hangi gun(?:um|umuz)? (?:daha |en )?(bos|dolu|yogun|rahat)").matchEntire(t)?.let { m ->
+            if (program().isEmpty()) return BOS
+            val az = m.groupValues.drop(1).first { it.isNotEmpty() } in setOf("bos", "rahat", "kisa")
+            val n = program().values.map { it.size }.let { if (az) it.min() else it.max() }
+            return "Ders programına göre en ${if (az) "az" else "çok"} dersin ${program().filter { it.value.size == n }.keys.joinToString(transform = ::gunAdi)} günü: $n ders."
+        }
+        Regex("(\\w+(?: \\w+){0,3}?)(?: ders(?:im|imiz|i)?)? (?:ne zaman|hangi gun(?:ler|leri)?|ne gunu)(?: var)?").matchEntire(t)?.takeIf { it.groupValues[1] in DERSLER }?.let { m ->
+            val d = m.groupValues[1]
             if (program().isEmpty()) return BOS
             val g = program().filter { (_, l) -> l.any { sade(it).startsWith(d) } }.keys
             return if (g.isEmpty()) "Ders programında böyle bir ders yok." else "${g.joinToString(transform = ::gunAdi)} günü var."
@@ -222,7 +234,7 @@ class Okul(
             val i = s.bas.indices.drop(1).filter { ChronoUnit.MINUTES.between(s.bas[it - 1].plusMinutes(s.sure), s.bas[it]) >= 25 }.firstOrNull() ?: return "Söylediğin ders saatlerinde uzun bir ara göremiyorum."
             return "Öğle arası ${saatYaz(s.bas[i - 1].plusMinutes(s.sure))} ile ${saatYaz(s.bas[i])} arasında."
         }
-        if (!Regex("(?:teneffus|zil)(?:e)? (?:ne zaman|kacta|kac dakika (?:var|kaldi)|ne kadar (?:var|kaldi))(?: (?:cal\\w*|bas\\w*))?|(?:ders|zil) ne zaman (?:bitiyor|bitecek|caliyor|calacak)|dersin bitmesine (?:kac dakika|ne kadar) (?:var|kaldi)").matches(t)) return null
+        if (!Regex("(?:teneffus|zil)(?:e)? (?:ne zaman|kacta|kaca|kac dakika (?:var|kaldi)|ne kadar (?:var|kaldi))(?: (?:cal\\w*|bas\\w*))?|(?:ders|zil) ne zaman (?:bitiyor|bitecek|caliyor|calacak)|dersin bitmesine (?:kac dakika|ne kadar) (?:var|kaldi)").matches(t)) return null
         if (program().isEmpty()) return BOS
         val l = program()[simdi().dayOfWeek] ?: return "Bugün dersin yok."
         val s = saatler() ?: return SAAT_BOS

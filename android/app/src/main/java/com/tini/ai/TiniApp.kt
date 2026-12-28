@@ -103,7 +103,7 @@ class TiniApp : Application() {
         temizlik = kapsam.launch(Dispatchers.IO) { synchronized(resimKilidi) { resimler.temizle(sohbet.resimler + arsiv.resimler() + sohbet.resimler + setOfNotNull(taslak.value)) } }
     }
 
-    private val yedek get() = Yedek(ayarlar, notlar, hafiza, liste, hatirlaticilar, sohbet, dersler, takvim, puanlar, gunlukler, kartlar, arsiv)
+    private val yedek get() = Yedek(ayarlar, notlar, hafiza, liste, hatirlaticilar, sohbet, dersler, takvim, puanlar, gunlukler, kartlar, arsiv, yanlislar)
 
     /** Yedeği seçilen dosyaya yazar; olup biteni söyleyen cümleyi döner. */
     fun yedekAl(adres: Uri): String = try {
