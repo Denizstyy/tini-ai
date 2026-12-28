@@ -233,17 +233,25 @@ fun SohbetEkrani(ustte: Boolean, konusIstendi: Boolean = false, konusuldu: () ->
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).statusBarsPadding()) {
+            val ekranBoyu = androidx.compose.ui.platform.LocalConfiguration.current
+            // Yan çevrilmiş telefonda sahne ekranın yarısını kaplar, konuşma görünmezdi: Tini başlıkta durur.
+            val alcak = ekranBoyu.screenHeightDp < 480
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Tini", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
+                    Text("Tini", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, modifier = Modifier.semantics { heading() })
                     Text(halYazisi(baslikta), fontSize = 14.sp, maxLines = 2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
-                if (mesajlar.isNotEmpty()) TextButton(onClick = sohbet::yeniSohbet) { Text("Yeni sohbet", color = MaterialTheme.colorScheme.onPrimaryContainer) }
+                if (alcak) CanliTini(durum, Modifier.size(96.dp, 72.dp)) { }
+                // Dar ekranda ve büyük yazıda "Tini" ile "Hazırım" harf harf bölünmesin.
+                val dar = ekranBoyu.screenWidthDp / ekranBoyu.fontScale < 260
+                if (mesajlar.isNotEmpty()) TextButton(onClick = sohbet::yeniSohbet) {
+                    Text(if (dar) "Yeni" else "Yeni sohbet", if (dar) Modifier.semantics { contentDescription = "Yeni sohbet" } else Modifier, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
                 TextButton(onClick = ayarlaraGit) { Text("Ayarlar", color = MaterialTheme.colorScheme.onPrimaryContainer) }
             }
             // Klavye açıkken sahne küçülür ki yazılanlar görünsün.
             val klavye = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).getBottomDp() > 120
-            CanliTini(durum, Modifier.fillMaxWidth().height(if (klavye) 72.dp else 168.dp)) { }
+            if (!alcak) CanliTini(durum, Modifier.fillMaxWidth().height(if (klavye) 72.dp else if (ekranBoyu.screenHeightDp < 680) 128.dp else 168.dp)) { }
         }
         NotaSeridi(mesajlar.lastOrNull { !it.ben }?.metin.orEmpty(), mesgul)
         if (model != ModelHali.Hazir) ModelKarti(Modifier.padding(16.dp))
@@ -757,7 +765,7 @@ fun AyarEkrani(izinler: Izinler, geri: () -> Unit) {
             IsimAlani(ayar.isim)
             var sehir by remember(ayar.sehir) { mutableStateOf(ayar.sehir) }
             OutlinedTextField(
-                sehir, { sehir = it.take(60) }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Şehrin (hava durumu için)") }, singleLine = true,
+                sehir, { sehir = it.take(60) }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Şehrin", maxLines = 1) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { app.ayarlar.degistir { it.copy(sehir = sehir.trim()) }; defaultKeyboardAction(ImeAction.Done) }),
                 trailingIcon = if (sehir.trim() == ayar.sehir) null else ({ TextButton({ app.ayarlar.degistir { it.copy(sehir = sehir.trim()) } }) { Text("Kaydet") } }),

@@ -38,6 +38,12 @@ class EkranTest : EkranDenemesi() {
         assertEquals(Hal.BOS, app.sohbet.durum.value.hal)
     }
 
+    @Test @Config(sdk = [35], qualifiers = "w360dp-h640dp-320dpi", fontScale = 2f) fun kucuk_ekran_kocaman_yazi() {
+        sohbetli(); ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java)).use { s -> bekle(); s.onActivity { val v = it.window.decorView; cek(v, "26-kucuk", 720, 1280); assertTrue(yazilar(v), "Yeni" in yazilar(v) && "Sonuç 144." in yazilar(v)) } }
+    }
+    @Test @Config(sdk = [35], qualifiers = "w740dp-h360dp-land-320dpi") fun yan_cevrilince_konusma_gorunur() {
+        sohbetli(); ActivityScenario.launch<AnaEkran>(Intent(app, AnaEkran::class.java)).use { s -> bekle(); s.onActivity { val v = it.window.decorView; cek(v, "27-yan", 1480, 720); assertTrue(yazilar(v), "Yeni sohbet" in yazilar(v) && "Sonuç 144." in yazilar(v)) } }
+    }
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun kurulum() = ekran("1-kurulum")
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun bos_sohbet() = ekran("2-bos") { modeller(); app.ayarlar.degistir { it.copy(kurulduMu = true, isim = "Deniz") } }
     @Test @Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi") fun kod_kutuda_durur() = ekran("13-kod") {
