@@ -158,6 +158,18 @@ class SohbetTest {
         assertFalse(sohbet.geriYukle(listOf(Mesaj(true, "başka")))); assertEquals("eski", sohbet.mesajlar.value[0].metin)
     }
 
+    @Test fun kural_takilirsa_soru_modele_gider() {
+        val yok = "http://127.0.0.1:1"
+        val bozuk = object : Telefon by SahteTelefon() { override fun fener(acik: Boolean): Boolean = throw NumberFormatException("çok uzun") }
+        val eller = Eller(bozuk, Internet(yok, yok, yok, yok, yok), BellekNot(), BellekNot(), BellekHatirlatici(), { Ayar() }, {})
+        var soruldu = 0
+        val s = Sohbet(kapsam, { Ayar() }, eller, Zihin({ goz, _ -> soruldu++; sunucu.adres(goz) }, resimOku = { it.toByteArray() }), { throw SesHatasi("ses yok") }, defter, ressam, {})
+        s.yaz("feneri aç")
+        val son = System.nanoTime() + 10_000_000_000
+        while (s.mesgul && System.nanoTime() < son) Thread.sleep(5)
+        assertEquals(1, soruldu)
+    }
+
     @Test fun gosterilen_resme_zihin_bakar_eller_karismaz() {
         de("Feneri aç", "1-foto.jpg")
         assertEquals("söz resme söylendi", emptyList<String>(), telefon.olan)

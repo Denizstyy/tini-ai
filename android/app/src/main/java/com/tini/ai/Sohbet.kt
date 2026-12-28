@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.DateTimeException
 import java.util.concurrent.atomic.AtomicBoolean
 
 enum class Hal { BOS, UYAN, DINLE, DUSUN, CIZ, KONUS }
@@ -285,7 +286,7 @@ class Sohbet(
         if (resim != null) goster(aktif, Durum(Hal.DUSUN, "Resme bakıyorum…"))
         else if (_durum.value.hal != Hal.DUSUN) goster(aktif, Durum(Hal.DUSUN, "Düşünüyorum…"))
         // Resimle gelen söz resme söylenmiştir: "feneri aç" yazan bir tabela fener açtırmasın.
-        val el = if (resim != null) null else eller.yap(soz, resme = Zihin.bakilan(gecmis, null) != null) { goster(aktif, Durum(Hal.DUSUN, "$it…")) }
+        val el = if (resim != null) null else kuraldan(soz, gecmis, aktif)
         if (!aktif()) return Sonrasi(bitir = true)
         if (el is ElSonucu.Ciz) {
             // "Feneri aç ve kedi çiz": fener yandı bile; çizmek dakikalar sürebildiğinden önce o söylenir.
@@ -329,6 +330,13 @@ class Sohbet(
         }
         soyle(Mesaj(false, CIZDIM, resim = r.ad, tarif = r.tarif), sesli, aktif)
         return Sonrasi(kalan = Durum(balon = CIZDIM, resim = r.ad))
+    }
+
+    /** Kurallar beklenmedik bir sayıya ya da tarihe takılırsa soru cevapsız kalmaz, modele gider. */
+    private fun kuraldan(soz: String, gecmis: List<Mesaj>, aktif: () -> Boolean): ElSonucu? = try {
+        eller.yap(soz, resme = Zihin.bakilan(gecmis, null) != null) { goster(aktif, Durum(Hal.DUSUN, "$it…")) }
+    } catch (e: Exception) {
+        if (e is NumberFormatException || e is ArithmeticException || e is DateTimeException || e is IndexOutOfBoundsException) null else throw e
     }
 
     /** Hazır bir sözü sohbete yazar, istenirse okur. */
