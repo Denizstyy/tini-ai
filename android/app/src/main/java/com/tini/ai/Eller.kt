@@ -265,7 +265,7 @@ class Eller(
     }
 
     private fun tek(soz: String, t: String, resme: Boolean, anlat: (String) -> Unit): ElSonucu? =
-        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: selam(t) ?: (Metinler.bil(t) ?: Deyimler.bil(t))?.let(::cevap) ?: (Ogretmen.bil(t) ?: Merak.bil(t, simdi().toLocalDate()) { eglence.sec(it) - 1 } ?: Oneri.bil(t, gunluk?.kitaplar().orEmpty()) { eglence.sec(it) - 1 })?.let(::cevap) ?: (if (resme) null else dersSorusu(soz, t)) ?: saatTarih(t, resme) ?: ozet(t) ?: karneIsi(t) ?: gunluk?.yap(soz, t)?.let(::cevap) ?: (if (resme) null else Hatira(hafiza, simdi).yap(soz, t))?.let(::cevap) ?: kart(soz, t) ?: (if ("ortak" in t) tatil(t) else null) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t, soz) ?: ertele(t) ?: hatirla(soz, t) ?: paylas(t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: calisma(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
+        (if (YAZI.containsMatchIn(soz)) yazdir(soz) else null) ?: cizim(soz, t) ?: (if (resme) null else resimSor(t)) ?: selam(t) ?: (Metinler.bil(t) ?: Deyimler.bil(t))?.let(::cevap) ?: (Ogretmen.bil(t) ?: Merak.bil(t, simdi().toLocalDate()) { eglence.sec(it) - 1 } ?: Yasam.bil(t) ?: Oneri.bil(t, gunluk?.kitaplar().orEmpty()) { eglence.sec(it) - 1 })?.let(::cevap) ?: (if (resme) null else dersSorusu(soz, t)) ?: saatTarih(t, resme) ?: ozet(t) ?: karneIsi(t) ?: gunluk?.yap(soz, t)?.let(::cevap) ?: (if (resme) null else Hatira(hafiza, simdi).yap(soz, t))?.let(::cevap) ?: kart(soz, t) ?: (if ("ortak" in t) tatil(t) else null) ?: okulIsi(soz, t) ?: gunSay(t) ?: yardim(t) ?: tekrar(t) ?: eglen(t, soz) ?: ertele(t) ?: hatirla(soz, t) ?: paylas(t) ?: alisveris(soz, t) ?: not(soz, t) ?: unutma(soz, t) ?: kendi(soz, t) ?: alarm(t) ?: calisma(t) ?: sayac(t) ?: fener(t) ?: muzik(t) ?: ses(t)
             ?: durum(t) ?: birim(t) ?: gunes(t, anlat) ?: havaSor(soz, t, anlat) ?: doviz(t, anlat) ?: hesap(t) ?: harita(soz, t) ?: youtube(soz, t) ?: arama(soz, t, anlat)
             ?: numara(t) ?: mesaj(soz) ?: kisiAra(soz, t) ?: telefonAyari(t) ?: kamera(t) ?: ac(soz, t) ?: kapat(soz, t) ?: if (resme) null else guncel(soz, t, anlat) ?: bilgi(soz, t, anlat)
 
@@ -754,6 +754,10 @@ class Eller(
     private fun oyun(soz: String): ElSonucu? = oyunSec(soz.replace(DERSTEN, "$1 "))
 
     private fun oyunSec(t: String): ElSonucu? = when {
+        Regex("(?:hadi |gel |bir |bi )*(?:x ?o ?x|sos|uc tas|tic tac toe|iks o iks)(?: (?:oyna\\w*|oyunu|ac|yap\\w*))*(?: misin| mi)?").matches(t) -> xox("Sen ❌, ben ⭕. ", Xox.BOS)
+        Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:fen|fen bilimleri|biyoloji|fizik)(?: (?:dersi|sorusu|sorulari|soru|sor\\w*|sinavi|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, Ogretmen::fenSorusu)
+        Regex("(?:hadi |bana |beni |bir |bi |biraz )*matematik yarismasi(?: yap\\w*)?").matches(t) -> carpim("", 0)
+        Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:\\d{1,2} soruluk |karisik )?(?:test|yarisma|sinav) (?:yap\\w*|hazirla\\w*)(?: misin| mi)?").matches(t) -> oyunSec("genel kultur sorusu sor")
         Regex("(?:hadi |gel |bir )*tas kagit makas(?: (?:oyna\\w*|yap\\w*|var misin))?(?: misin| mi)?").matches(t) -> tasKagit("Taş, kâğıt, makas! Sen ne seçtin?")
         Regex("(?:hadi |gel |bir )*(?:sayi )?tahmin\\w*(?: (?:oyunu|oyna\\w*))*(?: misin| mi)?|aklindan (?:bir )?sayi tut\\w*(?: misin)?").matches(t) -> tahmin("1 ile 100 arasında bir sayı tuttum. Tahmin et!", eglence.sec(100), 1)
         Regex("(?:aklindan )?(\\d{1,3}) ?(?:ile|den|dan|ten|tan|la|le)? (\\d{1,3}) ?(?:e|a|ye|ya)? ?(?:arasi(?:nda|ndan)?|kadar) (?:bir )?sayi tut\\w*(?: misin)?").matches(t) -> Regex("\\d+").findAll(t).map { it.value.toInt() }.toList().sorted().let { (a, b) -> if (b - a < 2) null else tahmin("$a ile $b arasında bir sayı tuttum. Tahmin et!", a - 1 + eglence.sec(b - a + 1), 1) }
@@ -769,9 +773,11 @@ class Eller(
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:tarih|inkilap)(?: (?:dersi|sorusu|sorulari|soru|calis\\w*|sor\\w*|sinavi|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, Bilgiler::tarihSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:turkce|yazim|(?:zit|es) anlam\\w*|dil bilgisi)(?: (?:dersi|sorusu|sorulari|soru|sor\\w*|sinavi|yap\\w*))+(?: misin| mi)?").matches(t) && Regex("\\bsor").containsMatchIn(t) -> sinav("", 0, DilBilgisi::turkceSorusu)
         Regex("(?:hadi |bana |beni |bir |bi |biraz )*(?:(?:genel kultur|bilgi)(?: (?:yarismasi|sorusu|sorulari|soru|oyna\\w*|oyunu|sor\\w*|yap\\w*))+|(?:bir )?soru(?:lar)? sor\\w*)(?: misin| mi)?").matches(t) -> sinav("", 0, Bilgiler::genelSoru)
-        Regex("(?:hadi |gel |bir |bi )*oyun (?:oyna\\w*|ac\\w*|oynat\\w*)(?: misin| mi)?|hangi oyunlar\\w*(?: .*)?|(?:canim )?(?:cok )?sikil(?:dim|iyorum|iyor)|canim (?:cok )?sikiliyor").matches(t) -> sor("Oynayalım mı? Taş kâğıt makas, sayı tahmin, çarpım tablosu, adam asmaca, genel kültür, edebiyat, coğrafya, başkent, plaka, element, İngilizce kelime ya da bilmece: hangisi?", serbest = true) { _, c ->
+        Regex("(?:hadi |gel |bir |bi |benimle )*oyun (?:oyna\\w*|ac\\w*|oynat\\w*)(?: misin| mi)?|hangi oyunlar\\w*(?: .*)?|(?:canim )?(?:cok )?sikil(?:dim|iyorum|iyor)|canim (?:cok )?sikiliyor").matches(t) -> sor("Oynayalım mı? XOX, taş kâğıt makas, sayı tahmin, çarpım tablosu, adam asmaca, genel kültür, edebiyat, coğrafya, başkent, plaka, element, İngilizce kelime ya da bilmece: hangisi?", serbest = true) { _, c ->
             when {
                 Regex("\\btas\\b|\\bkagit\\b|\\bmakas\\b").containsMatchIn(c) -> oyun("tas kagit makas")
+                Regex("\\bx ?o ?x\\b|uc tas").containsMatchIn(c) -> oyun("xox")
+                Regex("\\bfen\\b").containsMatchIn(c) -> oyun("fen sorusu sor")
                 "tahmin" in c || Regex("\\bsayi\\b").containsMatchIn(c) -> oyun("sayi tahmin")
                 "carpim" in c || "matematik" in c -> oyun("carpim tablosu sor")
                 "asmaca" in c -> eglen("adam asmaca")
@@ -799,6 +805,22 @@ class Eller(
         } else {
             val ben = eglence.sec(3) - 1
             tasKagit("Ben ${TAS[ben]} dedim. " + (if (sen == ben) "Berabere!" else if ((sen + 1) % 3 == ben) "Ben kazandım!" else "Sen kazandın!") + " Bir daha seç ya da \"yeter\" de.")
+        }
+    }
+
+    private fun xox(once: String, tahta: String): ElSonucu = sor("$once\n${Xox.ciz(tahta)}\nHangi kare? 1 ile 9 arası bir sayı söyle.", serbest = true) { _, c ->
+        val yer = Regex("(?:\\w+ )?([1-9])(?: \\w+)?").matchEntire(c)?.groupValues?.get(1)?.toInt()?.minus(1)
+        if (yer == null) {
+            if (Regex("(?:yeter|bitir|pes|dur|birak)\\w*(?: artik| ediyorum| ettim)?").matches(c)) cevap("Tamam, bıraktık. İyi oynadın!") else null
+        } else if (tahta[yer] != '.') xox("Orası dolu. ", tahta) else {
+            val sen = Xox.koy(tahta, yer, 'x')
+            if (Xox.kazanan(sen) == 'x') cevap("${Xox.ciz(sen)}\nKazandın, tebrikler! Bir daha istersen \"xox\" de.")
+            else if (Xox.doldu(sen)) cevap("${Xox.ciz(sen)}\nBerabere! Bir daha istersen \"xox\" de.")
+            else {
+                val h = Xox.hamle(sen) { eglence.sec(it) - 1 }
+                val ben = Xox.koy(sen, h, 'o')
+                if (Xox.kazanan(ben) == 'o') cevap("${Xox.ciz(ben)}\nBen kazandım! Bir daha istersen \"xox\" de.") else xox("Ben ${h + 1} dedim. ", ben)
+            }
         }
     }
 
@@ -1504,7 +1526,7 @@ class Eller(
             "şu an gerçek bir insana ihtiyacın var. Lütfen hemen 112'yi ara ya da güvendiğin birine haber ver ve yalnız kalma."
         private val GUNCEL = Regex(
             "\\b(dolar|euro|avro|sterlin|altin|gram altin|ceyrek altin|bitcoin|borsa|benzin|mazot)\\w* (ne kadar|kac|kuru|fiyat|ne oldu)|\\bdoviz|" +
-                "\\b(son dakika|haberler\\w*( ne|de ne)?|gundem\\w*) |\\b(?:(?:hangi mac\\w*|kimin maci) var\\b|mac var mi\\b)|\\bmaclar(?:i)? (?:ne|neler|hangileri|kacta)|\\bmac\\w* (kac kac|sonucu|ne zaman|skoru|kim kazandi)|\\bkim kazandi|\\bpuan durumu|\\bkac kac (?:bitti)?|\\basgari ucret|^(?!turkiye|dunya)\\w+(?: \\w{2,3})? nufusu (?:kac|ne kadar|$)|^gram altin $|\\bteknik direktoru kim|^(?:turkiye(?:nin)? |su anki )?(?:cumhurbaskani|milli egitim bakani|bakan) kim |\\b(?:otobus|feribot|vapur|tren|ido|budo)\\w* saatleri|" +
+                "\\b(son dakika|haberler\\w*( ne|de ne)?|gundem\\w*) |\\b(?:(?:hangi mac\\w*|kimin maci) var\\b|mac var mi\\b)|\\bmaclar(?:i)? (?:ne|neler|hangileri|kacta)|\\bmac\\w* (kac kac|sonucu|ne zaman|skoru|kim kazandi)|\\bkim kazandi|\\bpuan durumu|\\bkac kac (?:bitti)?|\\basgari ucret|\\bkac (?:kere|kez|defa) sampiyon|^(?!tini |sen |ben |biz |siz |o |bu |\\w+[iu]?m |.*\\w+[iu]m )\\w{3,}(?: \\w{3,})? kac yasinda $|^(?!turkiye|dunya)\\w+(?: \\w{2,3})? nufusu (?:kac|ne kadar|$)|^gram altin $|\\bteknik direktoru kim|^(?:turkiye(?:nin)? |su anki )?(?:cumhurbaskani|milli egitim bakani|bakan) kim |\\b(?:otobus|feribot|vapur|tren|ido|budo)\\w* saatleri|" +
                 "\\b(vizyonda|deprem (oldu|mu oldu)|fiyati ne|fiyati kac|kac lira(?! (?:olur|eder|kalir|kaldi|harcadim|yapar))) ",
         )
         internal const val BILDIRIM_YOK = " Ama bildirim iznim yok, duymayabilirsin; Ayarlar'dan izin ver."

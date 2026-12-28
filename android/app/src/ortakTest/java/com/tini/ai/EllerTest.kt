@@ -573,4 +573,27 @@ class EllerTest {
         der("tyt kaç soru", "120 soru"); der("lgs'de kaç soru var", "90 soru"); der("yks'de kaç yanlış bir doğruyu götürür", "4 yanlış")
         for (x in listOf("almanca çalışacağım", "korece öğrenmek istiyorum", "kitap mı okusam film mi izlesem acaba bugün evde", "bana arkadaş öner")) assertNull(x, eller.yap(x))
     }
+
+    @Test fun xox_ve_fen_sorusu() {
+        der("xox oynayalım", "Sen ❌"); der("5", "❌"); der("5", "Orası dolu"); der("yeter", "İyi oynadın")
+        // Her oyun kurallı biter; Tini elindeki kazancı kaçırmaz, ara sıra da yenilir.
+        val son = HashMap<Char?, Int>()
+        for (i in 0 until 600) {
+            val z = Random(i); var t = Xox.BOS
+            while (Xox.kazanan(t) == null && !Xox.doldu(t)) {
+                t = Xox.koy(t, t.indices.filter { t[it] == '.' }.random(z), 'x'); if (Xox.kazanan(t) != null || Xox.doldu(t)) break
+                val h = Xox.hamle(t) { z.nextInt(it) }; assertEquals('.', t[h]); t = Xox.koy(t, h, 'o')
+            }
+            son.merge(Xox.kazanan(t), 1, Int::plus)
+        }
+        assertTrue("$son", (son['o'] ?: 0) > (son['x'] ?: 0) && (son['x'] ?: 0) > 0); assertEquals(2, Xox.hamle("oo.xx....") { 1 }); assertEquals(5, Xox.hamle("o..xx....") { 1 })
+        der("fen sorusu sor", "?"); der("yeter", "doğru yaptın"); der("bilgi yarışması yapalım", "?"); der("yeter", "doğru yaptın")
+        for (i in 0 until 30) { val s = Ogretmen.fenSorusu { i % it }; assertTrue(s.metin, s.metin.endsWith("?") && s.kabul.all { it == com.tini.ai.sade(it) }) }
+    }
+
+    @Test fun saglik_yemek_ve_okul_hayati() {
+        der("başım ağrıyor", "112"); der("midem bulanıyor", "Azar azar"); der("ateşim var", "38 derece"); der("ambulans numarası kaç", "112"); der("polis numarası kaç", "112"); der("kilom 60 boyum 1.70", "20,8"); der("boyum 170 kilom 60 ideal mi", "20,8")
+        der("kilo vermek istiyorum", "diyet listesi vermem"); der("bir elma kaç kalori", "95"); der("kaç kalori pilav", "130"); der("acıktım", "yumurta"); der("sunum nasıl hazırlanır", "ana fikrini"); der("ödevimi yap", "fotoğrafını"); der("matematik nasıl çalışılır", "yanlışlarını")
+        for (x in listOf("kalbim kırıldı", "babam kaç kalori", "elma aldım", "boyum uzasın istiyorum")) assertNull(x, eller.yap(x))
+    }
 }

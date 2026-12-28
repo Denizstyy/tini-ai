@@ -50,6 +50,40 @@ internal object Ogretmen {
 
     /** Sorusu, kabul edilen cevapları (sadeleşmiş) ve doğrusu. */
     class Soru(val metin: String, val kabul: List<String>, val dogru: String)
+    /** Cevabı tek söz olan fen soruları. */
+    private val FEN = """
+        Vücudun en büyük atardamarının adı ne?|aort|Aort.
+        Bitkiler hangi olayla besin üretir?|fotosentez|Fotosentez.
+        Hücrenin enerji üreten organeli hangisi?|mitokondri|Mitokondri.
+        Hücrede protein hangi organelde üretilir?|ribozom|Ribozom.
+        Kanda oksijen taşıyan hücre hangisi?|alyuvar;eritrosit|Alyuvar.
+        Vücudu mikroplara karşı savunan kan hücresi hangisi?|akyuvar;lokosit|Akyuvar.
+        Kuvvetin birimi ne?|newton;nivton|Newton.
+        İşin ve enerjinin birimi ne?|joule;jul|Joule.
+        Elektrik akımının birimi ne?|amper|Amper.
+        Gerilimin birimi ne?|volt|Volt.
+        Direncin birimi ne?|ohm;om|Ohm.
+        Gücün birimi ne?|watt;vat|Watt.
+        Sıvının gaza dönüşmesine ne denir?|buharlasma|Buharlaşma.
+        Gazın sıvıya dönüşmesine ne denir?|yogusma;yogunlasma|Yoğuşma.
+        Katının sıvı olmadan gaza dönüşmesine ne denir?|sublimlesme;sublimasyon|Süblimleşme.
+        Katının sıvıya dönüşmesine ne denir?|erime|Erime.
+        DNA'daki yapı birimlerinin adı ne?|nukleotit;nukleotid|Nükleotit.
+        İnsanda kaç kromozom bulunur?|46|46.
+        Atomun çekirdeğindeki artı yüklü parçacık hangisi?|proton|Proton.
+        Atomun çekirdeğindeki yüksüz parçacık hangisi?|notron|Nötron.
+        Atomun eksi yüklü parçacığı hangisi?|elektron|Elektron.
+        pH'ı 7'den küçük maddelere ne denir?|asit|Asit.
+        pH'ı 7'den büyük maddelere ne denir?|baz|Baz.
+        Kan şekerini düzenleyen insülin hangi organda üretilir?|pankreas|Pankreas.
+        Vücudun en büyük organı hangisi?|deri;cilt|Deri.
+        Havada en çok bulunan gaz hangisi?|azot;nitrojen|Azot.
+        Güneş'e en yakın gezegen hangisi?|merkur|Merkür.
+        Kızıl Gezegen hangisi?|mars|Mars.
+        Dünya'nın uydusu hangisi?|ay|Ay.
+        Örümceğin kaç bacağı vardır?|8;sekiz|Sekiz.
+    """.trimIndent().lines().map { it.split('|') }.map { (s, k, d) -> Soru(s, k.split(';'), d) }
+    fun fenSorusu(sec: (Int) -> Int): Soru = FEN[sec(FEN.size)]
     fun kelimeSorusu(sec: (Int) -> Int): Soru = KELIMELER[sec(KELIMELER.size)].let { (e, l) -> Soru("\"$e\" ne demek?", l.map(::sade), "\"$e\", ${l[0]} demek.") }
     fun baskentSorusu(sec: (Int) -> Int): Soru = BASKENTLER[sec(BASKENTLER.size)].let { (u, b) -> Soru("${nin(u)} başkenti neresi?", listOf(sade(b)), "${nin(u)} başkenti $b.") }
 }
