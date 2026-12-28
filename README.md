@@ -81,7 +81,7 @@ Hatırlatıcılar yalnızca bilgisayar ve Tini açıkken çalar. Kapalıyken zam
 
 Tini'nin telefonda tek başına çalışan hâli `android/` klasöründe. Bilgisayar gerekmez; zihni, kulağı ve sesi telefonun içindedir.
 
-**[Tini AI 1.3.2 APK'sını indir](apk/Tini-AI-1.3.2.apk)**, aç ve kur. Android "bilinmeyen kaynak" izni isterse ver. Eskisinin üstüne kurulur; sohbetin ve ayarların kalır.
+**[Tini AI 1.62.0 APK'sını indir](apk/Tini-AI-1.62.0.apk)**, aç ve kur. Android "bilinmeyen kaynak" izni isterse ver. Eskisinin üstüne kurulur; sohbetin ve ayarların kalır.
 
 - Ekranda, diğer uygulamaların üstünde dolaşır. **Dokun:** konuş ya da sustur. **Sürükle:** taşı. **Basılı tut:** menü.
 - Uygulamayı açınca sohbet ekranı gelir: yaz ya da mikrofona dokun. Sesli konuşmalar da burada görünür.
@@ -89,6 +89,8 @@ Tini'nin telefonda tek başına çalışan hâli `android/` klasöründe. Bilgis
   - uygulama, site ve YouTube açmak; harita; müzik, ses ve fener; pil durumu; hesap
   - alarm ("hafta içi her sabah yediye alarm kur"), sayaç ve hatırlatıcı ("yarın dokuzda ilacımı hatırlat", "her gün dokuzda ilacımı hatırlat")
   - alışveriş listesi ("listeye süt ve ekmek ekle", "listede ne var"), birim çevirme ("5 mil kaç kilometre"), gün sayma ("yılbaşına kaç gün var")
+  - okul: ders programı, sınav ve ödevler, notlar ve ortalama, devamsızlık; ders notları, formüllü sorular, İngilizce pratik
+  - günlük takip: çalışma, soru, hedef, kitap, su, spor, harcama ve borç; "Bugün" kartı ve son 7 gün grafiği
   - hava durumu, döviz, internette arama, Vikipedi'den bilgi
   - rehberden arama, SMS ve WhatsApp mesajı hazırlamak (arama ve gönderme tuşuna sen basarsın)
   - not almak, söylediğini aklında tutmak ("şunu unutma: kahveyi şekersiz severim"), fıkra ve bilmece
