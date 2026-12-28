@@ -26,11 +26,16 @@ internal object Matematik {
         Regex("(?:[Rr]om(?:a|en) rakamı\\S*\\s+)?([IVXLCDM]{2,15})(?:\\s+(?:kaç|ne|kaçtır|hangi sayı|nedir|roma rakamı kaç))+").matchEntire(soz.trim().trimEnd('?', '.'))?.let { m ->
             (1..3999).firstOrNull { roma(it) == m.groupValues[1] }?.let { return "${m.groupValues[1]} = $it." }
         }
+        // Küçük harfle: "mi", "di" gibi Türkçe parçalar sayı sanılmasın diye en az üç harf ve "kaç eder" ister.
+        Regex("(?:roma rakami\\w* )?([ivxlcdm]{3,15}) (?:kac(?:tir)?(?: eder)?|hangi sayi)").matchEntire(t)?.let { m ->
+            (1..3999).firstOrNull { roma(it).lowercase(java.util.Locale.ROOT) == m.groupValues[1] }?.let { return "${m.groupValues[1].uppercase(java.util.Locale.ROOT)} = $it." }
+        }
         val taban = TABAN.keys.sortedByDescending { it.length }.joinToString("|")
         Regex("(\\d{1,9})(?: (?:sayisi|sayisini|i|u|yi|yu|nin|in|un))? ($taban)(?: (?:sayi )?(?:taban|sistem)(?:da|de|inda|inde|a|e|ina|ine))(?: (?:kac\\w*|ne|nedir|cevir\\w*|yaz\\w*|nasil yazilir))?").matchEntire(t)?.let { m ->
             val b = TABAN.getValue(m.groupValues[2])
             return "${m.groupValues[1]}, ${m.groupValues[2]} tabanda ${m.groupValues[1].toInt().toString(b).uppercase()}."
         }
+        Regex("([01]{2,20})(?: (?:sayisi|sayisini|i|u))? onluk(?: (?:sayi )?(?:taban|sistem)(?:da|inda|a|e|de))?(?: (?:kac\\w*|ne|nedir|cevir\\w*|yaz\\w*))?").matchEntire(t)?.let { m -> return "İkilik tabandaki ${m.groupValues[1]}, onluk tabanda ${m.groupValues[1].toLong(2)}." }
         (Regex("($taban) (?:taban|sistem)(?:daki|indaki|deki|da|de) (\\w{1,20}) (?:sayisi )?(?:kac\\w*|ne|nedir)(?: eder)?").matchEntire(t)?.let { it.groupValues[1] to it.groupValues[2] }
             ?: Regex("(\\w{1,20}) ($taban)(?: sayi(?:si)?)? (?:onlukta |onluk tabanda )?(?:kac\\w*|ne|nedir)(?: eder)?").matchEntire(t)?.let { it.groupValues[2] to it.groupValues[1] })?.let { (ad, s) ->
             return s.toLongOrNull(TABAN.getValue(ad))?.let { "$s, onluk tabanda $it." } ?: "${s.uppercase()} $ad tabanda bir sayı değil."

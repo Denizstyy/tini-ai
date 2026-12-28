@@ -70,15 +70,40 @@ internal object Bilgiler {
 
     fun bil(t: String): String? {
         plaka(t)?.let { return it }
+        alanKodu(t)?.let { return it }
         boya(t)?.let { return it }
         element(t)?.let { return it }
         Regex("(.+?) (?:kimyasal )?formulu$NE").matchEntire(t)?.let { m -> (iyeliksiz(m.groupValues[1]) + m.groupValues[1].removeSuffix("yun")).firstNotNullOfOrNull { FORMUL[it] }?.let { return "Formülü $it." } }
+        if (Regex("(?:turkiye(?:de| nin|nin)? )?(?:toplam )?kac (?:il|sehir)(?:imiz|i|ler)?(?: var(?:dir)?)?").matches(t)) return "Türkiye'de 81 il var."
         if (t.split(' ').size > 9) return null
         // "Türkiye'nin" sadeleşince "turkiye nin" olur; ekler birleştirilerek de bakılır.
         val bitisik = t.replace(Regex("(?<=\\w{3}) (nin|nun|in|un|ni|nu|yi|yu|i|u|de|da|te|ta|deki|daki|ye|ya|e|a)\\b"), "$1")
         OLGULAR.firstOrNull { it.soz.matches(t) || it.soz.matches(bitisik) }?.let { return it.cevap }
         if (NE_ZAMAN.containsMatchIn(t)) return OLAYLAR.firstOrNull { it.soz.containsMatchIn(t) }?.cevap
         return null
+    }
+
+    /** Sırası [ILLER] ile aynıdır; İstanbul'un ikinci kodu 216 ayrıca bilinir. */
+    private val ALAN = ("322 416 272 472 358 312 242 466 256 266 228 426 434 374 248 224 286 376 364 258 412 284 424 446 442 222 342 454 456 438 326 246 324 212 232 474 366 352 288 386 262 " +
+        "332 274 422 236 344 482 252 436 384 388 452 464 264 362 484 368 346 282 356 462 428 414 276 432 354 372 382 458 338 318 488 486 378 478 476 226 370 348 328 380")
+        .split(' ').map(String::toInt)
+
+    /** "0216 neresi", "0312 nerenin kodu", "bursa alan kodu kaç". */
+    private fun alanKodu(t: String): String? {
+        Regex("0?([2-4]\\d\\d)(?: (?:alan|telefon|sehir))?(?: kodu)? (?:neresi\\w*|neren\\w*|hangi (?:il|sehir|sehrin|ilin|sehir\\w*|il\\w*))(?: (?:kodu|alan kodu|telefon kodu|numarasi))?(?: ?dir)?").matchEntire(t)?.let { m ->
+            // "300 neresi" gibi bir söz kod sormuyor olabilir: başında sıfır ya da "kod" geçmeli.
+            if (!t.startsWith("0") && "kod" !in t) return null
+            val n = m.groupValues[1].toInt()
+            return when (n) {
+                212 -> "0212 İstanbul'un Avrupa yakası."
+                216 -> "0216 İstanbul'un Anadolu yakası."
+                392 -> "0392 Kuzey Kıbrıs."
+                else -> ALAN.indexOf(n).takeIf { it >= 0 }?.let { "0$n ${ILLER[it]}." } ?: "0$n diye bir şehir kodu bilmiyorum."
+            }
+        }
+        val il = Regex("(.{2,16}?)(?: (?:in|un|nin|nun|ilinin))? (?:alan|sehir|telefon) kodu(?: (?:kac|ne|nedir))?").matchEntire(t)?.groupValues?.get(1) ?: return null
+        val i = iyeliksiz(il).firstNotNullOfOrNull(::il)?.minus(1) ?: return null
+        return if (i == 33) "İstanbul'un Avrupa yakası 0212, Anadolu yakası 0216." else "${ILLER[i]} alan kodu 0${ALAN[i]}."
     }
 
     private fun plaka(t: String): String? {

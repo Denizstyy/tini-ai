@@ -57,12 +57,12 @@ class YedekTest : EkranDenemesi() {
     }
 
     @Test fun eski_sohbetler_ve_kartlar_yedege_girer() {
-        app.arsiv.hepsiniSil(); app.arsiv.koy(listOf(Mesaj(true, "Merhaba"), Mesaj(false, "Selam!")), 1_000L); app.kartlar.yaz(listOf("Malazgirt = 1071"))
+        app.arsiv.hepsiniSil(); app.arsiv.koy(listOf(Mesaj(true, "Merhaba"), Mesaj(false, "Selam!")), 1_000L); app.kartlar.yaz(listOf("Malazgirt = 1071")); app.yanlislar.yaz(listOf("Türkiye'nin başkenti neresi? | ankara | Ankara."))
         val yer = Uri.fromFile(File(app.cacheDir, "arsiv.json").apply { createNewFile() }); app.yedekAl(yer)
-        app.arsiv.hepsiniSil(); app.kartlar.yaz(emptyList())
+        app.arsiv.hepsiniSil(); app.kartlar.yaz(emptyList()); app.yanlislar.yaz(emptyList())
         val c = app.yedekYukle(yer)
         assertTrue(c, "1 eski sohbet" in c && "1 ezber kartı" in c)
-        assertEquals(listOf(Mesaj(true, "Merhaba"), Mesaj(false, "Selam!")), app.arsiv.oku(1_000L)); assertEquals(listOf("Malazgirt = 1071"), app.kartlar.oku())
+        assertEquals(listOf(Mesaj(true, "Merhaba"), Mesaj(false, "Selam!")), app.arsiv.oku(1_000L)); assertEquals(listOf("Malazgirt = 1071"), app.kartlar.oku()); assertEquals(1, app.yanlislar.oku().size)
         assertTrue("çoğalmaz", "eski sohbet" !in app.yedekYukle(yer)); assertEquals(1, app.arsiv.liste.value.size)
         app.arsiv.hepsiniSil()
     }

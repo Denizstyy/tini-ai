@@ -5,7 +5,7 @@ internal object Oneri {
     /** [okunan]: listesinde olan kitaplar bir daha önerilmez. */
     fun bil(t: String, okunan: List<String>, sec: (Int) -> Int): String? {
         if (t.split(' ').size > 12) return null
-        return kitapFilm(t, okunan, sec) ?: gaz(t, sec) ?: secim(t, sec) ?: kalip(t) ?: sinav(t)
+        return kitapFilm(t, okunan, sec) ?: eglencelik(t, sec) ?: gaz(t, sec) ?: secim(t, sec) ?: kalip(t) ?: sinav(t)
     }
 
     private const val ONER = "(?:oner\\w*|onerir|onerisi(?: (?:ver|yap)\\w*)?|onerileri|tavsiye(?: (?:et|ver)\\w*)?|soyle\\w*)(?: (?:misin|bana))?"
@@ -18,6 +18,17 @@ internal object Oneri {
         val bas = sec(l.size)
         val uc = List(minOf(3, l.size)) { l[(bas + it * 5) % l.size] }.distinct()
         return "Şunlara bak: ${uc.joinToString("; ")}." + if (film) "" else " Bitirince \"... kitabını bitirdim\" de, listene yazayım."
+    }
+
+    /** Dizi, oyun, müzik. Şarkıcı adı değil tür söylenir: zevk kişiye göredir, YouTube'da açılması kolaydır. */
+    private fun eglencelik(t: String, sec: (Int) -> Int): String? {
+        val ne = Regex("(?:bana |bir |guzel |iyi |baska |(?:izleyecek|izlemelik|oynayacak|dinleyecek|dinlemelik|telefon(?:da|a)?|mobil) )*(?:bir )?(dizi|oyun|muzik|sarki)(?:ler)? $ONER|(?:hangi|ne) (diziyi|oyunu|muzigi|sarkiyi) (?:izlesem|izleyeyim|oynasam|oynayayim|dinlesem|dinleyeyim)|ne (dinlesem|oynasam|oynayayim|dinleyeyim)").matchEntire(t)?.groupValues?.drop(1)?.first { it.isNotEmpty() } ?: return null
+        val l = if (ne.startsWith("dizi")) DIZI else if (ne.startsWith("oy")) OYUN else MUZIK
+        val bas = sec(l.size)
+        return when (l) {
+            MUZIK -> l[bas]
+            else -> "Şunlara bak: ${List(3) { l[(bas + it * 5) % l.size] }.distinct().joinToString("; ")}." + if (l === OYUN) " Benimle de oynayabilirsin: \"XOX oynayalım\" ya da \"adam asmaca\" de." else " Yaş sınırına bakmayı unutma."
+        }
     }
 
     private fun gaz(t: String, sec: (Int) -> Int): String? =
@@ -97,5 +108,15 @@ internal object Oneri {
     private val FILM = listOf(
         "Ters Yüz (2015)", "Yukarı Bak (2009)", "Ruhların Kaçışı (2001)", "Örümcek-Adam: Örümcek Evreninde (2018)", "Geleceğe Dönüş (1985)", "Yıldızlararası (2014)", "Babam ve Oğlum (2005)", "Hababam Sınıfı (1975)",
         "Neşeli Günler (1978)", "Selvi Boylum Al Yazmalım (1977)", "VOL·İ (2008)", "Koko (2017)", "Truman Show (1998)", "Yüzüklerin Efendisi: Yüzük Kardeşliği (2001)", "Umudunu Kaybetme (2006)", "Akıl Oyunları (2001)", "Ejderhanı Nasıl Eğitirsin (2010)",
+    )
+
+    private val DIZI = listOf(
+        "Avatar: Son Hava Bükücü (2005)", "Esrarengiz Kasaba (2012)", "Seksenler (2012)", "Sherlock (2010)", "Merlin (2008)", "Avrupa Yakası (2004)", "Young Sheldon (2017)", "Bizim Gezegen belgeseli (2019)", "Cosmos belgeseli (2014)", "Doctor Who (2005)", "Rafadan Tayfa (2014)",
+    )
+    private val OYUN = listOf("satranç", "Minecraft", "2048", "Geometry Dash", "sudoku", "Stardew Valley", "Monument Valley", "mangala", "Mini Metro", "Brawl Stars", "Tetris")
+    private val MUZIK = listOf(
+        "Ders çalışırken sözsüz müzik iyi gider: lofi, piyano ya da film müziği. \"YouTube'da lofi aç\" dersen açarım.",
+        "Moral için hareketli Türkçe pop ya da Anadolu rock dene. \"YouTube'da Anadolu rock aç\" dersen açarım.",
+        "Yatmadan önce sakin bir şey: ney, piyano ya da yağmur sesi. \"YouTube'da yağmur sesi aç\" dersen açarım.",
     )
 }

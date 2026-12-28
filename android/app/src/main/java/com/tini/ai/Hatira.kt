@@ -119,7 +119,7 @@ class Hatira(private val hafiza: Notlar, private val simdi: () -> LocalDateTime)
         private val BOYLAR = setOf(KISA, UZUN)
         private const val EN_COK_HAFIZA = Eller.EN_COK_HAFIZA
         /** Yalnız sorulunca lazım olanlar zihne gitmez: her sözde okunup cevabı geciktirirlerdi. */
-        fun zihneLazim(satir: String) = sade(satir).let { !KOYDUM.matches(it) && !KALDIGI.matches(it) && !it.startsWith("wifi sifresi ") && OLCULER.values.none { o -> it.startsWith(sade(o) + " ") } }
+        fun zihneLazim(satir: String) = sade(satir).let { !KOYDUM.matches(it) && !KALDIGI.matches(it) && !it.startsWith("wifi sifresi ") && !satir.startsWith(Eller.DOGUM) && OLCULER.values.none { o -> it.startsWith(sade(o) + " ") } }
         private const val DOLU = "Aklımda yer kalmadı. Ayarlar'da \"Aklımdakiler\"den birini sil, sonra yine söyle."
     }
 }
